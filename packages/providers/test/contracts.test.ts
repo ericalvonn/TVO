@@ -7,8 +7,13 @@ import {
   MemoryPaymentsProvider,
   MemorySmsProvider,
   MemoryStorageProvider,
+  LocalDiskStorageProvider,
   orgKey,
+  type StorageProvider,
 } from "../src/index.js";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 const ORG = "6f1c2d1e-8a4b-4c3d-9e2f-1a2b3c4d5e6f";
 
@@ -89,6 +94,48 @@ describe("StorageProvider", () => {
       expect(p.verify(url, "GET")).toBe(false);
     });
   }
+});
+
+describe("StorageProvider objects", () => {
+  const disk = new LocalDiskStorageProvider(
+    mkdtempSync(path.join(tmpdir(), "pb-storage-")),
+    "a-test-signing-secret",
+  );
+  const all: StorageProvider[] = [new MemoryStorageProvider(), disk];
+  for (const p of all) {
+    it(`${p.name}: stores, reads back and deletes objects under an org prefix`, async () => {
+      const key = orgKey(ORG, "files", "a.txt");
+      await p.putObject(key, new TextEncoder().encode("hello"), "text/plain");
+      const got = await p.getObject(key);
+      expect(new TextDecoder().decode(got!.body)).toBe("hello");
+      expect(got!.contentType).toBe("text/plain");
+      await p.delete(key);
+      expect(await p.getObject(key)).toBeNull();
+      await expect(p.putObject("orgs/../x", new Uint8Array(1), "text/plain")).rejects.toThrow();
+      await expect(
+        p.putObject(key, new Uint8Array(11 * 1024 * 1024), "text/plain"),
+      ).rejects.toThrow();
+    });
+  }
+  it("local-disk: links verify, expire, and are bound to their key", async () => {
+    let now = 1_000_000_000_000;
+    const p = new LocalDiskStorageProvider(
+      mkdtempSync(path.join(tmpdir(), "pb-s-")),
+      "a-test-signing-secret",
+      "",
+      () => now,
+    );
+    const key = orgKey(ORG, "files", "b.txt");
+    const { url } = await p.createDownloadUrl({ key, expiresInSeconds: 60 });
+    const q = new URL(url, "http://x").searchParams;
+    expect(p.verify(q, "GET")).toBe(key);
+    expect(p.verify(q, "PUT")).toBeNull();
+    const forged = new URLSearchParams(q);
+    forged.set("key", orgKey(ORG, "files", "other.txt"));
+    expect(p.verify(forged, "GET")).toBeNull();
+    now += 61_000;
+    expect(p.verify(q, "GET")).toBeNull();
+  });
 });
 
 describe("CalendarProvider", () => {

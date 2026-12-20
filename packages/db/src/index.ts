@@ -7,3 +7,4 @@ export * from "./reset.js";
 export * from "./seed.js";
 export * from "./seed-data.js";
 export { sql } from "kysely";
+export * from "./seed-phase1.js";

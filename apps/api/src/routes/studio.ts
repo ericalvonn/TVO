@@ -197,6 +197,8 @@ export function studioRoutes(
           branding: org.branding,
           moduleOverrides: org.module_overrides,
           limitOverrides: org.limit_overrides,
+          launchedAt: org.launched_at,
+          widgetOrigins: (org.settings.widget_origins as string[] | undefined) ?? [],
         },
         ...(await orgEntitlements(tx, org)),
         members: members.map((m) => ({
@@ -230,6 +232,17 @@ export function studioRoutes(
       branding: S.branding,
       moduleOverrides: S.moduleOverrides,
       limitOverrides: S.limitOverrides,
+      /** When the client goes live; the monthly studio allowance starts here. */
+      launchedAt: z.coerce.date().nullable(),
+      /** Websites allowed to embed this organization's widgets. */
+      widgetOrigins: z
+        .array(
+          z
+            .string()
+            .url()
+            .transform((u) => new URL(u).origin),
+        )
+        .max(10),
     })
     .partial()
     .strict();
@@ -259,6 +272,14 @@ export function studioRoutes(
       field("branding", "branding", brand, true);
       field("moduleOverrides", "module_overrides", body.moduleOverrides, true);
       field("limitOverrides", "limit_overrides", body.limitOverrides, true);
+      field("launchedAt", "launched_at", body.launchedAt);
+      if (body.widgetOrigins)
+        field(
+          "widgetOrigins",
+          "settings",
+          { ...before.settings, widget_origins: [...new Set(body.widgetOrigins)] },
+          true,
+        );
       if (!Object.keys(set).length) return { updated: false };
       await tx.updateTable("organizations").set(set).where("id", "=", ref.id).execute();
       await sql`SELECT app.write_audit(${ref.id}::uuid, 'organization.updated', 'organizations', ${ref.id}, NULL,

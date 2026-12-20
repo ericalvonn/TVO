@@ -45,6 +45,56 @@ export function invitationEmail(opts: {
   };
 }
 
+/**
+ * Status update. Built-in wording until approved templates arrive in Phase 3.
+ * Says only the status, never notes or case details.
+ */
+export function statusUpdateEmail(o: {
+  to: string;
+  firstName: string;
+  orgName: string;
+  ref: string;
+  title: string;
+  status: string;
+  portalUrl: string | null;
+}) {
+  const hello = o.firstName ? `Hi ${o.firstName},` : "Hi,";
+  const line = `Your request ${o.ref} ("${o.title}") is now: ${o.status}.`;
+  const more = o.portalUrl
+    ? `You can see the details any time in your portal: ${o.portalUrl}`
+    : `Reply to this email if you have any questions.`;
+  return {
+    to: o.to,
+    subject: `${o.orgName}: your request is now ${o.status.toLowerCase()}`,
+    text: [hello, "", line, "", more, "", `— ${o.orgName}`].join("\n"),
+    html: `<p>${escapeHtml(hello)}</p><p>${escapeHtml(line)}</p><p>${
+      o.portalUrl
+        ? `<a href="${escapeHtml(o.portalUrl)}">See the details in your portal</a>`
+        : escapeHtml(more)
+    }</p><p>— ${escapeHtml(o.orgName)}</p>`,
+    tags: { kind: "status_update" },
+  };
+}
+
+/** Sent to whoever filled in a public form. Repeats nothing they wrote. */
+export function confirmationEmail(o: {
+  to: string;
+  firstName: string;
+  orgName: string;
+  ref: string | null;
+  message: string;
+}) {
+  const hello = o.firstName ? `Hi ${o.firstName},` : "Hi,";
+  const ref = o.ref ? `Your reference number is ${o.ref}.` : "";
+  return {
+    to: o.to,
+    subject: `${o.orgName} received your request`,
+    text: [hello, "", o.message, ref, "", `— ${o.orgName}`].filter((l) => l !== null).join("\n"),
+    html: `<p>${escapeHtml(hello)}</p><p>${escapeHtml(o.message)}</p>${ref ? `<p>${escapeHtml(ref)}</p>` : ""}<p>— ${escapeHtml(o.orgName)}</p>`,
+    tags: { kind: "form_confirmation" },
+  };
+}
+
 export function escapeHtml(s: string): string {
   return s.replace(
     /[&<>"']/g,

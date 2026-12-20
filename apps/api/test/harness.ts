@@ -1,7 +1,10 @@
 import { randomBytes } from "node:crypto";
 import pg from "pg";
 import { createPool } from "@pb/db";
-import { MemoryEmailProvider, createProviders } from "@pb/providers";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { LocalDiskStorageProvider, MemoryEmailProvider, createProviders } from "@pb/providers";
 import { buildApp, type App, type AppDeps } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { base32Decode, totp } from "../src/lib/totp.js";
@@ -37,7 +40,13 @@ export async function harness(opts: Partial<Pick<AppDeps, "rateLimit">> = {}): P
     options: "-c search_path=auth,public",
   });
   const admin = new pg.Pool({ connectionString: ADMIN_URL, max: 2 });
-  const providers = createProviders({ NODE_ENV: "test" });
+  const providers = {
+    ...createProviders({ NODE_ENV: "test" }),
+    storage: new LocalDiskStorageProvider(
+      mkdtempSync(path.join(tmpdir(), "pb-api-files-")),
+      "test-storage-signing-secret",
+    ),
+  };
   const clock = { now: Date.now() };
   const app = buildApp({
     config,
@@ -75,7 +84,12 @@ export class Browser {
     return [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
   }
 
-  async request(method: "GET" | "POST" | "PATCH" | "DELETE", url: string, body?: unknown) {
+  async request(
+    method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE" | "OPTIONS",
+    url: string,
+    body?: unknown,
+    raw?: { body: Buffer | string; contentType: string },
+  ) {
     const res = await this.h.app.server.inject({
       method,
       url,
@@ -83,9 +97,13 @@ export class Browser {
         origin: this.origin,
         "x-forwarded-for": this.ip,
         ...(this.cookies.size ? { cookie: this.cookieHeader } : {}),
-        ...(body !== undefined ? { "content-type": "application/json" } : {}),
+        ...(raw
+          ? { "content-type": raw.contentType }
+          : body !== undefined
+            ? { "content-type": "application/json" }
+            : {}),
       },
-      payload: body === undefined ? undefined : JSON.stringify(body),
+      payload: raw ? raw.body : body === undefined ? undefined : JSON.stringify(body),
     });
     const set = res.headers["set-cookie"];
     for (const c of Array.isArray(set) ? set : set ? [set] : []) {
@@ -101,13 +119,16 @@ export class Browser {
     } catch {
       /* not json */
     }
-    return { status: res.statusCode, json, headers: res.headers };
+    return { status: res.statusCode, json, headers: res.headers, body: res.rawPayload };
   }
 
   get = (url: string) => this.request("GET", url);
   post = (url: string, body: unknown = {}) => this.request("POST", url, body);
   patch = (url: string, body: unknown) => this.request("PATCH", url, body);
   del = (url: string) => this.request("DELETE", url);
+  put = (url: string, body: unknown) => this.request("PUT", url, body);
+  upload = (url: string, body: Buffer | string, contentType: string) =>
+    this.request("POST", url, undefined, { body, contentType });
 
   /** Asks for a magic link and follows it. Returns the verify response. */
   async signIn(email: string) {

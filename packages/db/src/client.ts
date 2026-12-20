@@ -4,6 +4,8 @@ import type { Database } from "./types.js";
 
 // Return bigint (audit ids) as strings, timestamps as Date.
 pg.types.setTypeParser(20, (v) => v);
+// Dates (no time) stay as YYYY-MM-DD strings, never shifted by the server time zone.
+pg.types.setTypeParser(1082, (v) => v);
 
 export type Db = Kysely<Database>;
 export type Tx = Transaction<Database>;

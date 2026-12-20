@@ -1,12 +1,13 @@
 {
   "$schema": "https://railway.com/railway.schema.json",
   "build": {
-    "buildCommand": "pnpm install --frozen-lockfile",
+    "buildCommand": "pnpm install --frozen-lockfile && pnpm --filter @pb/widgets build",
     "watchPatterns": [
       "apps/api/**",
       "packages/db/**",
       "packages/providers/**",
       "packages/ui/**",
+      "packages/widgets/**",
       "pnpm-lock.yaml"
     ]
   },

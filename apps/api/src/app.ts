@@ -11,6 +11,13 @@ import { meRoutes } from "./routes/me.js";
 import { orgRoutes } from "./routes/orgs.js";
 import { publicRoutes } from "./routes/public.js";
 import { studioRoutes } from "./routes/studio.js";
+import { contactRoutes } from "./routes/contacts.js";
+import { formRoutes } from "./routes/forms.js";
+import { itemRoutes } from "./routes/items.js";
+import { portalRoutes } from "./routes/portal.js";
+import { studioWorkRoutes } from "./routes/studio-work.js";
+import { transferRoutes } from "./routes/transfer.js";
+import { workspaceRoutes } from "./routes/workspace.js";
 
 export interface AppDeps {
   config: Config;
@@ -48,7 +55,14 @@ export function buildApp(deps: AppDeps): App {
     new Encryptor(config.ENCRYPTION_KEYS),
     deps.now,
   );
-  const services = { db, auth, twoFactor, email: deps.providers.email, config };
+  const services = {
+    db,
+    auth,
+    twoFactor,
+    email: deps.providers.email,
+    storage: deps.providers.storage,
+    config,
+  };
 
   server.setErrorHandler(errorHandler);
 
@@ -85,6 +99,13 @@ export function buildApp(deps: AppDeps): App {
   meRoutes(server, services);
   studioRoutes(server, services);
   orgRoutes(server, services);
+  workspaceRoutes(server, services);
+  contactRoutes(server, services);
+  itemRoutes(server, services);
+  formRoutes(server, services);
+  portalRoutes(server, services);
+  studioWorkRoutes(server, services);
+  transferRoutes(server, services);
 
   return { server, db, auth, twoFactor };
 }

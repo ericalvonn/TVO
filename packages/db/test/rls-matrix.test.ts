@@ -22,6 +22,25 @@ const B_READS: Record<string, string> = {
   support_sessions: "SELECT * FROM support_sessions WHERE org_id = $1",
   organizations: "SELECT * FROM organizations WHERE id = $1",
   users: "SELECT u.* FROM users u WHERE u.email = 'bea.owner@crumbandcopper.example.com'",
+  // Phase 1
+  operating_profiles: "SELECT * FROM operating_profiles WHERE org_id = $1",
+  contacts: "SELECT * FROM contacts WHERE org_id = $1",
+  contact_relationships: "SELECT * FROM contact_relationships WHERE org_id = $1",
+  tags: "SELECT * FROM tags WHERE org_id = $1",
+  contact_tags: "SELECT * FROM contact_tags WHERE org_id = $1",
+  custom_fields: "SELECT * FROM custom_fields WHERE org_id = $1",
+  saved_segments: "SELECT * FROM saved_segments WHERE org_id = $1",
+  pipelines: "SELECT * FROM pipelines WHERE org_id = $1",
+  stages: "SELECT * FROM stages WHERE org_id = $1",
+  items: "SELECT * FROM items WHERE org_id = $1",
+  activities: "SELECT * FROM activities WHERE org_id = $1",
+  forms: "SELECT * FROM forms WHERE org_id = $1",
+  form_fields: "SELECT * FROM form_fields WHERE org_id = $1",
+  submissions: "SELECT * FROM submissions WHERE org_id = $1",
+  files: "SELECT * FROM files WHERE org_id = $1",
+  service_requests: "SELECT * FROM service_requests WHERE org_id = $1",
+  studio_time_entries: "SELECT * FROM studio_time_entries WHERE org_id = $1",
+  form_rate_limits: "SELECT * FROM form_rate_limits",
 };
 
 /** Writes against organization B. `$1` is B's org id. */
@@ -39,6 +58,49 @@ const B_WRITES: Record<string, string> = {
     "INSERT INTO audit_log (org_id, actor_kind, action) VALUES ($1, 'user', 'x.y')",
   "invite into B": "SELECT app.invite_member($1, 'intruder@evil.example', 'Intruder', 'owner')",
   "start support session in B": "SELECT app.start_support_session($1, 'trying to get in to B', 30)",
+  // Phase 1
+  "insert contact":
+    "INSERT INTO contacts (org_id, first_name) VALUES ($1, 'Intruder') RETURNING id",
+  "update contact": "UPDATE contacts SET first_name = 'x' WHERE org_id = $1 RETURNING id",
+  "delete contact":
+    "DELETE FROM contacts WHERE org_id = $1 AND NOT EXISTS (SELECT 1 FROM items WHERE contact_id = contacts.id) RETURNING id",
+  "insert tag": "INSERT INTO tags (org_id, name) VALUES ($1, 'x') RETURNING id",
+  "tag B's contact":
+    "INSERT INTO contact_tags (org_id, contact_id, tag_id) SELECT $1, c.id, t.id FROM contacts c, tags t WHERE c.org_id = $1 AND t.org_id = $1 RETURNING contact_id",
+  "insert custom field":
+    "INSERT INTO custom_fields (org_id, entity, key, label, field_type) VALUES ($1, 'contact', 'x', 'X', 'text') RETURNING id",
+  "insert pipeline":
+    "INSERT INTO pipelines (org_id, key, name, kind) VALUES ($1, 'x', 'X', 'case') RETURNING id",
+  "rename B's stages": "UPDATE stages SET name = 'x' WHERE org_id = $1 RETURNING id",
+  "insert item":
+    "INSERT INTO items (org_id, pipeline_id, stage_id, title) SELECT $1, pipeline_id, id, 'x' FROM stages WHERE org_id = $1 LIMIT 1 RETURNING id",
+  "update item": "UPDATE items SET title = 'x' WHERE org_id = $1 RETURNING id",
+  "move B's item": "UPDATE items SET stage_id = stage_id WHERE org_id = $1 RETURNING id",
+  "delete item": "DELETE FROM items WHERE org_id = $1 RETURNING id",
+  "note on B's item":
+    "INSERT INTO activities (org_id, item_id, kind, body, created_by) SELECT $1, id, 'note', 'x', app.me() FROM items WHERE org_id = $1 LIMIT 1 RETURNING id",
+  "share B's notes": "UPDATE activities SET visibility = 'shared' WHERE org_id = $1 RETURNING id",
+  "insert form": "INSERT INTO forms (org_id, slug, title) VALUES ($1, 'x', 'X') RETURNING id",
+  "edit B's form": "UPDATE forms SET title = 'x' WHERE org_id = $1 RETURNING id",
+  "insert submission":
+    "INSERT INTO submissions (org_id, form_id, answers) SELECT $1, id, '{}' FROM forms WHERE org_id = $1 RETURNING id",
+  "insert file":
+    "INSERT INTO files (org_id, storage_key, filename, content_type, size_bytes, uploaded_by) VALUES ($1::uuid, 'orgs/' || $1::uuid::text || '/x', 'x', 'text/plain', 1, app.me()) RETURNING id",
+  "write B's profile":
+    "INSERT INTO operating_profiles (org_id, answers) VALUES ($1, '{}') ON CONFLICT (org_id) DO UPDATE SET answers = '{}' RETURNING org_id",
+  "request studio work for B":
+    "INSERT INTO service_requests (org_id, title, requested_by) VALUES ($1, 'x', app.me()) RETURNING id",
+  "edit B's service request":
+    "UPDATE service_requests SET title = 'x' WHERE org_id = $1 RETURNING id",
+  "invite B's contact to the portal":
+    "SELECT app.invite_contact_to_portal(id) FROM contacts WHERE email = 'priya@example.com'",
+  "merge B's contacts":
+    "SELECT app.merge_contacts(a.id, b.id) FROM contacts a, contacts b WHERE a.email = 'priya@example.com' AND b.email = 'cam.customer@crumbandcopper.example.com'",
+  "approve B's studio work":
+    "SELECT app.approve_service_request(id, 'Intruder') FROM service_requests WHERE org_id = $1",
+  "apply a profile to B": "SELECT app.apply_operating_profile($1, '{\"contact\": \"x\"}', '{}')",
+  "read B's studio time": "SELECT app.studio_time_summary($1)",
+  "log studio time in B": "SELECT app.log_studio_time($1, NULL, 10, current_date, 'x')",
 };
 
 /** A write "fails" if it errors or touches no rows. */
@@ -90,6 +152,24 @@ describe("no identity or no organization means no rows", () => {
     "support_sessions",
     "audit_log",
     "test_client_records",
+    "operating_profiles",
+    "contacts",
+    "contact_relationships",
+    "tags",
+    "contact_tags",
+    "custom_fields",
+    "saved_segments",
+    "pipelines",
+    "stages",
+    "items",
+    "activities",
+    "forms",
+    "form_fields",
+    "submissions",
+    "files",
+    "service_requests",
+    "studio_time_entries",
+    "form_rate_limits",
   ];
   for (const table of ALL) {
     it(`anonymous sees nothing in ${table}`, async () => {
@@ -171,7 +251,7 @@ describe("same-organization access follows the permission table", () => {
       );
       const owner = await s.as(
         { user: P.owner, org: A },
-        "SELECT * FROM audit_log WHERE org_id = $1",
+        "SELECT * FROM audit_log WHERE org_id = $1 AND action = 'test.event'",
         [aId],
       );
       expect(owner.ok && owner.rows.length).toBe(1);

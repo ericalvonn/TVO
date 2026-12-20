@@ -76,21 +76,6 @@ export function orgRoutes(app: FastifyInstance, s: Deps) {
     });
   });
 
-  /** The workspace home. Phase 0 has nothing to report yet; Phase 1 fills these lists. */
-  app.get<{ Params: { slug: string } }>("/api/orgs/:slug/briefing", async (req) => {
-    const id = await requireVerified(s, req);
-    return inOrgContext(s, req, id, req.params.slug, async (_tx, ref) => {
-      if (ref.role === "member" || (!ref.role && !id.isStudioAdmin))
-        throw new ApiError(404, "not_found");
-      return {
-        handled: [],
-        decisions: [],
-        nextSteps: [],
-        thisWeek: { appointments: [], events: [], openItems: [], campaignsAwaitingApproval: [] },
-      };
-    });
-  });
-
   app.get<{ Params: { slug: string } }>("/api/orgs/:slug/members", async (req) => {
     const id = await requireVerified(s, req);
     return inOrgContext(s, req, id, req.params.slug, async (tx, org) => {

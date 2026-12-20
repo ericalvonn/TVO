@@ -313,11 +313,8 @@ describe("studio admin", () => {
 
 describe("workspace briefing", () => {
   it("is available to workspace roles, not to portal members", async () => {
-    expect((await staff.get(`${A}/briefing`)).json).toMatchObject({
-      handled: [],
-      decisions: [],
-      nextSteps: [],
-    });
+    // Staff see no decisions or studio figures; those are for owners and managers.
+    expect((await staff.get(`${A}/briefing`)).json).toMatchObject({ decisions: [], studio: null });
     expect((await member.get(`${A}/briefing`)).status).toBe(404);
   });
 });

@@ -1,5 +1,6 @@
 import pg from "pg";
 import { SEED_ORGS, SEED_PLANS, SEED_STUDIO_ADMINS } from "./seed-data.js";
+import { seedPhase1 } from "./seed-phase1.js";
 
 /**
  * Loads fictional seed data with an administrator connection. Idempotent:
@@ -78,6 +79,7 @@ export async function seed(adminUrl: string): Promise<void> {
         );
       }
     }
+    await seedPhase1(client);
     await client.query("COMMIT");
   } catch (err) {
     await client.query("ROLLBACK");

@@ -1,0 +1,260 @@
+import type { FastifyInstance } from "fastify";
+import { sql } from "@pb/db";
+import { ApiError } from "../lib/http.js";
+import {
+  cleanAnswer,
+  deriveFromProfile,
+  guidanceFromProfile,
+  nextQuestion,
+  questionsFor,
+  type Answers,
+} from "../domain/profile.js";
+import { findDuplicates } from "./contacts.js";
+import { studioSummary } from "./studio-work.js";
+import { itemRef, workspace, type Deps } from "./ws.js";
+
+const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+export function workspaceRoutes(app: FastifyInstance, s: Deps) {
+  app.get<{ Params: { slug: string } }>("/api/orgs/:slug/profile", async (req) =>
+    workspace(s, req, req.params.slug, async ({ tx, org, manage }) => {
+      const p = await tx
+        .selectFrom("operating_profiles")
+        .selectAll()
+        .where("org_id", "=", org.id)
+        .executeTakeFirst();
+      const answers = (p?.answers ?? {}) as Answers;
+      return {
+        questions: questionsFor(org.type),
+        answers,
+        next: nextQuestion(org.type, answers)?.id ?? null,
+        completedAt: p?.completed_at ?? null,
+        canEdit: manage,
+        guidance: guidanceFromProfile(answers),
+      };
+    }),
+  );
+
+  app.put<{ Params: { slug: string; question: string } }>(
+    "/api/orgs/:slug/profile/answers/:question",
+    async (req) => {
+      const value = (req.body as { value?: unknown } | undefined)?.value;
+      return workspace(
+        s,
+        req,
+        req.params.slug,
+        async ({ tx, org, id }) => {
+          const q = questionsFor(org.type).find((x) => x.id === req.params.question);
+          if (!q) throw new ApiError(404, "not_found");
+          let clean: string | string[];
+          try {
+            clean = cleanAnswer(q, value);
+          } catch (e) {
+            throw Object.assign(new ApiError(422, "invalid_input"), {
+              issues: [{ path: "value", message: (e as Error).message }],
+            });
+          }
+          const existing = await tx
+            .selectFrom("operating_profiles")
+            .selectAll()
+            .where("org_id", "=", org.id)
+            .executeTakeFirst();
+          const answers: Answers = { ...((existing?.answers ?? {}) as Answers), [q.id]: clean };
+          const next = nextQuestion(org.type, answers);
+          const completing = !next && !existing?.completed_at;
+          if (existing) {
+            await tx
+              .updateTable("operating_profiles")
+              .set({
+                answers: JSON.stringify(answers),
+                current_step: next?.id ?? "done",
+                updated_by: id.userId,
+                ...(completing ? { completed_at: new Date() } : {}),
+              })
+              .where("org_id", "=", org.id)
+              .execute();
+          } else {
+            await tx
+              .insertInto("operating_profiles")
+              .values({
+                org_id: org.id,
+                answers: JSON.stringify(answers),
+                current_step: next?.id ?? "done",
+                updated_by: id.userId,
+                completed_at: completing ? new Date() : null,
+              })
+              .execute();
+          }
+          // A finished profile (or a change after it) updates labels and safeguards.
+          if (!next) {
+            const { labels, settings } = deriveFromProfile(answers);
+            await sql`SELECT app.apply_operating_profile(${org.id}::uuid, ${JSON.stringify(labels)}::jsonb, ${JSON.stringify(settings)}::jsonb)`.execute(
+              tx,
+            );
+          }
+          return { next: next?.id ?? null, completed: !next };
+        },
+        { manage: true },
+      );
+    },
+  );
+
+  /** The workspace home: what was handled, what needs a decision, and the next best step. */
+  app.get<{ Params: { slug: string } }>("/api/orgs/:slug/briefing", async (req) =>
+    workspace(s, req, req.params.slug, async ({ tx, org, id, manage, role, support }) => {
+      const labels = org.labels;
+      const itemsWord = (labels.items ?? "requests").toLowerCase();
+      const contactsWord = (labels.contacts ?? "contacts").toLowerCase();
+      const weekAgo = new Date(Date.now() - 7 * 86400_000);
+      const handled: { title: string; detail?: string; href?: string }[] = [];
+      const decisions: { kind: string; title: string; detail?: string; href: string }[] = [];
+      const nextSteps: { title: string; why: string; href: string }[] = [];
+
+      const profile = await tx
+        .selectFrom("operating_profiles")
+        .selectAll()
+        .where("org_id", "=", org.id)
+        .executeTakeFirst();
+      const answers = (profile?.answers ?? {}) as Answers;
+
+      // Handled for you, in the last seven days.
+      const confirmed = await sql<{ n: string }>`
+        SELECT count(*) AS n FROM submissions sb JOIN contacts c ON c.id = sb.contact_id
+        WHERE sb.org_id = ${org.id}::uuid AND sb.created_at > ${weekAgo} AND c.email IS NOT NULL`.execute(
+        tx,
+      );
+      const nConfirmed = Number(confirmed.rows[0]?.n ?? 0);
+      if (nConfirmed)
+        handled.push({
+          title: `Confirmed ${nConfirmed} new ${nConfirmed === 1 ? "request" : "requests"} by email`,
+          detail: "Each person got a reference number and knows what happens next.",
+          href: "items",
+        });
+      const updates = await sql<{ n: string }>`
+        SELECT count(*) AS n FROM activities a JOIN items i ON i.id = a.item_id
+        JOIN stages st ON st.key = a.metadata->>'to_stage' AND st.pipeline_id = i.pipeline_id
+        JOIN contacts c ON c.id = i.contact_id
+        WHERE a.org_id = ${org.id}::uuid AND a.kind = 'status_change' AND a.created_at > ${weekAgo}
+          AND st.notify_contact AND c.email IS NOT NULL AND NOT c.is_minor`.execute(tx);
+      const nUpdates = Number(updates.rows[0]?.n ?? 0);
+      if (nUpdates)
+        handled.push({
+          title: `Sent ${nUpdates} status ${nUpdates === 1 ? "update" : "updates"}`,
+          detail: "People heard when their request moved.",
+        });
+
+      let studio = null;
+      if (manage) {
+        const done = await tx
+          .selectFrom("service_requests")
+          .select(["title", "updated_at"])
+          .where("org_id", "=", org.id)
+          .where("status", "=", "done")
+          .where("updated_at", ">", new Date(Date.now() - 30 * 86400_000))
+          .orderBy("updated_at", "desc")
+          .limit(3)
+          .execute();
+        for (const d of done)
+          handled.push({ title: `The studio finished "${d.title}"`, href: "studio" });
+
+        // Decisions needed.
+        if (role === "owner" || role === "manager" || support) {
+          const awaiting = await tx
+            .selectFrom("service_requests")
+            .select(["id", "title", "estimated_overage_minutes", "overage_rate_cents_per_hour"])
+            .where("org_id", "=", org.id)
+            .where("status", "=", "awaiting_approval")
+            .execute();
+          for (const a of awaiting)
+            decisions.push({
+              kind: "approve_studio_work",
+              title: `Approve extra studio time for "${a.title}"`,
+              detail: `About ${a.estimated_overage_minutes} minutes beyond your plan, up to ${money(
+                Math.ceil(
+                  (a.estimated_overage_minutes * (a.overage_rate_cents_per_hour ?? 10000)) / 60,
+                ),
+              )}. Nothing starts until you approve.`,
+              href: "studio",
+            });
+        }
+        const unassigned = await sql<{ n: string }>`
+          SELECT count(*) AS n FROM items i JOIN stages st ON st.id = i.stage_id
+          WHERE i.org_id = ${org.id}::uuid AND i.assigned_to IS NULL AND st.category = 'open' AND i.archived_at IS NULL`.execute(
+          tx,
+        );
+        const nUnassigned = Number(unassigned.rows[0]?.n ?? 0);
+        if (nUnassigned)
+          decisions.push({
+            kind: "assign",
+            title: `${nUnassigned} open ${nUnassigned === 1 ? (labels.item ?? "request").toLowerCase() : itemsWord} ${nUnassigned === 1 ? "needs" : "need"} someone`,
+            detail: "Choose who will follow up.",
+            href: "items?assigned=none",
+          });
+        const dupes = (await findDuplicates(tx, org.id)).length;
+        if (dupes)
+          decisions.push({
+            kind: "duplicates",
+            title: `${dupes} possible duplicate ${dupes === 1 ? (labels.contact ?? "contact").toLowerCase() : contactsWord}`,
+            detail: "Merge them so everyone's history is in one place.",
+            href: "contacts/duplicates",
+          });
+        studio = await studioSummary(tx, org.id);
+      }
+
+      // Next best step.
+      const next = nextQuestion(org.type, answers);
+      if (!profile?.completed_at && next) {
+        nextSteps.push({
+          title: "Finish your Operating Profile",
+          why: `A few plain questions set up your workspace. Next: "${next.prompt}"`,
+          href: "onboarding",
+        });
+      } else {
+        const published = await tx
+          .selectFrom("forms")
+          .select("id")
+          .where("status", "=", "published")
+          .executeTakeFirst();
+        for (const g of guidanceFromProfile(answers)) {
+          if (g.href === "studio" && published) continue;
+          nextSteps.push(g);
+        }
+      }
+
+      // This week: open work that is due soon or is mine.
+      const soon = new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
+      const open = await tx
+        .selectFrom("items as i")
+        .innerJoin("stages as st", "st.id", "i.stage_id")
+        .select(["i.number", "i.title", "i.due_on", "st.name as stage", "i.assigned_to"])
+        .where("i.org_id", "=", org.id)
+        .where("st.category", "=", "open")
+        .where("i.archived_at", "is", null)
+        .where((eb) => eb.or([eb("i.due_on", "<=", soon), eb("i.assigned_to", "=", id.userId)]))
+        .orderBy(sql`i.due_on NULLS LAST`)
+        .limit(10)
+        .execute();
+
+      return {
+        handled,
+        decisions,
+        nextSteps: nextSteps.slice(0, 3),
+        thisWeek: {
+          appointments: [],
+          events: [],
+          openItems: open.map((i) => ({
+            ref: itemRef(i.number),
+            number: i.number,
+            title: i.title,
+            dueOn: i.due_on,
+            stage: i.stage,
+            mine: i.assigned_to === id.userId,
+          })),
+          campaignsAwaitingApproval: [],
+        },
+        studio,
+        profileComplete: Boolean(profile?.completed_at),
+      };
+    }),
+  );
+}
