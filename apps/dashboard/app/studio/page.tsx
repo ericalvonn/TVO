@@ -44,6 +44,9 @@ function Studio() {
           <h1>Organizations</h1>
         </div>
         <div className="pb-row">
+          <Link className="pb-button pb-button--quiet" href="/studio/work">
+            Work queue
+          </Link>
           <Link className="pb-button pb-button--quiet" href="/studio/audit">
             Audit log
           </Link>

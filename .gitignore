@@ -10,3 +10,6 @@ next-env.d.ts
 .env*.local
 .vercel
 coverage/
+
+# Local file storage (development)
+.storage/

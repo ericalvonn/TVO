@@ -58,8 +58,24 @@ export function BrandedPage({
     fontFamily: "var(--pb-font-body)",
     minHeight: "100vh",
   } as CSSProperties;
+  const families = [...new Set([org.brand.fontDisplay, org.brand.fontBody])].filter((f) =>
+    /^[A-Za-z0-9 ]{1,40}$/.test(f ?? ""),
+  );
   return (
     <div style={style}>
+      {families.length > 0 && (
+        // Brand fonts come from Google Fonts; the CSS variables fall back to system fonts.
+        <link
+          rel="stylesheet"
+          precedence="default"
+          href={`https://fonts.googleapis.com/css2?${families
+            .map((f) => `family=${encodeURIComponent(f).replace(/%20/g, "+")}:wght@400;600;700`)
+            .join("&")}&display=swap`}
+        />
+      )}
+      <a className="pb-skip" href="#main">
+        Skip to main content
+      </a>
       <header className="pb-container" style={{ paddingTop: 24 }}>
         {org.brand.logoUrl ? (
           <img src={org.brand.logoUrl} alt={org.name} style={{ maxHeight: 48 }} />

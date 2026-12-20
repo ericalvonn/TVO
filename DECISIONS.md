@@ -100,3 +100,65 @@ Email, SMS, payments, storage and calendar each have an interface, a fake adapte
 ### 2026-12-20 — Migrations are plain SQL with checksums
 
 A small runner applies `packages/db/migrations/*.sql` in order, one transaction each, under an advisory lock, and refuses to run if an applied file has changed. Migrations 0001–0004 were edited during Phase 0 before any deploy; from the first deploy on, changes go in new files only.
+
+## Phase 1 — CRM, requests and portal
+
+### 2026-12-20 — Approved data-model additions
+
+Approved before building: a `saved_segments` table (saved contact lists), `organizations.launched_at` (anchors the monthly studio allowance), `contacts.assigned_to` (staff and volunteers see only what's assigned to them), and consent wording plus timestamp stored on each form submission until Phase 3 adds a consents table, at which point existing records are copied over.
+
+### 2026-12-20 — Public forms never create portal accounts
+
+Requesters get a confirmation email with a reference number only. A staff owner or manager invites someone to the portal from their contact record. Minors and contacts without an email can't be invited. **Why:** chosen by the client; it keeps the portal to people the organization has actually checked.
+
+### 2026-12-20 — Phase 1 tables have their own row-level policies
+
+The Phase 0 helper `enable_org_rls` gives every org member the same access, which doesn't fit Phase 1's roles. Each Phase 1 table has narrower policies: owners and managers (and the studio under support access) manage everything; staff read and edit only what's assigned to them; volunteers read their assigned cases and add team-only notes; members read only their own records (or their dependents', through a guardian relationship), and only shared, non-sensitive updates and files. Columns that only functions or triggers may set (portal access, merges, case numbers, approval fields) are closed to the API by column grants. Every rule has a database test.
+
+### 2026-12-20 — Sensitive notes can never be shared
+
+A database check forbids a sensitive activity from being shared. Viewing a record with sensitive notes is written to the audit log (`contact.sensitive_viewed`, `item.sensitive_viewed`). Notes default to team only.
+
+### 2026-12-20 — Least data, enforced twice
+
+Form and custom-field labels that ask for Social Security, bank routing or card numbers are refused by a database check. Free-text answers and CSV imports are checked in the API for SSN-shaped numbers and card numbers (Luhn check), and the person is told why. "Account number" alone is allowed, so utility account numbers still work.
+
+### 2026-12-20 — Forms are built by the studio, under support access
+
+Only a studio admin with an open support session can create or change a form. Client owners see their forms and responses but don't edit them. **Why:** the spec makes the studio responsible for client sites; this keeps form wording, consent text and least-data rules under review.
+
+### 2026-12-20 — Public form submissions
+
+Accepted only from the organization's listed website origins (CORS) plus our own apps; a hidden honeypot field drops bots silently; 10 submissions per hour per visitor per organization (keyed on a hash of the IP, not the IP itself). A submission links to an existing contact by portal account or email but never overwrites their details.
+
+### 2026-12-20 — Status emails say the status only
+
+Until Phase 3 brings message templates, moving a case to a stage marked "email them" sends a short email with the portal label of the new status and, if they have portal access, a link. It never includes notes or anything the person wrote. No email goes to minors.
+
+### 2026-12-20 — Studio allowance
+
+Monthly periods are anchored to the launch date in the organization's time zone; unused time doesn't roll over. Work before launch is logged as onboarding and doesn't count. A request whose estimate fits the remaining allowance is approved automatically; otherwise the client must approve the extra time in writing, by typing their name, against stored wording that names the minutes, rate and maximum cost. The rate comes from the plan's `overage_cents_per_hour` limit, default $100 an hour. Time entries are never deleted; a studio admin can void one with a reason.
+
+### 2026-12-20 — Files go through the API; local-disk storage for development
+
+The API receives the upload (up to 10 MB; PDF, images, text, CSV), records it under row-level security, then stores it, so a file's permissions are checked before the bytes are kept. Downloads use five-minute signed links. A local-disk adapter serves development and tests; production refuses both the memory and local-disk adapters until a real storage provider is chosen.
+
+### 2026-12-20 — CSV, zip and widget built in-house
+
+The CSV reader/writer and the zip writer are small modules in the API rather than new dependencies (exports guard against spreadsheet formula injection). The request widget is an internal package, `@pb/widgets`: plain TypeScript compiled to one file, rendered inside a Shadow DOM so the client's site styles can't break it, and served by the API at `/widgets/request.js`.
+
+### 2026-12-20 — Imports and exports
+
+Owners and managers import contacts and cases from CSV, with a dry run first; people already on file (same email) are skipped, never overwritten, and problem rows are listed. The full export (JSON, a CSV per table, and every file, as a zip) is limited to the owner, or the studio under support access, and is audited. **Why:** it contains everything, including sensitive notes.
+
+### 2026-12-20 — Every next step offers Guide me / Assist me / Handle it for me
+
+On the briefing, "Guide me" explains the step in place, "Assist me" opens the page where it's done, and "Handle it for me" sends it to the studio as a work request, which is then scoped against the allowance like any other.
+
+### 2026-12-20 — Cases board uses a "Move to" menu, not drag and drop
+
+Each card has a labeled stage menu, so moving a case works by keyboard and screen reader and on a phone.
+
+### 2026-12-20 — The API survives dropped database connections
+
+A Postgres restart closed idle pooled connections, and the API crashed on the unhandled error. Pools now log the error and reconnect on the next query, with a regression test. Found during the Phase 1 browser walkthrough.

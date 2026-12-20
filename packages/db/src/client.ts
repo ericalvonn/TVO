@@ -10,8 +10,21 @@ pg.types.setTypeParser(1082, (v) => v);
 export type Db = Kysely<Database>;
 export type Tx = Transaction<Database>;
 
+/**
+ * An idle pooled connection can be closed by the server (restart, failover).
+ * pg reports that as an 'error' event on the pool; with no listener Node would
+ * crash the process. The pool drops the dead client and opens a new one on the
+ * next query, so logging is enough.
+ */
+export function keepPoolAlive(pool: pg.Pool, name: string): pg.Pool {
+  pool.on("error", (err) => {
+    console.error(`[db] idle ${name} connection closed: ${err.message}`);
+  });
+  return pool;
+}
+
 export function createPool(connectionString: string, max = 10): pg.Pool {
-  return new pg.Pool({ connectionString, max, idleTimeoutMillis: 30_000 });
+  return keepPoolAlive(new pg.Pool({ connectionString, max, idleTimeoutMillis: 30_000 }), "app");
 }
 
 export function createDb(pool: pg.Pool): Db {

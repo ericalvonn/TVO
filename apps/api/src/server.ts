@@ -1,5 +1,5 @@
 import pg from "pg";
-import { createPool } from "@pb/db";
+import { createPool, keepPoolAlive } from "@pb/db";
 import { createProviders } from "@pb/providers";
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
@@ -7,11 +7,14 @@ import { loadConfig } from "./config.js";
 const config = loadConfig();
 const appPool = createPool(config.APP_DATABASE_URL, 10);
 // The sign-in service's tables live in the auth schema.
-const authPool = new pg.Pool({
-  connectionString: config.AUTH_DATABASE_URL,
-  max: 5,
-  options: "-c search_path=auth,public",
-});
+const authPool = keepPoolAlive(
+  new pg.Pool({
+    connectionString: config.AUTH_DATABASE_URL,
+    max: 5,
+    options: "-c search_path=auth,public",
+  }),
+  "auth",
+);
 
 const { server } = buildApp({
   config,

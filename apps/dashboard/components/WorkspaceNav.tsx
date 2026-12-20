@@ -5,6 +5,14 @@ import { usePathname } from "next/navigation";
 import type { OrgInfo } from "@/lib/useOrg";
 import { Alert } from "./ui";
 
+export function canManage(info: OrgInfo, isStudioAdmin: boolean) {
+  return (
+    info.myRole === "owner" ||
+    info.myRole === "manager" ||
+    (isStudioAdmin && !info.myRole && info.supportSessionId !== null)
+  );
+}
+
 export function WorkspaceHeader({
   info,
   isStudioAdmin,
@@ -14,11 +22,22 @@ export function WorkspaceHeader({
 }) {
   const pathname = usePathname();
   const base = `/w/${info.org.slug}`;
-  const canManage = isStudioAdmin || info.myRole === "owner" || info.myRole === "manager";
+  const manage = canManage(info, isStudioAdmin);
+  const labels = info.org.labels;
   const links = [
-    { href: base, label: "Briefing" },
-    ...(canManage ? [{ href: `${base}/people`, label: "People" }] : []),
+    { href: base, label: "Briefing", exact: true },
+    { href: `${base}/contacts`, label: labels.contacts ?? "Contacts" },
+    { href: `${base}/items`, label: labels.items ?? "Cases" },
+    ...(manage
+      ? [
+          { href: `${base}/studio-work`, label: "Studio work" },
+          { href: `${base}/settings`, label: "Settings" },
+          { href: `${base}/people`, label: "People" },
+        ]
+      : []),
   ];
+  const isCurrent = (l: { href: string; exact?: boolean }) =>
+    l.exact ? pathname === l.href : pathname === l.href || pathname.startsWith(`${l.href}/`);
   return (
     <div className="pb-stack" style={{ marginBottom: 24 }}>
       {!info.myRole && isStudioAdmin && (
@@ -29,15 +48,19 @@ export function WorkspaceHeader({
             : ". Open support access from the studio to see their records."}
         </Alert>
       )}
-      <p className="pb-eyebrow">{info.org.name}</p>
-      <nav aria-label="Workspace" className="pb-row">
+      <p className="pb-eyebrow" style={{ margin: 0 }}>
+        {info.org.name}
+      </p>
+      <nav aria-label="Workspace" className="pb-row" style={{ gap: 4 }}>
         {links.map((l) => (
           <Link
             key={l.href}
             href={l.href}
             className="pb-button pb-button--quiet"
-            aria-current={pathname === l.href ? "page" : undefined}
-            style={pathname === l.href ? { background: "var(--pb-cream)" } : undefined}
+            aria-current={isCurrent(l) ? "page" : undefined}
+            style={
+              isCurrent(l) ? { background: "var(--pb-cream)" } : { borderColor: "transparent" }
+            }
           >
             {l.label}
           </Link>

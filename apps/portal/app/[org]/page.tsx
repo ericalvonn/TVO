@@ -1,66 +1,114 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
-import { BrandedPage } from "@/lib/brand";
+import Link from "next/link";
+import { use } from "react";
+import { NotConnected, PortalPage, usePortal, when } from "@/lib/portal";
 
-interface Me {
-  user: { name: string };
-  memberships: { slug: string; role: string }[];
+interface Home {
+  people: { id: string; name: string; isMinor: boolean }[];
+  requests: {
+    ref: string;
+    title: string;
+    status: string;
+    open: boolean;
+    for: string;
+    submittedAt: string;
+    updatedAt: string;
+  }[];
+  forms: { slug: string; title: string; intro: string }[];
+}
+
+function HomeBody({
+  slug,
+  orgName,
+  itemsLabel,
+}: {
+  slug: string;
+  orgName: string;
+  itemsLabel: string;
+}) {
+  const { data, error } = usePortal<Home>(slug, `/api/portal/${slug}/home`);
+  if (error)
+    return error.status === 404 ? (
+      <NotConnected name={orgName} />
+    ) : (
+      <div className="pb-alert pb-alert--error" role="alert">
+        {error.message}
+      </div>
+    );
+  if (!data) return <p role="status">Loading…</p>;
+  const first = data.people[0]?.name.split(" ")[0];
+  const open = data.requests.filter((r) => r.open);
+  const closed = data.requests.filter((r) => !r.open);
+  const several = data.people.length > 1;
+  const list = (rs: Home["requests"]) => (
+    <ul className="pb-list">
+      {rs.map((r) => (
+        <li key={r.ref}>
+          <Link href={`/${slug}/requests/${r.ref}`}>
+            <strong>{r.title}</strong>
+          </Link>{" "}
+          <span className="pb-badge">{r.status}</span>
+          <p className="pb-muted" style={{ margin: "4px 0 0", fontSize: "0.875rem" }}>
+            Reference {r.ref}
+            {several ? ` · for ${r.for}` : ""} · sent {when(r.submittedAt)}
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <>
+      <h1>Welcome{first ? `, ${first}` : ""}</h1>
+      <section aria-labelledby="h-open" className="pb-card">
+        <h2 id="h-open">Your {itemsLabel}</h2>
+        {open.length ? list(open) : <p style={{ margin: 0 }}>You have nothing open right now.</p>}
+      </section>
+      {data.forms.length > 0 && (
+        <section aria-labelledby="h-new" style={{ marginTop: 24 }}>
+          <h2 id="h-new">Need something?</h2>
+          <ul className="pb-list">
+            {data.forms.map((f) => (
+              <li key={f.slug}>
+                <Link className="pb-button pb-button--accent" href={`/${slug}/forms/${f.slug}`}>
+                  {f.title}
+                </Link>
+                {f.intro && (
+                  <p className="pb-muted" style={{ margin: "8px 0 0" }}>
+                    {f.intro}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {closed.length > 0 && (
+        <section aria-labelledby="h-closed" style={{ marginTop: 24 }}>
+          <h2 id="h-closed">Finished</h2>
+          {list(closed)}
+        </section>
+      )}
+      {several && (
+        <p className="pb-muted" style={{ marginTop: 24 }}>
+          You can see requests for {data.people.map((p) => p.name).join(", ")}.
+        </p>
+      )}
+    </>
+  );
 }
 
 export default function PortalHome({ params }: { params: Promise<{ org: string }> }) {
   const { org: slug } = use(params);
-  const [me, setMe] = useState<Me | null | "out">(null);
-  useEffect(() => {
-    fetch("/api/me").then(async (r) => {
-      if (r.status === 401) window.location.href = `/${slug}/sign-in`;
-      else setMe(r.ok ? await r.json() : "out");
-    });
-  }, [slug]);
-
-  const signOut = async () => {
-    await fetch("/api/auth/sign-out", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: "{}",
-    });
-    window.location.href = `/${slug}/sign-in`;
-  };
-
   return (
-    <BrandedPage slug={slug}>
+    <PortalPage slug={slug}>
       {(org) => (
-        <main id="main" className="pb-container" style={{ paddingTop: 40, paddingBottom: 64 }}>
-          {me &&
-            me !== "out" &&
-            (me.memberships.some((m) => m.slug === slug) ? (
-              <>
-                <h1>Welcome, {me.user.name.split(" ")[0] || "there"}</h1>
-                <div className="pb-card pb-card--cream">
-                  <h2>Your {org.labels.items?.toLowerCase() ?? "requests"} will show here</h2>
-                  <p style={{ margin: 0 }}>
-                    As {org.name} gets set up, you&apos;ll see your requests and their status, your
-                    appointments, registrations, messages and receipts.
-                  </p>
-                </div>
-              </>
-            ) : (
-              <div className="pb-alert pb-alert--info" role="status">
-                This account isn&apos;t connected to {org.name}. If you think it should be, please
-                contact them.
-              </div>
-            ))}
-          <p style={{ marginTop: 24 }}>
-            <button
-              type="button"
-              className="pb-button pb-button--quiet"
-              onClick={() => void signOut()}
-            >
-              Sign out
-            </button>
-          </p>
-        </main>
+        <HomeBody
+          slug={slug}
+          orgName={org.name}
+          itemsLabel={(org.labels.items ?? "requests").toLowerCase()}
+        />
       )}
-    </BrandedPage>
+    </PortalPage>
   );
 }

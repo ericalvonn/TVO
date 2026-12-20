@@ -203,7 +203,7 @@ export function guidanceFromProfile(
     out.push({
       title: "Put a request form on your website",
       why: "You said new requests take time. A form sends them straight into your list with a confirmation email.",
-      href: "studio",
+      href: "studio-work",
     });
   if (sinks.includes("following_up"))
     out.push({

@@ -155,7 +155,7 @@ export function workspaceRoutes(app: FastifyInstance, s: Deps) {
           .limit(3)
           .execute();
         for (const d of done)
-          handled.push({ title: `The studio finished "${d.title}"`, href: "studio" });
+          handled.push({ title: `The studio finished "${d.title}"`, href: "studio-work" });
 
         // Decisions needed.
         if (role === "owner" || role === "manager" || support) {
@@ -174,7 +174,7 @@ export function workspaceRoutes(app: FastifyInstance, s: Deps) {
                   (a.estimated_overage_minutes * (a.overage_rate_cents_per_hour ?? 10000)) / 60,
                 ),
               )}. Nothing starts until you approve.`,
-              href: "studio",
+              href: "studio-work",
             });
         }
         const unassigned = await sql<{ n: string }>`
@@ -216,7 +216,7 @@ export function workspaceRoutes(app: FastifyInstance, s: Deps) {
           .where("status", "=", "published")
           .executeTakeFirst();
         for (const g of guidanceFromProfile(answers)) {
-          if (g.href === "studio" && published) continue;
+          if (g.href === "studio-work" && published) continue;
           nextSteps.push(g);
         }
       }

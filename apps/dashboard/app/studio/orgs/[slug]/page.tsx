@@ -8,6 +8,7 @@ import { Shell } from "@/components/Shell";
 import { Alert, Field, Select, formatDate } from "@/components/ui";
 import { api, ApiFailure } from "@/lib/api";
 import { SessionGate } from "@/lib/session";
+import { StudioOrgExtras } from "@/components/StudioOrgExtras";
 
 interface Detail {
   org: {
@@ -18,6 +19,8 @@ interface Detail {
     timezone: string;
     planCode: string | null;
     moduleOverrides: Record<string, boolean>;
+    launchedAt: string | null;
+    widgetOrigins: string[];
   };
   plan: { name: string; studioMinutes: number } | null;
   entitlements: { modules: string[]; limits: Record<string, number> };
@@ -205,6 +208,15 @@ function OrgDetail({ slug }: { slug: string }) {
           )}
         </section>
       </div>
+
+      <StudioOrgExtras
+        key={`${d.org.launchedAt}-${d.org.widgetOrigins.join()}-${d.support?.id}`}
+        slug={slug}
+        launchedAt={d.org.launchedAt}
+        widgetOrigins={d.org.widgetOrigins}
+        hasSupport={d.support !== null}
+        onSaved={() => void load()}
+      />
 
       <section className="pb-stack" aria-labelledby="modules-h" style={{ marginTop: 32 }}>
         <h2 id="modules-h">Modules</h2>
