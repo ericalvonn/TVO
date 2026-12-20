@@ -4,8 +4,8 @@ import { createRequire } from "node:module";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { sql, withContext, type Tx } from "@pb/db";
-import { trustedOrigins } from "../config.js";
 import { inOrgContext, requestMeta, requireVerified } from "../context.js";
+import { widgetCors } from "../lib/widget-cors.js";
 import { ApiError } from "../lib/http.js";
 import { FORBIDDEN_NUMBER_MESSAGE, looksLikeForbiddenNumber } from "../lib/least-data.js";
 import { confirmationEmail } from "../auth/emails.js";
@@ -218,22 +218,8 @@ const FORBIDDEN_FIELD =
   /(social security|\bssn|\bitin\b|tax return|bank account|routing number|card number|credit card|debit card|\bcvv|\bcvc\b|card security code)/i;
 
 export function formRoutes(app: FastifyInstance, s: Deps) {
-  /** Cross-site embedding is allowed only from the organization's own websites. */
-  async function cors(req: FastifyRequest, reply: FastifyReply, slug: string) {
-    const origin = req.headers.origin;
-    if (!origin) return;
-    const allowed = new Set(trustedOrigins(s.config));
-    const r = await withContext(s.db, { userId: null }, (tx) =>
-      sql<{ o: string[] | null }>`SELECT app.widget_origins(${slug}) AS o`.execute(tx),
-    );
-    for (const o of r.rows[0]?.o ?? []) allowed.add(o);
-    if (!allowed.has(origin)) return;
-    reply.header("access-control-allow-origin", origin);
-    reply.header("vary", "Origin");
-    reply.header("access-control-allow-methods", "GET, POST");
-    reply.header("access-control-allow-headers", "content-type");
-    reply.header("access-control-max-age", "600");
-  }
+  const cors = (req: FastifyRequest, reply: FastifyReply, slug: string) =>
+    widgetCors(s, req, reply, slug);
 
   app.options<{ Params: { slug: string; form: string } }>(
     "/api/public/orgs/:slug/forms/:form",

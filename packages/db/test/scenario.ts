@@ -8,6 +8,8 @@ export interface AsOptions {
   org?: string | null;
   /** Use this raw org id instead of a slug (to forge context). */
   orgId?: string;
+  /** Mark the transaction as the background worker's. */
+  worker?: boolean;
 }
 
 export type Outcome<T = Record<string, unknown>> =
@@ -57,13 +59,16 @@ export class Scenario {
         "SELECT set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)",
         [userId, orgId],
       );
+      if (opts.worker) await this.client.query("SELECT set_config('app.job_worker', 'on', true)");
       await this.client.query("SET LOCAL ROLE app_user");
       const res = await this.client.query(text, params);
       await this.client.query("RESET ROLE");
+      if (opts.worker) await this.client.query("SELECT set_config('app.job_worker', '', true)");
       await this.client.query(`RELEASE SAVEPOINT ${name}`);
       return { ok: true, rows: res.rows as T[] };
     } catch (err) {
       await this.client.query(`ROLLBACK TO SAVEPOINT ${name}`);
+      await this.client.query("SELECT set_config('app.job_worker', '', true)");
       await this.client.query("RESET ROLE");
       const e = err as { code?: string; message?: string };
       return { ok: false, code: e.code ?? "unknown", message: e.message ?? "" };

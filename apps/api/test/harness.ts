@@ -4,7 +4,12 @@ import { createPool } from "@pb/db";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { LocalDiskStorageProvider, MemoryEmailProvider, createProviders } from "@pb/providers";
+import {
+  LocalDiskStorageProvider,
+  MemoryCalendarProvider,
+  MemoryEmailProvider,
+  createProviders,
+} from "@pb/providers";
 import { buildApp, type App, type AppDeps } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { base32Decode, totp } from "../src/lib/totp.js";
@@ -27,6 +32,8 @@ export const config = loadConfig({
 export interface Harness {
   app: App;
   email: MemoryEmailProvider;
+  /** The test calendar people connect in tests. */
+  calendar: MemoryCalendarProvider;
   admin: pg.Pool;
   clock: { now: number };
   close(): Promise<void>;
@@ -62,6 +69,7 @@ export async function harness(opts: Partial<Pick<AppDeps, "rateLimit">> = {}): P
     admin,
     clock,
     email: providers.email as MemoryEmailProvider,
+    calendar: providers.calendars.find((c) => c.name === "memory") as MemoryCalendarProvider,
     async close() {
       await app.server.close();
       await Promise.all([appPool.end(), authPool.end(), admin.end()]);

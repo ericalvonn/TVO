@@ -139,7 +139,7 @@ export interface ContactsTable {
   custom_fields: JsonObj;
   assigned_to: string | null;
   portal_user_id: ColumnType<string | null, never, never>;
-  source: G<"manual" | "form" | "import" | "portal">;
+  source: G<"manual" | "form" | "import" | "portal" | "booking" | "event">;
   merged_into: ColumnType<string | null, never, never>;
   archived_at: Date | null;
   created_by: string | null;
@@ -382,6 +382,168 @@ export interface StudioTimeEntriesTable {
   created_at: Timestamp;
 }
 
+export type LocationType = "in_person" | "video" | "phone" | "travel";
+export type AppointmentStatus = "booked" | "cancelled" | "completed" | "no_show";
+export type EventAudience = "youth" | "adults" | "all";
+export type EventStatus = "draft" | "published" | "cancelled";
+export type SeatStatus = "confirmed" | "waitlisted" | "cancelled";
+/** Rows made only by permission-checked functions: never inserted or updated directly. */
+type ReadOnly<T> = ColumnType<T, never, never>;
+
+export interface ServicesTable {
+  id: G<string>;
+  org_id: string;
+  slug: string;
+  name: string;
+  description: G<string>;
+  duration_minutes: number;
+  buffer_before_minutes: G<number>;
+  buffer_after_minutes: G<number>;
+  travel_minutes: G<number>;
+  price_cents: number | null;
+  location_type: G<LocationType>;
+  location_details: G<string>;
+  min_notice_minutes: G<number>;
+  max_days_ahead: G<number>;
+  slot_step_minutes: G<number>;
+  is_public: G<boolean>;
+  status: G<"active" | "archived">;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface ServiceStaffTable {
+  org_id: string;
+  service_id: string;
+  user_id: string;
+  created_at: Timestamp;
+}
+
+export interface AvailabilityRulesTable {
+  id: G<string>;
+  org_id: string;
+  user_id: string;
+  weekday: number;
+  start_time: string;
+  end_time: string;
+  created_at: Timestamp;
+}
+
+export interface BlackoutDatesTable {
+  id: G<string>;
+  org_id: string;
+  user_id: string | null;
+  starts_on: ColumnType<string, string, string>;
+  ends_on: ColumnType<string, string, string>;
+  reason: G<string>;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+
+/** tokens_encrypted and sync_cursor are not readable by the API role. */
+export interface CalendarConnectionsTable {
+  id: ReadOnly<string>;
+  org_id: ReadOnly<string>;
+  user_id: ReadOnly<string>;
+  provider: ReadOnly<"google" | "microsoft" | "memory">;
+  account_email: ReadOnly<string | null>;
+  calendar_id: ReadOnly<string>;
+  status: ReadOnly<"connected" | "error">;
+  last_synced_at: ReadOnly<Date | null>;
+  last_error: ReadOnly<string | null>;
+  created_at: ReadOnly<Date>;
+  updated_at: ReadOnly<Date>;
+}
+
+export interface CalendarBusyBlocksTable {
+  id: ReadOnly<string>;
+  org_id: ReadOnly<string>;
+  user_id: ReadOnly<string>;
+  connection_id: ReadOnly<string>;
+  starts_at: ReadOnly<Date>;
+  ends_at: ReadOnly<Date>;
+}
+
+/** The manage token's hash and ciphertext are not readable by the API role. */
+export interface AppointmentsTable {
+  id: ReadOnly<string>;
+  org_id: ReadOnly<string>;
+  service_id: ReadOnly<string>;
+  staff_user_id: ReadOnly<string>;
+  contact_id: ReadOnly<string>;
+  starts_at: ReadOnly<Date>;
+  ends_at: ReadOnly<Date>;
+  timezone: ReadOnly<string>;
+  status: ReadOnly<AppointmentStatus>;
+  location: ReadOnly<string>;
+  notes: ReadOnly<string>;
+  source: ReadOnly<"widget" | "portal" | "staff">;
+  reschedule_count: ReadOnly<number>;
+  cancelled_at: ReadOnly<Date | null>;
+  cancelled_by: ReadOnly<"client" | "staff" | null>;
+  cancel_reason: ReadOnly<string | null>;
+  calendar_event_id: ReadOnly<string | null>;
+  created_by: ReadOnly<string | null>;
+  created_at: ReadOnly<Date>;
+  updated_at: ReadOnly<Date>;
+}
+
+export interface EventsTable {
+  id: G<string>;
+  org_id: string;
+  slug: ColumnType<string, string, never>;
+  title: string;
+  description: G<string>;
+  starts_at: Timestamp;
+  ends_at: Timestamp;
+  timezone: ColumnType<string, string, never>;
+  location: G<string>;
+  capacity: number | null;
+  waitlist_enabled: G<boolean>;
+  audience: G<EventAudience>;
+  min_age: number | null;
+  max_age: number | null;
+  price_cents: number | null;
+  collect_medical_notes: G<boolean>;
+  collect_pickup: G<boolean>;
+  status: G<EventStatus>;
+  registration_closes_at: Date | string | null;
+  created_by: string | null;
+  created_at: ColumnType<Date, never, never>;
+  updated_at: ColumnType<Date, never, never>;
+}
+
+export interface RegistrationsTable {
+  id: ReadOnly<string>;
+  org_id: ReadOnly<string>;
+  event_id: ReadOnly<string>;
+  registrant_contact_id: ReadOnly<string>;
+  status: ReadOnly<SeatStatus>;
+  pickup_name: ReadOnly<string | null>;
+  pickup_phone: ReadOnly<string | null>;
+  guardian_attested_at: ReadOnly<Date | null>;
+  payment_status: ReadOnly<"not_required" | "due" | "paid" | "waived">;
+  source: ReadOnly<"widget" | "portal" | "staff">;
+  cancelled_at: ReadOnly<Date | null>;
+  created_at: ReadOnly<Date>;
+  updated_at: ReadOnly<Date>;
+}
+
+export interface EventParticipantsTable {
+  id: ReadOnly<string>;
+  org_id: ReadOnly<string>;
+  event_id: ReadOnly<string>;
+  registration_id: ReadOnly<string>;
+  contact_id: ReadOnly<string>;
+  age_or_grade: ReadOnly<string | null>;
+  medical_notes: ReadOnly<string | null>;
+  status: ReadOnly<SeatStatus>;
+  checked_in_at: ReadOnly<Date | null>;
+  checked_in_by: ReadOnly<string | null>;
+  created_at: ReadOnly<Date>;
+  updated_at: ReadOnly<Date>;
+}
+
 export interface Database {
   plans: PlansTable;
   organizations: OrganizationsTable;
@@ -406,4 +568,14 @@ export interface Database {
   files: FilesTable;
   service_requests: ServiceRequestsTable;
   studio_time_entries: StudioTimeEntriesTable;
+  services: ServicesTable;
+  service_staff: ServiceStaffTable;
+  availability_rules: AvailabilityRulesTable;
+  blackout_dates: BlackoutDatesTable;
+  calendar_connections: CalendarConnectionsTable;
+  calendar_busy_blocks: CalendarBusyBlocksTable;
+  appointments: AppointmentsTable;
+  events: EventsTable;
+  registrations: RegistrationsTable;
+  event_participants: EventParticipantsTable;
 }

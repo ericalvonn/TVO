@@ -32,6 +32,38 @@ const MESSAGES: Record<string, string> = {
   already_exists: "That already exists.",
   org_context_mismatch: "You don't have access to do that.",
   user_disabled: "That account is turned off.",
+  too_many_requests: "That's a lot of tries. Please wait a little and try again.",
+  module_off: "This isn't part of your plan yet.",
+  slot_unavailable: "Sorry, that time was just taken. Please pick another.",
+  missing_contact_details: "Please add your name and email so we can confirm.",
+  invalid_details: "Some details need fixing.",
+  invalid_range: "Pick up to six weeks at a time.",
+  not_booked: "This appointment can't be changed any more.",
+  already_started: "This has already started, so it can't be changed online.",
+  cannot_set_outcome: "You can mark this once the appointment time has passed.",
+  not_bookable_staff: "Only owners, managers and staff can take bookings.",
+  invalid_reminders: "Reminders can be from 5 minutes to 14 days before.",
+  calendar_not_configured: "That calendar isn't set up on this server yet.",
+  invalid_state: "That calendar link expired. Please try connecting again.",
+  registration_closed: "Registration for this event is closed.",
+  event_full: "Sorry, this event is full.",
+  already_registered: "That person is already registered for this event.",
+  guardian_required: "Please confirm you're the parent or legal guardian.",
+  age_out_of_range: "This event is for a different age range.",
+  not_registered: "That registration is already cancelled.",
+  not_confirmed: "Only confirmed people can be checked in.",
+};
+
+/** Codes like missing_required:address carry the field that is missing. */
+const PREFIXED: Record<string, (field: string) => string> = {
+  missing_required: (f) =>
+    ({
+      address: "Please tell us where to meet you.",
+      participants: "Add at least one child to register.",
+      pickup: "Please add who will pick up, with a phone number.",
+      participant_name: "Each child needs a first name.",
+      age_or_grade: "Each child needs an age or grade.",
+    })[f] ?? "Please fill in every required answer.",
 };
 
 export function errorHandler(err: unknown, req: FastifyRequest, reply: FastifyReply) {
@@ -66,7 +98,10 @@ export function errorHandler(err: unknown, req: FastifyRequest, reply: FastifyRe
 }
 
 function send(reply: FastifyReply, status: number, code: string) {
+  const [base = code, field] = code.split(":");
+  const message =
+    MESSAGES[code] ?? (field && PREFIXED[base] ? PREFIXED[base](field) : "Something went wrong.");
   return reply
     .status(status)
-    .send({ error: code, message: MESSAGES[code] ?? "Something went wrong." });
+    .send(field ? { error: base, field, message } : { error: code, message });
 }

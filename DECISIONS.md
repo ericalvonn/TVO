@@ -162,3 +162,17 @@ Each card has a labeled stage menu, so moving a case works by keyboard and scree
 ### 2026-12-20 — The API survives dropped database connections
 
 A Postgres restart closed idle pooled connections, and the API crashed on the unhandled error. Pools now log the error and reconnect on the next query, with a regression test. Found during the Phase 1 browser walkthrough.
+
+## Phase 2 — Booking and events
+
+### 2026-12-20 — Approved plan and data-model additions
+
+Approved before building: `event_participants` (one row per child under a guardian's registration), `calendar_busy_blocks` (busy times cached from synced calendars), `jobs` (background queue for reminders and calendar sync) and `service_staff` (who offers each service), alongside the tables the build document lists.
+
+### 2026-12-20 — Calendar sync: build now, connect real accounts later
+
+Google and Microsoft adapters are built behind `CalendarProvider` and tested against recorded API responses. "Bookings land on a connected calendar" is shown with a test calendar provider until the client creates a Google Cloud OAuth client and a Microsoft Entra app registration. **Why:** chosen by the client; this cloud session can't reach Microsoft's servers and no app registrations exist yet.
+
+### 2026-12-20 — Background jobs: an in-house Postgres queue
+
+A `jobs` table, claimed with `FOR UPDATE SKIP LOCKED` by a worker that runs inside the API service. **Why:** chosen by the client; no new dependency, and jobs run under the same database rules as everything else.

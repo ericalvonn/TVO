@@ -22,6 +22,8 @@ const { server } = buildApp({
   authPool,
   providers: createProviders(process.env),
   logger: true,
+  // Set WORKER=off on extra API instances that should only serve requests.
+  runWorker: process.env.WORKER !== "off",
 });
 
 const shutdown = async () => {

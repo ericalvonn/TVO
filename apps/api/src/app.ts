@@ -18,6 +18,9 @@ import { portalRoutes } from "./routes/portal.js";
 import { studioWorkRoutes } from "./routes/studio-work.js";
 import { transferRoutes } from "./routes/transfer.js";
 import { workspaceRoutes } from "./routes/workspace.js";
+import { bookingRoutes } from "./routes/booking.js";
+import { eventRoutes } from "./routes/events.js";
+import { JobWorker } from "./jobs/worker.js";
 
 export interface AppDeps {
   config: Config;
@@ -27,6 +30,9 @@ export interface AppDeps {
   now?: () => number;
   rateLimit?: AuthDeps["rateLimit"];
   logger?: boolean;
+  /** Run background jobs in this process (the server does; tests call worker.runOnce()). */
+  runWorker?: boolean;
+  kickJobs?: () => void;
 }
 
 export interface App {
@@ -34,6 +40,7 @@ export interface App {
   db: Db;
   auth: Auth;
   twoFactor: TwoFactorService;
+  worker: JobWorker;
 }
 
 export function buildApp(deps: AppDeps): App {
@@ -50,11 +57,17 @@ export function buildApp(deps: AppDeps): App {
     email: deps.providers.email,
     rateLimit: deps.rateLimit,
   });
-  const twoFactor = new TwoFactorService(
-    deps.authPool,
-    new Encryptor(config.ENCRYPTION_KEYS),
-    deps.now,
-  );
+  const encryptor = new Encryptor(config.ENCRYPTION_KEYS);
+  const twoFactor = new TwoFactorService(deps.authPool, encryptor, deps.now);
+  const worker = new JobWorker({
+    db,
+    email: deps.providers.email,
+    calendars: deps.providers.calendars,
+    encryptor,
+    config,
+    log: (msg, extra) => server.log.warn(extra ?? {}, msg),
+  });
+  let kick: NodeJS.Timeout | null = null;
   const services = {
     db,
     auth,
@@ -62,6 +75,21 @@ export function buildApp(deps: AppDeps): App {
     email: deps.providers.email,
     storage: deps.providers.storage,
     config,
+    encryptor,
+    calendars: deps.providers.calendars,
+    // Run the worker shortly after a change queues work, without waiting for its next tick.
+    kickJobs: deps.kickJobs
+      ? deps.kickJobs
+      : () => {
+          if (kick || !deps.runWorker) return;
+          kick = setTimeout(() => {
+            kick = null;
+            void worker
+              .runOnce()
+              .catch((e) => server.log.warn({ error: String(e) }, "job run failed"));
+          }, 250);
+          kick.unref();
+        },
   };
 
   server.setErrorHandler(errorHandler);
@@ -106,6 +134,13 @@ export function buildApp(deps: AppDeps): App {
   portalRoutes(server, services);
   studioWorkRoutes(server, services);
   transferRoutes(server, services);
+  bookingRoutes(server, services);
+  eventRoutes(server, services);
 
-  return { server, db, auth, twoFactor };
+  if (deps.runWorker) {
+    server.addHook("onReady", async () => worker.start());
+    server.addHook("onClose", async () => worker.stop());
+  }
+
+  return { server, db, auth, twoFactor, worker };
 }

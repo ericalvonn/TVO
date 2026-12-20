@@ -1,6 +1,6 @@
 import type { FastifyRequest } from "fastify";
 import { sql, type MemberRole, type Tx } from "@pb/db";
-import type { EmailProvider, StorageProvider } from "@pb/providers";
+import type { CalendarProvider, EmailProvider, StorageProvider } from "@pb/providers";
 import type { Config } from "../config.js";
 import {
   inOrgContext,
@@ -9,9 +9,18 @@ import {
   type OrgRef,
   type Services,
 } from "../context.js";
+import type { Encryptor } from "../lib/crypto.js";
 import { ApiError } from "../lib/http.js";
 
-export type Deps = Services & { email: EmailProvider; storage: StorageProvider; config: Config };
+export type Deps = Services & {
+  email: EmailProvider;
+  storage: StorageProvider;
+  config: Config;
+  encryptor: Encryptor;
+  calendars: CalendarProvider[];
+  /** Asks the background worker to run soon (after a change that queued jobs). */
+  kickJobs?: () => void;
+};
 
 export interface Workspace {
   tx: Tx;

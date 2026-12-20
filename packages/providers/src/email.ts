@@ -8,6 +8,15 @@ export interface EmailMessage {
   /** Provider-neutral tags, e.g. { kind: "magic_link", org: "<id>" }. */
   tags?: Record<string, string>;
   headers?: Record<string, string>;
+  /** Small files sent with the message, such as a calendar invite (.ics). */
+  attachments?: EmailAttachment[];
+}
+
+export interface EmailAttachment {
+  filename: string;
+  contentType: string;
+  /** UTF-8 text content. */
+  content: string;
 }
 
 export interface EmailProvider {
@@ -40,7 +49,12 @@ export class ConsoleEmailProvider implements EmailProvider {
   constructor(private readonly log: (line: string) => void = console.log) {}
   async send(message: EmailMessage) {
     const id = `console_email_${++this.n}`;
-    this.log(`\n[email ${id}] to=${message.to}\nsubject: ${message.subject}\n${message.text}\n`);
+    const files = message.attachments?.length
+      ? `\nattachments: ${message.attachments.map((a) => a.filename).join(", ")}`
+      : "";
+    this.log(
+      `\n[email ${id}] to=${message.to}\nsubject: ${message.subject}\n${message.text}${files}\n`,
+    );
     return { id };
   }
 }

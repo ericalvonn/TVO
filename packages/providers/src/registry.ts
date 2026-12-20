@@ -6,14 +6,20 @@ import {
   MemoryStorageProvider,
   type StorageProvider,
 } from "./storage.js";
-import { MemoryCalendarProvider, type CalendarProvider } from "./calendar.js";
+import {
+  GoogleCalendarProvider,
+  MemoryCalendarProvider,
+  MicrosoftCalendarProvider,
+  type CalendarProvider,
+} from "./calendar.js";
 
 export interface Providers {
   email: EmailProvider;
   sms: SmsProvider;
   payments: PaymentsProvider;
   storage: StorageProvider;
-  calendar: CalendarProvider;
+  /** The calendars people can connect, in the order the connect buttons show. */
+  calendars: CalendarProvider[];
 }
 
 /**
@@ -38,7 +44,7 @@ export function createProviders(env: Record<string, string | undefined> = proces
     sms: new MemorySmsProvider(),
     payments: new MemoryPaymentsProvider(),
     storage: storageFrom(env),
-    calendar: new MemoryCalendarProvider(),
+    calendars: createCalendars(env),
   };
 }
 
@@ -56,6 +62,35 @@ function storageFrom(env: Record<string, string | undefined>): StorageProvider {
       env.STORAGE_SIGNING_SECRET ?? "dev-storage-signing-secret",
     );
   return unknown("STORAGE_PROVIDER", kind);
+}
+
+/**
+ * Google and Microsoft join when their app registrations are configured. The
+ * test calendar is on outside production unless CALENDAR_TEST=off.
+ */
+export function createCalendars(env: Record<string, string | undefined>): CalendarProvider[] {
+  const out: CalendarProvider[] = [];
+  if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)
+    out.push(
+      new GoogleCalendarProvider({
+        clientId: env.GOOGLE_CLIENT_ID,
+        clientSecret: env.GOOGLE_CLIENT_SECRET,
+      }),
+    );
+  if (env.MS_CLIENT_ID && env.MS_CLIENT_SECRET)
+    out.push(
+      new MicrosoftCalendarProvider({
+        clientId: env.MS_CLIENT_ID,
+        clientSecret: env.MS_CLIENT_SECRET,
+      }),
+    );
+  const test = env.CALENDAR_TEST ?? (env.NODE_ENV === "production" ? "off" : "on");
+  if (test === "on") {
+    if (env.NODE_ENV === "production")
+      throw new Error("The test calendar cannot be turned on in production.");
+    out.push(new MemoryCalendarProvider());
+  }
+  return out;
 }
 
 function unknown(name: string, value: string): never {
