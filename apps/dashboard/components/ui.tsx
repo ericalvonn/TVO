@@ -227,3 +227,11 @@ export function formatMinutes(m: number) {
 export function formatMoney(cents: number) {
   return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 }
+
+export function timeOfDay(iso: string, timeZone: string) {
+  return new Date(iso).toLocaleTimeString("en-US", {
+    timeZone,
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}

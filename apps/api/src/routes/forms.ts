@@ -472,23 +472,29 @@ export function formRoutes(app: FastifyInstance, s: Deps) {
     },
   );
 
-  // The embeddable request widget.
-  let widget: Promise<string | null> | null = null;
-  app.get("/widgets/request.js", async (_req, reply) => {
-    widget ??= (async () => {
-      try {
-        const require = createRequire(import.meta.url);
-        return await readFile(require.resolve("@pb/widgets/request.js"), "utf8");
-      } catch {
-        return null;
-      }
-    })();
-    const js = await widget;
-    if (!js) throw new ApiError(404, "not_found");
-    reply.header("content-type", "application/javascript; charset=utf-8");
-    reply.header("cache-control", "public, max-age=300");
-    reply.header("access-control-allow-origin", "*");
-    reply.header("cross-origin-resource-policy", "cross-origin");
-    return reply.send(js);
-  });
+  // The embeddable widgets: request forms, booking and events.
+  const widgets = new Map<string, Promise<string | null>>();
+  for (const name of ["request", "booking", "events"]) {
+    app.get(`/widgets/${name}.js`, async (_req, reply) => {
+      if (!widgets.has(name))
+        widgets.set(
+          name,
+          (async () => {
+            try {
+              const require = createRequire(import.meta.url);
+              return await readFile(require.resolve(`@pb/widgets/${name}.js`), "utf8");
+            } catch {
+              return null;
+            }
+          })(),
+        );
+      const js = await widgets.get(name)!;
+      if (!js) throw new ApiError(404, "not_found");
+      reply.header("content-type", "application/javascript; charset=utf-8");
+      reply.header("cache-control", "public, max-age=300");
+      reply.header("access-control-allow-origin", "*");
+      reply.header("cross-origin-resource-policy", "cross-origin");
+      return reply.send(js);
+    });
+  }
 }

@@ -176,3 +176,51 @@ Google and Microsoft adapters are built behind `CalendarProvider` and tested aga
 ### 2026-12-20 — Background jobs: an in-house Postgres queue
 
 A `jobs` table, claimed with `FOR UPDATE SKIP LOCKED` by a worker that runs inside the API service. **Why:** chosen by the client; no new dependency, and jobs run under the same database rules as everything else.
+
+### 2026-12-20 — No double booking, enforced by the database
+
+Appointments carry the time they block (including breaks and travel), and a Postgres exclusion constraint (`btree_gist` extension) refuses two booked appointments for the same person that overlap. Two people racing for the last slot: one gets it, the other is told to pick another time. **Why:** an application check alone can't stop a race between two requests.
+
+### 2026-12-20 — Calendar tokens and change-or-cancel links are encrypted by the API
+
+Calendar access tokens are encrypted with the existing AES-256-GCM keys, tied to the org and person. Change-or-cancel links carry a random token; the database keeps only its SHA-256 hash (to look it up) and the encrypted token (so reminder emails can repeat the link). Seeded demo bookings have no stored token, so their emails link to the portal instead. **Why:** a database leak alone doesn't give access to anyone's calendar or booking.
+
+### 2026-12-20 — Change-or-cancel tokens ride in the URL fragment
+
+Links look like `/{org}/manage/appointment#token=…`. The browser never sends the fragment to a server, so tokens stay out of server and proxy logs.
+
+### 2026-12-20 — Calendar sync reads busy times; it doesn't import events
+
+Every 15 minutes (and right after connecting) the worker asks the calendar for busy times over the booking window and stores times only, no titles. Busy times that exactly match an appointment we put on the calendar are ignored so a booking doesn't block itself. Bookings are pushed to the calendar as events without inviting the client as an attendee (least data, and no surprise invitations from Google or Microsoft). A `sync_cursor` column is reserved for incremental sync later. If a calendar refuses its tokens, the connection is marked for reconnecting instead of retrying forever.
+
+### 2026-12-20 — The worker flag guards against mistakes, not attackers
+
+Job functions (`claim_jobs`, `job_appointment` and others) refuse to run unless the transaction set `app.job_worker`. This stops request handlers calling them by mistake. It isn't a security boundary: the API role could set the flag, so every job function still only returns what the job needs.
+
+### 2026-12-20 — Families wait together
+
+When a guardian registers several children and there aren't enough spots for all of them, the whole registration goes on the waitlist, and moves up together when enough spots open (first come, first served). **Why:** families rarely want one sibling at camp and the other at home.
+
+### 2026-12-20 — Event fees are shown, not yet collected
+
+A priced event marks registrations "fee due" and tells the family the amount. Taking payment waits for Phase 6. Adult and all-ages events register the person filling in the form; only youth events register children, and only by a guardian.
+
+### 2026-12-20 — Smaller additions to the data model
+
+New contact sources `booking` and `event`; staff can now see contacts they have appointments with (`assignee_sees_contact` extended); reminder times are set per organization (`settings.booking.reminder_minutes`, default 24 hours and 2 hours before, up to four, audited); and errors for a missing required field now return `{ error, field, message }` so forms can point at the field.
+
+### 2026-12-20 — The test calendar connects without a sign-in screen
+
+The built-in test calendar skips the provider's consent screen and returns straight to the callback, so the whole connect flow can be shown and tested without Google or Microsoft accounts. It's refused in production.
+
+### 2026-12-20 — Portal booking and event pages host the same widgets
+
+`/{org}/book` and `/{org}/events` load the same booking and events widgets clients embed on their own sites (through the portal's own origin). Proof & Batter's free consultation is `/proof-and-batter/book`. **Why:** one booking flow to build, test and keep accessible.
+
+### 2026-12-20 — Fix: the workspace event list (migration 0007)
+
+The first version of the event list called an internal function the API isn't allowed to run, so it failed for everyone; no test covered it. Rather than open that function up (it would let anyone read another organization's event by id), migration `0007` adds `app.workspace_events()`, which returns only the current organization's events and only to people who work there. Tests now cover the list for volunteers, staff and managers, and refuse it to members and other organizations. All functions the API calls were rechecked against what it's allowed to run.
+
+### 2026-12-20 — Known gaps left for later phases
+
+An event with the slug `new` can't be opened in the dashboard (that path creates events); slugs are made from titles, so this is unlikely. Widgets use the client's brand colors but fall back to system fonts unless the host site loads its brand fonts. Payment collection waits for Phase 6. Real Google and Microsoft connections wait for the client's app registrations.

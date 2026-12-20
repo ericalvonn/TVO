@@ -24,10 +24,17 @@ export function WorkspaceHeader({
   const base = `/w/${info.org.slug}`;
   const manage = canManage(info, isStudioAdmin);
   const labels = info.org.labels;
+  const has = (m: string) => info.entitlements.modules.includes(m);
+  const bookable = manage || info.myRole === "staff";
   const links = [
     { href: base, label: "Briefing", exact: true },
     { href: `${base}/contacts`, label: labels.contacts ?? "Contacts" },
     { href: `${base}/items`, label: labels.items ?? "Cases" },
+    ...(has("booking") && info.myRole !== "volunteer"
+      ? [{ href: `${base}/appointments`, label: "Appointments" }]
+      : []),
+    ...(has("events") ? [{ href: `${base}/events`, label: "Events" }] : []),
+    ...(has("booking") && bookable ? [{ href: `${base}/booking`, label: "Booking setup" }] : []),
     ...(manage
       ? [
           { href: `${base}/studio-work`, label: "Studio work" },

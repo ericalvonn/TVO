@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { use } from "react";
 import { NotConnected, PortalPage, usePortal, when } from "@/lib/portal";
+import { MyAppointments, MyRegistrations } from "@/lib/schedule-home";
 
 interface Home {
   people: { id: string; name: string; isMinor: boolean }[];
@@ -64,6 +65,8 @@ function HomeBody({
         <h2 id="h-open">Your {itemsLabel}</h2>
         {open.length ? list(open) : <p style={{ margin: 0 }}>You have nothing open right now.</p>}
       </section>
+      <MyAppointments slug={slug} />
+      <MyRegistrations slug={slug} />
       {data.forms.length > 0 && (
         <section aria-labelledby="h-new" style={{ marginTop: 24 }}>
           <h2 id="h-new">Need something?</h2>

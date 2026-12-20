@@ -11,6 +11,7 @@ import {
   publicRegistration,
   registrationEmail,
   registrationLinks,
+  type EventJson,
   type RegistrationJson,
   type RegistrationMail,
 } from "../domain/scheduling.js";
@@ -361,45 +362,38 @@ export function eventRoutes(app: FastifyInstance, s: Deps) {
   app.get<{ Params: { slug: string } }>("/api/ws/:slug/events", async (req) =>
     workspace(s, req, req.params.slug, async (w) => {
       await requireModule(w.tx, w.org.id, "events");
-      const rows = await sql<{
-        id: string;
-        slug: string;
-        title: string;
-        starts_at: Date;
-        ends_at: Date;
-        status: string;
-        audience: string;
-        capacity: number | null;
-        location: string;
-      }>`SELECT id, slug::text, title, starts_at, ends_at, status, audience, capacity, location FROM events ORDER BY starts_at DESC`.execute(
-        w.tx,
-      );
-      const counts = await Promise.all(
-        rows.rows.map(async (e) => {
-          const r = (
-            await sql<{
-              r: { spotsLeft: number | null };
-            }>`SELECT app.event_json(${e.id}::uuid, false) AS r`.execute(w.tx)
-          ).rows[0]!.r;
-          return r.spotsLeft;
-        }),
-      );
+      const list = (
+        await sql<{
+          r: (Pick<
+            EventJson,
+            | "slug"
+            | "title"
+            | "startsAt"
+            | "endsAt"
+            | "status"
+            | "audience"
+            | "capacity"
+            | "spotsLeft"
+            | "location"
+          > & { id: string })[];
+        }>`SELECT app.workspace_events() AS r`.execute(w.tx)
+      ).rows[0]!.r;
       return {
         manage: w.manage,
         timezone: w.org.timezone,
-        events: rows.rows.map((e, i) => ({
+        events: list.map((e) => ({
           id: e.id,
           slug: e.slug,
           title: e.title,
-          startsAt: e.starts_at,
-          endsAt: e.ends_at,
-          when: localWhen(e.starts_at, w.org.timezone),
+          startsAt: e.startsAt,
+          endsAt: e.endsAt,
+          when: localWhen(e.startsAt, w.org.timezone),
           status: e.status,
           audience: e.audience,
           capacity: e.capacity,
-          spotsLeft: counts[i],
+          spotsLeft: e.spotsLeft,
           location: e.location,
-          past: e.ends_at.getTime() < Date.now(),
+          past: new Date(e.endsAt).getTime() < Date.now(),
         })),
       };
     }),

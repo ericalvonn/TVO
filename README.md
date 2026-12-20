@@ -2,18 +2,18 @@
 
 The platform behind Proof & Batter: a studio admin, an organization workspace, a member/customer portal and embeddable website widgets, on one API and one Postgres database with walls between organizations.
 
-Build status: **Phase 0 (Foundation)** is complete. See `DECISIONS.md` for every decision and why.
+Build status: **Phase 2 (Booking and events)** is complete. See `DECISIONS.md` for every decision and why.
 
 ## Layout
 
 ```
-apps/api            Fastify API: sign-in, organizations, people, support access, audit log
+apps/api            Fastify API: sign-in, organizations, CRM, booking, events, background jobs
 apps/dashboard      Studio admin + organization workspace (Next.js)
 apps/portal         Member / customer portal, branded per organization (Next.js)
 packages/db         SQL migrations, row-level security, seed data, typed client
 packages/providers  Email, SMS, payments, storage, calendar interfaces (+ fakes)
 packages/ui         Design tokens, base CSS, brand validation with contrast checks
-packages/widgets    Website widgets (Phase 1)
+packages/widgets    Website widgets: request form, booking, events
 sites/acts          ACTS website (separate npm project, deployed to Hostinger)
 ```
 
@@ -39,6 +39,27 @@ pnpm dev
 ```
 
 Sign in at http://localhost:3000/sign-in with a seed address such as `avery.admin@proofandbatter.example` (studio admin) or `olivia.owner@northside.example.org` (owner). In development, emails print to the API's log, so copy the sign-in link from there.
+
+## Website widgets
+
+Each organization pastes one snippet into its site. The API serves the scripts; calls are allowed only from origins in the organization's `widget_origins` setting.
+
+```html
+<div data-pb-request data-org="ORG" data-form="FORM"></div>
+<script src="https://API_HOST/widgets/request.js" async></script>
+
+<div data-pb-booking data-org="ORG" data-service="SERVICE (optional)"></div>
+<script src="https://API_HOST/widgets/booking.js" async></script>
+
+<div data-pb-events data-org="ORG" data-event="EVENT (optional)"></div>
+<script src="https://API_HOST/widgets/events.js" async></script>
+```
+
+The dashboard shows each organization's ready-to-paste code under Booking setup and on each published event.
+
+## Calendars
+
+Bookings appear on each person's connected Google or Microsoft calendar, and busy times there block booking. Set `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` and `MS_CLIENT_ID`/`MS_CLIENT_SECRET` (redirect URI `${DASHBOARD_URL}/api/calendar/callback`). In development a built-in test calendar stands in for both.
 
 ## Checks
 

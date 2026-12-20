@@ -1088,6 +1088,34 @@ describe("events and registrations", () => {
     });
   });
 
+  it("the workspace event list is for people working there, and only their own events", async () => {
+    await scenario(async (s) => {
+      const list = first<{ r: { slug: string; spotsLeft: number | null }[] }>(
+        await s.as({ user: VIC, org: BAYOU }, "SELECT app.workspace_events() AS r"),
+      ).r;
+      expect(list.map((e) => e.slug).sort()).toEqual(["family-movie-night", "summer-day-camp"]);
+      expect(list.find((e) => e.slug === "summer-day-camp")!.spotsLeft).toBe(1);
+      for (const [user, org] of [
+        [PAT, BAYOU],
+        [NIA, BAYOU],
+        [P.studio, BAYOU],
+      ] as const)
+        expect(code(await s.as({ user, org }, "SELECT app.workspace_events()"))).toBe("PB404");
+      // Another organization's worker gets their own (empty) list, never Bayou's.
+      const other = first<{ r: unknown[] }>(
+        await s.as({ user: NIA, org: MAG }, "SELECT app.workspace_events() AS r"),
+      ).r;
+      expect(other).toEqual([]);
+      // event_json stays private: callers can't read events by id.
+      const ev = await s.admin<{ id: string }>(
+        "SELECT id FROM events WHERE slug = 'summer-day-camp'",
+      );
+      expect(
+        code(await s.as({ user: NIA, org: MAG }, "SELECT app.event_json($1, true)", [ev[0]!.id])),
+      ).toBe("42501");
+    });
+  });
+
   it("volunteers check people in; waitlisted people and outsiders cannot be checked in", async () => {
     await scenario(async (s) => {
       const jamie = await s.admin<{ id: string }>(

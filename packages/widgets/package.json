@@ -3,7 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "exports": {
-    "./request.js": "./dist/request.js"
+    "./request.js": "./dist/request.js",
+    "./booking.js": "./dist/booking.js",
+    "./events.js": "./dist/events.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

@@ -81,6 +81,7 @@ button { min-height: 44px; padding: 10px 22px; font: inherit; font-weight: 700; 
   background: var(--accent); color: var(--on-accent); cursor: pointer; }
 button[disabled] { opacity: 0.7; cursor: progress; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+[tabindex="-1"]:focus { outline: none; }
 .error { color: #9B1C1C; font-weight: 600; margin: 6px 0 0; }
 [aria-invalid=true] { border-color: #9B1C1C !important; }
 .summary { border: 2px solid #9B1C1C; border-radius: 8px; padding: 12px 16px; margin: 0 0 20px; background: #fff; }

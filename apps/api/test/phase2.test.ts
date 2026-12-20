@@ -162,9 +162,10 @@ describe("Magnolia Notary's connected calendar", () => {
     // Someone else cannot finish Nia's connection with her link.
     const stolen = await bea.get(url.pathname + url.search);
     expect(stolen.status).toBe(403);
-    const tampered = await nia.get(
-      `${url.pathname}?code=x&state=${url.searchParams.get("state")!.replace(/.$/, "A")}`,
-    );
+    // Change the signature's last character (to something it isn't already).
+    const state = url.searchParams.get("state")!;
+    const forged = state.slice(0, -1) + (state.endsWith("A") ? "B" : "A");
+    const tampered = await nia.get(`${url.pathname}?code=x&state=${forged}`);
     expect(tampered.status).toBe(400);
     const back = await nia.get(url.pathname + url.search);
     expect(back.status).toBe(302);
@@ -476,6 +477,18 @@ describe("Bayou Youth summer camp: registration through check-in", () => {
     expect(again.json.registration.status).toBe("waitlisted");
   });
 
+  it("everyone who works there sees the event list with spots filled", async () => {
+    for (const b of [vic, sid, mina]) {
+      const r = await b.get(`/api/ws/${BAYOU}/events`);
+      expect(r.status).toBe(200);
+      const camp = r.json.events.find((e: { slug: string }) => e.slug === "summer-day-camp");
+      expect(camp).toMatchObject({ capacity: 3, spotsLeft: 0, status: "published", past: false });
+      expect(r.json.manage).toBe(b === mina);
+    }
+    expect((await bea.get(`/api/ws/${BAYOU}/events`)).status).toBe(404);
+    expect((await pat.get(`/api/ws/${BAYOU}/events`)).status).toBe(404);
+  });
+
   it("only managers edit the event; staff and volunteers cannot", async () => {
     const current = await mina.get(`/api/ws/${BAYOU}/events/summer-day-camp`);
     expect(current.status).toBe(200);
@@ -534,5 +547,17 @@ describe("Bayou Youth summer camp: registration through check-in", () => {
       lena.id,
     ]);
     expect(att.rows[0].checked_in_by).toBe(vic.me.user.id);
+  });
+});
+
+describe("Embeddable widgets", () => {
+  it("serves the booking and events scripts to any website", async () => {
+    for (const name of ["booking", "events"]) {
+      const r = await new Browser(h, "https://anysite.example").get(`/widgets/${name}.js`);
+      expect(r.status).toBe(200);
+      expect(r.headers["content-type"]).toMatch(/javascript/);
+      expect(r.headers["access-control-allow-origin"]).toBe("*");
+      expect(r.body.toString()).toContain(`data-pb-${name}`);
+    }
   });
 });

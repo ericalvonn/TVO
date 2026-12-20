@@ -10,7 +10,11 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@pb/ui"],
   poweredByHeader: false,
   async rewrites() {
-    return [{ source: "/api/:path*", destination: `${API_URL}/api/:path*` }];
+    return [
+      { source: "/api/:path*", destination: `${API_URL}/api/:path*` },
+      // Booking and event pages host the same widgets clients embed on their sites.
+      { source: "/widgets/:path*", destination: `${API_URL}/widgets/:path*` },
+    ];
   },
   async headers() {
     return [
