@@ -1,0 +1,25 @@
+{
+  "name": "@pb/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file=.env src/server.ts",
+    "start": "tsx src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pb/providers": "workspace:*",
+    "@pb/ui": "workspace:*",
+    "better-auth": "^1.7.31",
+    "fastify": "^5.12.10",
+    "kysely": "^0.29.10",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@pb/db": "workspace:*",
+    "@types/pg": "^8.23.1"
+  }
+}

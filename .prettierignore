@@ -1,0 +1,4 @@
+sites/
+pnpm-lock.yaml
+**/.next
+**/dist

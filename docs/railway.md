@@ -1,0 +1,64 @@
+# Railway setup
+
+Phase 0 ships configuration only. Nothing has been created on Railway yet.
+
+## 1. Project and database
+
+1. Create a Railway project and add **PostgreSQL** (version 16 or later).
+2. Connect this GitHub repository.
+
+## 2. Services
+
+Create three services from the repository. For each, set **Config as code** to the file shown, and leave the root directory as the repository root (the packages are shared).
+
+| Service   | Config file                   | Public domain                          |
+| --------- | ----------------------------- | -------------------------------------- |
+| api       | `apps/api/railway.json`       | Optional (the apps reach it privately) |
+| dashboard | `apps/dashboard/railway.json` | e.g. `app.proofandbatter.com`          |
+| portal    | `apps/portal/railway.json`    | e.g. `portal.proofandbatter.com`       |
+
+## 3. Variables
+
+**api**
+
+| Variable                              | Value                                                                               |
+| ------------------------------------- | ----------------------------------------------------------------------------------- |
+| `NODE_ENV`                            | `production`                                                                        |
+| `DATABASE_URL`                        | `${{Postgres.DATABASE_URL}}` (used only by the pre-deploy step)                     |
+| `APP_DB_PASSWORD`, `AUTH_DB_PASSWORD` | Two different random strings of 32+ characters                                      |
+| `APP_DATABASE_URL`                    | Postgres private URL, with user `app_user` and `APP_DB_PASSWORD`                    |
+| `AUTH_DATABASE_URL`                   | Postgres private URL, with user `app_auth` and `AUTH_DB_PASSWORD`                   |
+| `AUTH_SECRET`                         | `openssl rand -base64 48`                                                           |
+| `ENCRYPTION_KEYS`                     | `k1:` followed by `openssl rand -base64 32`                                         |
+| `DASHBOARD_URL`, `PORTAL_URL`         | The public URLs above                                                               |
+| `TRUST_PROXY`                         | `true`                                                                              |
+| `EMAIL_PROVIDER`                      | Must be set to a real provider. The API refuses to start in production without one. |
+
+**dashboard** and **portal**
+
+| Variable  | Value                                                                  |
+| --------- | ---------------------------------------------------------------------- |
+| `API_URL` | The api service's private URL, e.g. `http://api.railway.internal:4000` |
+
+Keep every secret in Railway variables. Never commit them.
+
+## 4. What happens on deploy
+
+The api's pre-deploy step runs `pnpm db:bootstrap && pnpm db:migrate`. That creates the database roles if needed, sets their passwords, and applies new migrations. Seed data is never loaded in production: the seed command refuses to run there.
+
+## 5. First studio admin
+
+Studio admin rights can't be granted through the app. After the first deploy, an operator connects with the Railway database URL and runs:
+
+```sql
+INSERT INTO users (email, name, platform_role, email_verified)
+VALUES ('you@proofandbatter.com', 'Your Name', 'studio_admin', true);
+```
+
+That person then signs in at the dashboard and sets up two-factor.
+
+## Before the first client goes live (Phase 8)
+
+- Daily backups, plus a tested restore.
+- A real email provider and a sending domain.
+- Security review, and monitoring and alerts.

@@ -1,0 +1,52 @@
+import { z } from "zod";
+
+const list = z
+  .string()
+  .optional()
+  .transform((v) =>
+    v
+      ? v
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [],
+  );
+
+const schema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().int().positive().default(4000),
+  APP_DATABASE_URL: z.string().url(),
+  AUTH_DATABASE_URL: z.string().url(),
+  AUTH_SECRET: z.string().min(32, "AUTH_SECRET must be at least 32 characters."),
+  /** Where people sign in to the workspace. Magic links default to this origin. */
+  DASHBOARD_URL: z.string().url(),
+  PORTAL_URL: z.string().url(),
+  /** Extra origins allowed to use sign-in (client portal subdomains). */
+  TRUSTED_ORIGINS: list,
+  /** "keyId:base64key,..." — the first key encrypts; all keys decrypt. */
+  ENCRYPTION_KEYS: z.string().min(1),
+  EMAIL_FROM: z.string().default("Proof & Batter <hello@proofandbatter.example>"),
+  /** Trust X-Forwarded-For from Railway's proxy. */
+  TRUST_PROXY: z
+    .string()
+    .optional()
+    .transform((v) => v === "true" || v === "1"),
+});
+
+export type Config = z.infer<typeof schema>;
+
+export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
+  const parsed = schema.safeParse(env);
+  if (!parsed.success) {
+    const lines = parsed.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`);
+    throw new Error(`The API is not configured correctly:\n${lines.join("\n")}`);
+  }
+  return parsed.data;
+}
+
+export function trustedOrigins(config: Config): string[] {
+  const origins = [config.DASHBOARD_URL, config.PORTAL_URL, ...config.TRUSTED_ORIGINS].map(
+    (u) => new URL(u).origin,
+  );
+  return [...new Set(origins)];
+}

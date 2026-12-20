@@ -1,67 +1,65 @@
-# ACTS Website
+# Proof & Batter Business Suite
 
-Marketing + informational site for **Achieving Community Tasks Successfully (ACTS)**, Houston, TX.
-Built with Next.js (App Router) + TypeScript + Tailwind CSS v4. Every page is statically generated.
+The platform behind Proof & Batter: a studio admin, an organization workspace, a member/customer portal and embeddable website widgets, on one API and one Postgres database with walls between organizations.
 
-## Run it
+Build status: **Phase 0 (Foundation)** is complete. See `DECISIONS.md` for every decision and why.
+
+## Layout
+
+```
+apps/api            Fastify API: sign-in, organizations, people, support access, audit log
+apps/dashboard      Studio admin + organization workspace (Next.js)
+apps/portal         Member / customer portal, branded per organization (Next.js)
+packages/db         SQL migrations, row-level security, seed data, typed client
+packages/providers  Email, SMS, payments, storage, calendar interfaces (+ fakes)
+packages/ui         Design tokens, base CSS, brand validation with contrast checks
+packages/widgets    Website widgets (Phase 1)
+sites/acts          ACTS website (separate npm project, deployed to Hostinger)
+```
+
+## Run it locally
+
+You need Node 22, pnpm 10 and Postgres 16.
 
 ```bash
-npm install
-npm run dev        # http://localhost:3000
-npm run build      # production build
-npm run typecheck
+pnpm install
+cp apps/api/.env.example apps/api/.env   # then fill in AUTH_SECRET and ENCRYPTION_KEYS
 ```
 
-Deploy: push to Vercel (zero config) or any host that runs `next start`.
+Create a fresh database with roles, migrations and fictional seed data:
 
-## Editing content (no code needed)
-
-All copy and data live in `content/*.json`:
-
-| File | What it controls |
-|---|---|
-| `site.json` | Org name, contact info, nav links, donate link, social links |
-| `home.json` | Home hero, areas of work, impact stats, map cards, donation copy |
-| `donation.json` | Donation amounts and the payment processor URL |
-| `about.json` | About page sections |
-| `programs.json` | Programs hub, garden + food resource directory, 4-H fields, STEAM, Ambassadors |
-| `projects.json` | Key Initiatives |
-| `air-quality.json` | Dashboard readings, map/chart embeds, stations, explainer, downloads |
-| `events.json` / `news.json` | Event and news listings |
-| `funders.json` | For Funders page, impact stats, documents |
-
-### The placeholder rule
-
-The site never shows invented numbers, dates, partners, or outcomes. Any value left as `null`
-(or an empty list) renders the shared `<Placeholder>` component with one of the approved strings:
-`DATA COMING SOON`, `[INSERT VERIFIED IMPACT STATISTIC]`, `[INSERT MAP EMBED]`,
-`[INSERT PROGRAM REGISTRATION LINK]`, or `--`. To publish a real value, replace the `null`
-with the verified value. Examples:
-
-- **Impact stat:** `{ "label": "Programs", "value": "12" }`
-- **Map:** set `embedSrc` (iframe URL) and optionally `href` (full-screen link) in `home.json`
-- **Donations:** set `processorUrl` in `donation.json`; "Give Now" forwards `?amount=&recurring=`
-- **Photos:** put images in `public/images/` and set `"image": "/images/garden.jpg"`
-- **Event:** add to `events.json` →
-  `{ "id": "garden-day", "date": "…", "type": "Community", "title": "…", "location": "…", "description": "…", "registrationUrl": null }`
-- **News:** add to `news.json` →
-  `{ "id": "…", "category": "Health", "headline": "…", "excerpt": "…", "date": "…", "image": null, "url": null }`
-
-### Contact form
-
-No form processor is configured: **SEND MESSAGE** opens the visitor's email app addressed to the
-ACTS email. To use a form service later, edit `onSubmit` in `app/contact/ContactForm.tsx`.
-
-## Structure
-
-```
-app/          routes (one folder per page; /youth redirects to /programs/youth)
-components/   shared UI: Nav, Footer, Hero, Placeholder, StatBlock, MapCard, ProgramCard,
-              DonationWidget, EventCard, NewsCard, FunderCard, ProcessFlow, PillarGrid,
-              FAQAccordion, FilterBar, Section, ImageSlot, Button, Icon, Logo
-content/      editable JSON content
-lib/content.ts typed access to the JSON
+```bash
+cd apps/api && set -a && . ./.env && set +a && pnpm --filter @pb/db run setup
 ```
 
-Design tokens (colors, Oswald / Libre Franklin / Space Mono) are defined in `app/globals.css`.
-The logo is a text wordmark (`components/Logo.tsx`) until the final logo file is supplied.
+Start the API, dashboard (http://localhost:3000) and portal (http://localhost:3001):
+
+```bash
+pnpm dev
+```
+
+Sign in at http://localhost:3000/sign-in with a seed address such as `avery.admin@proofandbatter.example` (studio admin) or `olivia.owner@northside.example.org` (owner). In development, emails print to the API's log, so copy the sign-in link from there.
+
+## Checks
+
+```bash
+pnpm lint && pnpm typecheck && pnpm test
+```
+
+Tests create their own databases (`pb_db_test`, `pb_api_test`) on the server in `TEST_DATABASE_ADMIN_URL` (default `postgres://postgres@localhost:5432/postgres`).
+
+## Seed data
+
+All fictional, using reserved example domains:
+
+| Organization                 | Type                             | Plan       | People                                   |
+| ---------------------------- | -------------------------------- | ---------- | ---------------------------------------- |
+| Proof & Batter               | Studio                           | —          | 2 studio admins                          |
+| Northside Neighbors Alliance | Nonprofit with cases and members | Growth     | owner, manager, staff, volunteer, member |
+| Bayou Youth Collective       | Youth nonprofit with events      | Foundation | owner, manager, staff, volunteer, parent |
+| Magnolia Mobile Notary       | Business with bookings           | Foundation | owner, customer                          |
+| Crumb & Copper Bakery        | Business with campaigns          | Growth     | owner, manager, staff, customer          |
+
+## Deploying
+
+See `docs/railway.md`.

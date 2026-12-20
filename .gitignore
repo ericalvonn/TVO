@@ -1,7 +1,12 @@
 node_modules/
 .next/
 out/
+dist/
+.turbo/
 next-env.d.ts
 *.tsbuildinfo
+.env
+!.env.example
 .env*.local
 .vercel
+coverage/

@@ -1,0 +1,90 @@
+import Fastify, { type FastifyInstance } from "fastify";
+import type pg from "pg";
+import { createDb, type Db } from "@pb/db";
+import type { Providers } from "@pb/providers";
+import { createAuth, type Auth, type AuthDeps } from "./auth/better-auth.js";
+import { TwoFactorService } from "./auth/two-factor.js";
+import type { Config } from "./config.js";
+import { Encryptor } from "./lib/crypto.js";
+import { errorHandler } from "./lib/http.js";
+import { meRoutes } from "./routes/me.js";
+import { orgRoutes } from "./routes/orgs.js";
+import { publicRoutes } from "./routes/public.js";
+import { studioRoutes } from "./routes/studio.js";
+
+export interface AppDeps {
+  config: Config;
+  appPool: pg.Pool;
+  authPool: pg.Pool;
+  providers: Providers;
+  now?: () => number;
+  rateLimit?: AuthDeps["rateLimit"];
+  logger?: boolean;
+}
+
+export interface App {
+  server: FastifyInstance;
+  db: Db;
+  auth: Auth;
+  twoFactor: TwoFactorService;
+}
+
+export function buildApp(deps: AppDeps): App {
+  const { config } = deps;
+  const server = Fastify({
+    logger: deps.logger ? { redact: ["req.headers.cookie", "req.headers.authorization"] } : false,
+    trustProxy: config.TRUST_PROXY,
+    bodyLimit: 256 * 1024,
+  });
+  const db = createDb(deps.appPool);
+  const auth = createAuth({
+    config,
+    authPool: deps.authPool,
+    email: deps.providers.email,
+    rateLimit: deps.rateLimit,
+  });
+  const twoFactor = new TwoFactorService(
+    deps.authPool,
+    new Encryptor(config.ENCRYPTION_KEYS),
+    deps.now,
+  );
+  const services = { db, auth, twoFactor, email: deps.providers.email, config };
+
+  server.setErrorHandler(errorHandler);
+
+  server.addHook("onSend", async (_req, reply) => {
+    reply.header("cache-control", "no-store");
+    reply.header("x-content-type-options", "nosniff");
+    reply.header("referrer-policy", "same-origin");
+  });
+
+  // Better Auth speaks Web Requests; hand it the original request.
+  server.route({
+    method: ["GET", "POST"],
+    url: "/api/auth/*",
+    async handler(req, reply) {
+      const url = new URL(req.url, new URL(config.DASHBOARD_URL).origin);
+      const headers = new Headers();
+      for (const [k, v] of Object.entries(req.headers))
+        if (v !== undefined) headers.set(k, Array.isArray(v) ? v.join(", ") : v);
+      if (!headers.has("x-forwarded-for") && req.ip) headers.set("x-forwarded-for", req.ip);
+      const body =
+        req.method === "POST" && req.body !== undefined ? JSON.stringify(req.body) : undefined;
+      const res = await auth.handler(new Request(url, { method: req.method, headers, body }));
+      reply.status(res.status);
+      res.headers.forEach((value, key) => {
+        if (key !== "set-cookie") reply.header(key, value);
+      });
+      const cookies = res.headers.getSetCookie();
+      if (cookies.length) reply.header("set-cookie", cookies);
+      return reply.send(res.body ? Buffer.from(await res.arrayBuffer()) : null);
+    },
+  });
+
+  publicRoutes(server, services);
+  meRoutes(server, services);
+  studioRoutes(server, services);
+  orgRoutes(server, services);
+
+  return { server, db, auth, twoFactor };
+}
