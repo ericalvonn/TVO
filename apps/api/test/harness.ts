@@ -17,6 +17,7 @@ import { ADMIN_URL, APP_URL, AUTH_URL } from "./env.js";
 
 export const DASHBOARD = "http://dashboard.test";
 export const PORTAL = "http://portal.test";
+export const WEBHOOK_SECRET = `whsec_${Buffer.from("test-webhook-signing-secret-0123456789").toString("base64")}`;
 
 export const config = loadConfig({
   NODE_ENV: "test",
@@ -27,6 +28,8 @@ export const config = loadConfig({
   PORTAL_URL: PORTAL,
   ENCRYPTION_KEYS: `k1:${randomBytes(32).toString("base64")}`,
   TRUST_PROXY: "true",
+  REPLY_DOMAIN: "in.example.test",
+  RESEND_WEBHOOK_SECRET: WEBHOOK_SECRET,
 });
 
 export interface Harness {

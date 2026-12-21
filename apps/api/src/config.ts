@@ -26,6 +26,18 @@ const schema = z.object({
   /** "keyId:base64key,..." — the first key encrypts; all keys decrypt. */
   ENCRYPTION_KEYS: z.string().min(1),
   EMAIL_FROM: z.string().default("Proof & Batter <hello@proofandbatter.example>"),
+  /**
+   * Inbound replies: each thread's Reply-To is reply+<key>@REPLY_DOMAIN, a domain
+   * whose mail the provider receives. Unset: replies go to the org's own address.
+   */
+  REPLY_DOMAIN: z
+    .string()
+    .regex(/^[a-z0-9.-]+\.[a-z]{2,}$/i)
+    .optional(),
+  /** The email provider's webhook signing secret (Resend: "whsec_..."). Unset: webhooks are refused. */
+  RESEND_WEBHOOK_SECRET: z.string().min(10).optional(),
+  /** Pause between campaign emails, to stay under the provider's rate limit. */
+  EMAIL_SEND_INTERVAL_MS: z.coerce.number().int().min(0).max(10_000).default(0),
   /** Trust X-Forwarded-For from Railway's proxy. */
   TRUST_PROXY: z
     .string()

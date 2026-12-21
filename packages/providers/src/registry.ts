@@ -1,4 +1,5 @@
 import { ConsoleEmailProvider, MemoryEmailProvider, type EmailProvider } from "./email.js";
+import { ResendEmailProvider } from "./resend.js";
 import { MemorySmsProvider, type SmsProvider } from "./sms.js";
 import { MemoryPaymentsProvider, type PaymentsProvider } from "./payments.js";
 import {
@@ -23,14 +24,14 @@ export interface Providers {
 }
 
 /**
- * Picks adapters from the environment. No real provider is chosen yet, so in
- * production this refuses to start rather than silently using a fake.
+ * Picks adapters from the environment. In production the email and storage
+ * providers must be real ones; it refuses to start rather than use a fake.
  */
 export function createProviders(env: Record<string, string | undefined> = process.env): Providers {
   const kind = env.EMAIL_PROVIDER ?? (env.NODE_ENV === "test" ? "memory" : "console");
   if (env.NODE_ENV === "production" && (kind === "memory" || kind === "console")) {
     throw new Error(
-      "No production email provider is configured. Set EMAIL_PROVIDER once one is chosen.",
+      "No production email provider is configured. Set EMAIL_PROVIDER=resend with RESEND_API_KEY and EMAIL_FROM.",
     );
   }
   const email =
@@ -38,7 +39,9 @@ export function createProviders(env: Record<string, string | undefined> = proces
       ? new MemoryEmailProvider()
       : kind === "console"
         ? new ConsoleEmailProvider()
-        : unknown("EMAIL_PROVIDER", kind);
+        : kind === "resend"
+          ? resendFrom(env)
+          : unknown("EMAIL_PROVIDER", kind);
   return {
     email,
     sms: new MemorySmsProvider(),
@@ -46,6 +49,13 @@ export function createProviders(env: Record<string, string | undefined> = proces
     storage: storageFrom(env),
     calendars: createCalendars(env),
   };
+}
+
+function resendFrom(env: Record<string, string | undefined>) {
+  if (!env.RESEND_API_KEY) throw new Error("EMAIL_PROVIDER=resend needs RESEND_API_KEY.");
+  if (!env.EMAIL_FROM)
+    throw new Error("EMAIL_PROVIDER=resend needs EMAIL_FROM (a verified sending address).");
+  return new ResendEmailProvider({ apiKey: env.RESEND_API_KEY, from: env.EMAIL_FROM });
 }
 
 function storageFrom(env: Record<string, string | undefined>): StorageProvider {

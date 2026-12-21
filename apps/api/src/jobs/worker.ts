@@ -2,10 +2,20 @@ import { hostname } from "node:os";
 import { sql, withContext, type Db, type Tx } from "@pb/db";
 import {
   CalendarError,
+  EmailError,
   type CalendarProvider,
   type CalendarTokens,
   type EmailProvider,
 } from "@pb/providers";
+import type { EmailBlock } from "@pb/db";
+import {
+  fromFor,
+  renderEmail,
+  renderMessage,
+  replyAddress,
+  unsubscribeLinks,
+  type EmailSettings,
+} from "../domain/messaging.js";
 import type { Config } from "../config.js";
 import type { Encryptor } from "../lib/crypto.js";
 import {
@@ -140,6 +150,10 @@ export class JobWorker {
         return this.sync(String(job.payload.connectionId));
       case "registration.promoted":
         return this.promoted(String(job.payload.registrationId));
+      case "campaign.send":
+        return this.campaign(String(job.payload.campaignId));
+      case "message.send":
+        return this.message(String(job.payload.messageId));
       default:
         throw new Error(`Unknown job kind ${job.kind}`);
     }
@@ -202,6 +216,179 @@ export class JobWorker {
       manage: manageUrl(this.d.config.PORTAL_URL, r.org.slug, "registration", token),
     });
     if (msg) await this.d.email.send({ ...msg, from: this.d.config.EMAIL_FROM });
+  }
+
+  // --- Campaigns and messages ---------------------------------------------------
+
+  /** Sends one email, waiting once and trying again if the provider says slow down. */
+  private async sendPaced(msg: Parameters<EmailProvider["send"]>[0]) {
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    if (this.d.config.EMAIL_SEND_INTERVAL_MS) await wait(this.d.config.EMAIL_SEND_INTERVAL_MS);
+    try {
+      return await this.d.email.send(msg);
+    } catch (e) {
+      if (e instanceof EmailError && e.status === 429) {
+        await wait(1500);
+        return this.d.email.send(msg);
+      }
+      throw e;
+    }
+  }
+
+  /**
+   * Fixes the audience, then sends in batches until none are left. Each batch
+   * re-checks consent and suppressions in the database. If the worker dies, the
+   * job and any half-sent batch are taken again; the provider's idempotency key
+   * (the send id) keeps anyone from getting the email twice.
+   */
+  private async campaign(id: string) {
+    const start = await this.tx(
+      async (tx) =>
+        (
+          await sql<{
+            r: { go: boolean; status: string };
+          }>`SELECT app.start_campaign(${id}::uuid) AS r`.execute(tx)
+        ).rows[0]!.r,
+    );
+    if (!start.go) throw new Skip();
+    const c = await this.tx(
+      async (tx) =>
+        (
+          await sql<{
+            r: {
+              id: string;
+              orgSlug: string;
+              orgName: string;
+              subject: string;
+              preheader: string;
+              blocks: EmailBlock[];
+              email: EmailSettings;
+            };
+          }>`SELECT app.campaign_for_job(${id}::uuid) AS r`.execute(tx)
+        ).rows[0]!.r,
+    );
+    const from = fromFor(this.d.config.EMAIL_FROM, c.email.from_name || c.orgName);
+    for (;;) {
+      const batch = await this.tx(
+        async (tx) =>
+          (
+            await sql<{
+              send_id: string;
+              email: string;
+              first_name: string;
+              last_name: string;
+              unsubscribe_token: string;
+            }>`SELECT * FROM app.claim_campaign_sends(${id}::uuid, 50)`.execute(tx)
+          ).rows,
+      );
+      if (!batch.length) break;
+      for (const r of batch) {
+        const links = unsubscribeLinks(this.d.config.PORTAL_URL, c.orgSlug, r.unsubscribe_token);
+        const out = renderEmail({
+          subject: c.subject,
+          preheader: c.preheader,
+          blocks: c.blocks,
+          vars: { first_name: r.first_name, last_name: r.last_name },
+          orgName: c.orgName,
+          mailingAddress: c.email.mailing_address,
+          unsubscribeUrl: links.page,
+          reason: `You're getting this because you joined the ${c.orgName} email list.`,
+        });
+        let providerId: string | null = null;
+        let error: string | null = null;
+        try {
+          providerId = (
+            await this.sendPaced({
+              to: r.email,
+              from,
+              replyTo: c.email.reply_to ?? undefined,
+              subject: out.subject,
+              text: out.text,
+              html: out.html,
+              headers: {
+                "List-Unsubscribe": `<${links.oneClick}>`,
+                "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+              },
+              tags: { kind: "campaign", campaign: c.id },
+              idempotencyKey: `campaign-send-${r.send_id}`,
+            })
+          ).id;
+        } catch (e) {
+          error = e instanceof Error ? e.message : String(e);
+          this.d.log?.("campaign email failed", { campaign: id, error });
+        }
+        await this.tx((tx) =>
+          sql`SELECT app.record_campaign_send(${r.send_id}::uuid, ${providerId}, ${error})`.execute(
+            tx,
+          ),
+        );
+      }
+    }
+    const finished = await this.tx(
+      async (tx) =>
+        (await sql<{ d: boolean }>`SELECT app.finish_campaign(${id}::uuid) AS d`.execute(tx))
+          .rows[0]!.d,
+    );
+    // Another worker still holds a batch: let this job run again to close it out.
+    if (!finished) throw new Error("campaign still has emails in flight");
+  }
+
+  private async message(id: string) {
+    const m = await this.tx(
+      async (tx) =>
+        (
+          await sql<{
+            r: {
+              id: string;
+              status: string;
+              channel: string;
+              subject: string | null;
+              body: string;
+              to: string | null;
+              replyKey: string;
+              orgName: string;
+              email: EmailSettings;
+              suppressed: boolean;
+              authorName: string | null;
+            } | null;
+          }>`SELECT app.message_for_job(${id}::uuid) AS r`.execute(tx)
+        ).rows[0]!.r,
+    );
+    if (!m || m.status !== "queued" || m.channel !== "email") throw new Skip();
+    const record = (providerId: string | null, error: string | null) =>
+      this.tx((tx) =>
+        sql`SELECT app.record_message_send(${id}::uuid, ${providerId}, ${error})`.execute(tx),
+      );
+    if (!m.to || m.suppressed) {
+      await record(
+        null,
+        m.to ? "This address is suppressed after a bounce or complaint." : "No email address.",
+      );
+      throw new Skip();
+    }
+    const out = renderMessage({ body: m.body, orgName: m.orgName, authorName: m.authorName });
+    let sent: { id: string };
+    try {
+      sent = await this.d.email.send({
+        to: m.to,
+        from: fromFor(this.d.config.EMAIL_FROM, m.email.from_name || m.orgName),
+        replyTo:
+          replyAddress(this.d.config.REPLY_DOMAIN, m.replyKey) ?? m.email.reply_to ?? undefined,
+        subject: m.subject || `A message from ${m.orgName}`,
+        text: out.text,
+        html: out.html,
+        tags: { kind: "message" },
+        idempotencyKey: `message-${m.id}`,
+      });
+    } catch (e) {
+      // The provider refused it outright (bad address and the like): retrying will not help.
+      if (e instanceof EmailError && e.status >= 400 && e.status < 500 && e.status !== 429) {
+        await record(null, e.message);
+        throw new Skip();
+      }
+      throw e;
+    }
+    await record(sent.id, null);
   }
 
   // --- Calendars --------------------------------------------------------------

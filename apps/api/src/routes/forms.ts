@@ -20,6 +20,7 @@ export interface PublicField {
   options: string[];
   showIf: { field: string; equals: unknown } | null;
   consentChannel: "email" | "sms" | null;
+  consentPurpose: "service" | "marketing";
 }
 export interface PublicForm {
   slug: string;
@@ -195,6 +196,7 @@ const fieldDef = z.object({
     .nullable()
     .default(null),
   consentChannel: z.enum(["email", "sms"]).nullable().default(null),
+  consentPurpose: z.enum(["service", "marketing"]).default("service"),
   required: z.boolean().default(false),
   options: z.array(z.string().trim().min(1).max(200)).max(50).default([]),
   showIf: z.object({ field: z.string(), equals: z.unknown() }).nullable().default(null),
@@ -377,6 +379,7 @@ export function formRoutes(app: FastifyInstance, s: Deps) {
           type: x.field_type,
           mapsTo: x.maps_to,
           consentChannel: x.consent_channel,
+          consentPurpose: x.consent_purpose,
           required: x.required,
           options: x.options,
           showIf: x.show_if,
@@ -456,6 +459,7 @@ export function formRoutes(app: FastifyInstance, s: Deps) {
               field_type: f.type,
               maps_to: f.type === "consent" ? null : f.mapsTo,
               consent_channel: f.consentChannel,
+              consent_purpose: f.type === "consent" ? f.consentPurpose : "service",
               required: f.required,
               options: f.options,
               show_if: f.showIf ? JSON.stringify(f.showIf) : null,
@@ -472,9 +476,9 @@ export function formRoutes(app: FastifyInstance, s: Deps) {
     },
   );
 
-  // The embeddable widgets: request forms, booking and events.
+  // The embeddable widgets: request forms, booking, events and newsletter sign-up.
   const widgets = new Map<string, Promise<string | null>>();
-  for (const name of ["request", "booking", "events"]) {
+  for (const name of ["request", "booking", "events", "newsletter"]) {
     app.get(`/widgets/${name}.js`, async (_req, reply) => {
       if (!widgets.has(name))
         widgets.set(

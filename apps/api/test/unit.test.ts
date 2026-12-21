@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { Encryptor } from "../src/lib/crypto.js";
 import { base32Decode, base32Encode, hotp, matchStep, totp } from "../src/lib/totp.js";
 import { loadConfig } from "../src/config.js";
+import * as m from "../src/domain/messaging.js";
+import { stripQuoted } from "../src/routes/communication.js";
 
 const key = () => randomBytes(32).toString("base64");
 
@@ -70,5 +72,63 @@ describe("TOTP (RFC 4226 / RFC 6238 vectors)", () => {
 describe("config", () => {
   it("explains what is missing", () => {
     expect(() => loadConfig({})).toThrow(/APP_DATABASE_URL/);
+  });
+});
+
+describe("campaign email rendering", () => {
+  it("fills merge fields, with fallbacks, and leaves unknown ones out", () => {
+    expect(m.merge("Hi {{first_name|there}}!", { first_name: "Dana" })).toBe("Hi Dana!");
+    expect(m.merge("Hi {{ first_name | there }}!", { first_name: "  " })).toBe("Hi there!");
+    expect(m.merge("From {{org_name}}", { org_name: "Crumb" })).toBe("From Crumb");
+    expect(m.merge("Code {{coupon|none}}", {})).toBe("Code none");
+    expect(m.unknownMergeFields(["{{first_name}} {{coupon}}", "{{secret_field|x}}"])).toEqual([
+      "coupon",
+      "secret_field",
+    ]);
+  });
+
+  it("escapes what people typed, and keeps the footer", () => {
+    const out = m.renderEmail({
+      subject: "Hello\r\nBcc: x@y.co",
+      blocks: [
+        { type: "heading", text: "<b>Sale</b>" },
+        { type: "paragraph", text: "One\n\nTwo & three" },
+        { type: "button", text: "Shop", url: 'https://x.test/?a=1&b="2"' },
+      ],
+      vars: { first_name: "<script>" },
+      orgName: "Crumb & Copper",
+      mailingAddress: "100 Example St",
+      unsubscribeUrl: "https://p.test/u#t=1",
+    });
+    expect(out.subject).toBe("Hello Bcc: x@y.co");
+    expect(out.html).toContain("&lt;b&gt;Sale&lt;/b&gt;");
+    expect(out.html).toContain("Two &amp; three");
+    expect(out.html).toContain('href="https://x.test/?a=1&amp;b=&quot;2&quot;"');
+    expect(out.html).toContain("100 Example St");
+    expect(out.html).toContain("Unsubscribe from these emails");
+    expect(out.text).toContain("Shop: https://x.test/");
+    expect(out.text).toContain("Unsubscribe: https://p.test/u#t=1");
+    expect(
+      m.blocksSchema.safeParse([{ type: "button", text: "x", url: "javascript:alert(1)" }]).success,
+    ).toBe(false);
+  });
+
+  it("builds and reads reply addresses, and the From line", () => {
+    const key = "a".repeat(64);
+    expect(m.replyAddress("in.example.test", key)).toBe(`reply+${key}@in.example.test`);
+    expect(m.replyAddress(undefined, key)).toBeNull();
+    expect(m.replyKeyFrom([`Team <reply+${key}@IN.example.test>`], "in.example.test")).toBe(key);
+    expect(m.replyKeyFrom([`reply+${key}@other.test`], "in.example.test")).toBeNull();
+    expect(m.fromFor("P&B <notify@mail.test>", 'Crumb "&" Copper')).toBe(
+      '"Crumb & Copper" <notify@mail.test>',
+    );
+  });
+
+  it("drops the quoted history from replies", () => {
+    expect(stripQuoted("Yes please\n\nOn Mon, Jan 4 at 9:00 AM Sky wrote:\n> old")).toBe(
+      "Yes please",
+    );
+    expect(stripQuoted("Thanks\n> quoted\nmore")).toBe("Thanks\nmore");
+    expect(stripQuoted("> only quoted")).toBe("> only quoted");
   });
 });

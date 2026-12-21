@@ -20,6 +20,7 @@ import { transferRoutes } from "./routes/transfer.js";
 import { workspaceRoutes } from "./routes/workspace.js";
 import { bookingRoutes } from "./routes/booking.js";
 import { eventRoutes } from "./routes/events.js";
+import { communicationRoutes } from "./routes/communication.js";
 import { JobWorker } from "./jobs/worker.js";
 
 export interface AppDeps {
@@ -136,6 +137,7 @@ export function buildApp(deps: AppDeps): App {
   transferRoutes(server, services);
   bookingRoutes(server, services);
   eventRoutes(server, services);
+  communicationRoutes(server, services);
 
   if (deps.runWorker) {
     server.addHook("onReady", async () => worker.start());

@@ -46,8 +46,8 @@ function portalItems(tx: Tx) {
 
 export function portalRoutes(app: FastifyInstance, s: Deps) {
   app.get<{ Params: { slug: string } }>("/api/portal/:slug/home", async (req) =>
-    portal(s, req, req.params.slug, async (tx) => {
-      const [people, items, forms] = await Promise.all([
+    portal(s, req, req.params.slug, async (tx, org) => {
+      const [people, items, forms, modules] = await Promise.all([
         tx
           .selectFrom("contacts")
           .select(["id", "first_name", "last_name", "organization_name", "is_minor"])
@@ -59,6 +59,11 @@ export function portalRoutes(app: FastifyInstance, s: Deps) {
         sql<{
           f: { slug: string; title: string; intro: string }[];
         }>`SELECT app.public_forms(${req.params.slug}) AS f`.execute(tx),
+        sql<{
+          messaging: boolean;
+          email: boolean;
+        }>`SELECT app.has_module(${org.id}::uuid, 'messaging') AS messaging,
+                  app.has_module(${org.id}::uuid, 'email_campaigns') AS email`.execute(tx),
       ]);
       return {
         people: people.map((p) => ({ id: p.id, name: displayName(p), isMinor: p.is_minor })),
@@ -73,6 +78,7 @@ export function portalRoutes(app: FastifyInstance, s: Deps) {
           updatedAt: i.stage_changed_at,
         })),
         forms: forms.rows[0]?.f ?? [],
+        messaging: modules.rows[0]!.messaging || modules.rows[0]!.email,
       };
     }),
   );

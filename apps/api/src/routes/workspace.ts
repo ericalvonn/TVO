@@ -177,6 +177,32 @@ export function workspaceRoutes(app: FastifyInstance, s: Deps) {
               href: "studio-work",
             });
         }
+        if (role === "owner") {
+          const pending = await tx
+            .selectFrom("campaigns")
+            .select(["id", "name", "subject", "audience", "scheduled_for"])
+            .where("org_id", "=", org.id)
+            .where("status", "=", "pending_approval")
+            .orderBy("submitted_at")
+            .execute();
+          for (const c of pending) {
+            const reach = (
+              await sql<{
+                r: { reachable: number };
+              }>`SELECT app.audience_summary(${org.id}::uuid, ${JSON.stringify(c.audience)}::jsonb) AS r`.execute(
+                tx,
+              )
+            ).rows[0]!.r.reachable;
+            decisions.push({
+              kind: "approve_campaign",
+              title: `Approve the "${c.name}" email`,
+              detail: `"${c.subject}" goes to ${reach} ${reach === 1 ? "person" : "people"} who agreed to hear from you${
+                c.scheduled_for ? ", at the time you picked" : " as soon as you approve"
+              }. Nothing is sent until you approve.`,
+              href: `campaigns/${c.id}`,
+            });
+          }
+        }
         const unassigned = await sql<{ n: string }>`
           SELECT count(*) AS n FROM items i JOIN stages st ON st.id = i.stage_id
           WHERE i.org_id = ${org.id}::uuid AND i.assigned_to IS NULL AND st.category = 'open' AND i.archived_at IS NULL`.execute(

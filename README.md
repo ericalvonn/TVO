@@ -2,7 +2,7 @@
 
 The platform behind Proof & Batter: a studio admin, an organization workspace, a member/customer portal and embeddable website widgets, on one API and one Postgres database with walls between organizations.
 
-Build status: **Phase 2 (Booking and events)** is complete. See `DECISIONS.md` for every decision and why.
+Build status: **Phase 3 (Communication)** is complete. See `DECISIONS.md` for every decision and why.
 
 ## Layout
 
@@ -53,9 +53,16 @@ Each organization pastes one snippet into its site. The API serves the scripts; 
 
 <div data-pb-events data-org="ORG" data-event="EVENT (optional)"></div>
 <script src="https://API_HOST/widgets/events.js" async></script>
+
+<div data-pb-newsletter data-org="ORG" data-heading="Stay in the loop (optional)"></div>
+<script src="https://API_HOST/widgets/newsletter.js" async></script>
 ```
 
 The dashboard shows each organization's ready-to-paste code under Booking setup and on each published event.
+
+## Email
+
+Email goes through Resend in production (`EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM` on a verified domain); development prints every email to the API log. Point a Resend webhook at `https://API_HOST/api/webhooks/resend` and set `RESEND_WEBHOOK_SECRET` so bounces, complaints and delivery are recorded. To bring email replies back into the inbox, set up Resend receiving on a domain and set `REPLY_DOMAIN` to it. Campaigns go only to people whose latest email-marketing consent is granted, and the owner approves each one.
 
 ## Calendars
 

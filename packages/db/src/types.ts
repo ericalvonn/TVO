@@ -139,7 +139,7 @@ export interface ContactsTable {
   custom_fields: JsonObj;
   assigned_to: string | null;
   portal_user_id: ColumnType<string | null, never, never>;
-  source: G<"manual" | "form" | "import" | "portal" | "booking" | "event">;
+  source: G<"manual" | "form" | "import" | "portal" | "booking" | "event" | "newsletter">;
   merged_into: ColumnType<string | null, never, never>;
   archived_at: Date | null;
   created_by: string | null;
@@ -300,6 +300,7 @@ export interface FormFieldsTable {
   field_type: FormFieldType;
   maps_to: string | null;
   consent_channel: "email" | "sms" | null;
+  consent_purpose: G<ConsentPurpose>;
   required: G<boolean>;
   options: ColumnType<string[], string[] | undefined, string[]>;
   show_if: Json<{ field: string; equals: unknown } | null>;
@@ -544,6 +545,158 @@ export interface EventParticipantsTable {
   updated_at: ReadOnly<Date>;
 }
 
+// Phase 3: communication.
+
+export type ConsentPurpose = "service" | "marketing";
+export type ConsentStatus = "granted" | "revoked" | "pending";
+export type ConsentSource =
+  | "form"
+  | "booking"
+  | "event"
+  | "newsletter"
+  | "portal"
+  | "manual"
+  | "import"
+  | "unsubscribe"
+  | "complaint"
+  | "backfill";
+export type CampaignStatus =
+  "draft" | "pending_approval" | "scheduled" | "sending" | "sent" | "cancelled";
+export type CampaignSendStatus =
+  "queued" | "sending" | "sent" | "delivered" | "bounced" | "complained" | "failed" | "skipped";
+export type SkipReason = "no_consent" | "suppressed" | "no_email" | "duplicate_email";
+export type EmailBlock =
+  | { type: "heading"; text: string }
+  | { type: "paragraph"; text: string }
+  | { type: "button"; text: string; url: string }
+  | { type: "divider" };
+export type Audience =
+  { kind: "all" } | { kind: "tags"; tagIds: string[] } | { kind: "segment"; segmentId: string };
+
+export interface ConsentsTable {
+  id: G<string>;
+  org_id: string;
+  contact_id: string;
+  channel: "email" | "sms";
+  purpose: ConsentPurpose;
+  status: ConsentStatus;
+  wording: string;
+  source: ConsentSource;
+  source_ref: string | null;
+  address: string | null;
+  confirm_token_hash: string | null;
+  recorded_by: string | null;
+  created_at: Timestamp;
+}
+
+export interface EmailSuppressionsTable {
+  id: G<string>;
+  org_id: string;
+  email: string;
+  reason: "bounce" | "complaint";
+  detail: string | null;
+  created_at: Timestamp;
+}
+
+export interface EmailEventsTable {
+  id: ColumnType<string, never, never>;
+  org_id: string | null;
+  provider: string;
+  provider_event_id: string;
+  provider_message_id: string | null;
+  type: string;
+  detail: string | null;
+  campaign_send_id: string | null;
+  message_id: string | null;
+  occurred_at: Timestamp;
+  created_at: Timestamp;
+}
+
+export interface TemplatesTable {
+  id: G<string>;
+  org_id: string;
+  name: string;
+  channel: G<"email">;
+  subject: G<string>;
+  preheader: G<string>;
+  blocks: Json<EmailBlock[]>;
+  archived_at: Date | string | null;
+  created_by: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface CampaignsTable {
+  id: G<string>;
+  org_id: string;
+  name: string;
+  template_id: string | null;
+  subject: G<string>;
+  preheader: G<string>;
+  blocks: Json<EmailBlock[]>;
+  audience: Json<Audience>;
+  scheduled_for: Date | string | null;
+  status: G<CampaignStatus>;
+  submitted_by: string | null;
+  submitted_at: Date | string | null;
+  approved_by: string | null;
+  approved_at: Date | string | null;
+  review_note: string | null;
+  send_at: Date | string | null;
+  started_at: Date | string | null;
+  finished_at: Date | string | null;
+  cancelled_at: Date | string | null;
+  created_by: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface CampaignSendsTable {
+  id: G<string>;
+  org_id: string;
+  campaign_id: string;
+  contact_id: string;
+  email: string | null;
+  status: G<CampaignSendStatus>;
+  skip_reason: SkipReason | null;
+  provider_message_id: string | null;
+  unsubscribe_token_hash: string | null;
+  error: string | null;
+  sent_at: Date | string | null;
+  opened_at: Date | string | null;
+  clicked_at: Date | string | null;
+  unsubscribed_at: Date | string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface MessageThreadsTable {
+  id: G<string>;
+  org_id: string;
+  contact_id: string;
+  reply_key: G<string>;
+  last_message_at: Date | string | null;
+  created_at: Timestamp;
+}
+
+export interface MessagesTable {
+  id: G<string>;
+  org_id: string;
+  thread_id: string;
+  direction: "outbound" | "inbound";
+  channel: "email" | "portal";
+  subject: string | null;
+  body_text: string;
+  author_user_id: string | null;
+  from_email: string | null;
+  sender_verified: G<boolean>;
+  status: "queued" | "sent" | "delivered" | "bounced" | "failed" | "received";
+  provider_message_id: string | null;
+  error: string | null;
+  read_at: Date | string | null;
+  created_at: Timestamp;
+}
+
 export interface Database {
   plans: PlansTable;
   organizations: OrganizationsTable;
@@ -578,4 +731,12 @@ export interface Database {
   events: EventsTable;
   registrations: RegistrationsTable;
   event_participants: EventParticipantsTable;
+  consents: ConsentsTable;
+  email_suppressions: EmailSuppressionsTable;
+  email_events: EmailEventsTable;
+  templates: TemplatesTable;
+  campaigns: CampaignsTable;
+  campaign_sends: CampaignSendsTable;
+  message_threads: MessageThreadsTable;
+  messages: MessagesTable;
 }

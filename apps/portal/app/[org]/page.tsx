@@ -17,6 +17,7 @@ interface Home {
     updatedAt: string;
   }[];
   forms: { slug: string; title: string; intro: string }[];
+  messaging: boolean;
 }
 
 function HomeBody({
@@ -65,6 +66,13 @@ function HomeBody({
         <h2 id="h-open">Your {itemsLabel}</h2>
         {open.length ? list(open) : <p style={{ margin: 0 }}>You have nothing open right now.</p>}
       </section>
+      {data.messaging && (
+        <p>
+          <Link className="pb-button pb-button--quiet" href={`/${slug}/messages`}>
+            Messages and email preferences
+          </Link>
+        </p>
+      )}
       <MyAppointments slug={slug} />
       <MyRegistrations slug={slug} />
       {data.forms.length > 0 && (

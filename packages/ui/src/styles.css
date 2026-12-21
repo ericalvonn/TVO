@@ -401,3 +401,20 @@ a {
   background: #dcefe1;
   color: #1f4d29;
 }
+
+/* Two panes (a list and the selected item) that stack on narrow screens. */
+.pb-split {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (min-width: 860px) {
+  .pb-split {
+    grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+  }
+}
+.pb-thread-link:focus-visible {
+  outline: 3px solid var(--pb-orange-dark, #b4470c);
+  outline-offset: -3px;
+}

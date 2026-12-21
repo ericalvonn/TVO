@@ -10,6 +10,8 @@ export interface EmailMessage {
   headers?: Record<string, string>;
   /** Small files sent with the message, such as a calendar invite (.ics). */
   attachments?: EmailAttachment[];
+  /** The same key never sends twice (where the provider supports it), e.g. a campaign send id. */
+  idempotencyKey?: string;
 }
 
 export interface EmailAttachment {
@@ -19,15 +21,26 @@ export interface EmailAttachment {
   content: string;
 }
 
+export interface ReceivedEmail {
+  id: string;
+  from: string;
+  to: string[];
+  subject: string;
+  text: string;
+}
+
 export interface EmailProvider {
   readonly name: string;
   send(message: EmailMessage): Promise<{ id: string }>;
+  /** The full content of an inbound email the provider told us about by webhook. */
+  fetchReceived?(id: string): Promise<ReceivedEmail | null>;
 }
 
 /** Keeps messages in memory. Used by tests and to read magic links in development. */
 export class MemoryEmailProvider implements EmailProvider {
   readonly name = "memory";
   readonly outbox: (EmailMessage & { id: string; sentAt: Date })[] = [];
+  readonly inbound = new Map<string, ReceivedEmail>();
   private n = 0;
   async send(message: EmailMessage) {
     const id = `mem_email_${++this.n}`;
@@ -39,6 +52,9 @@ export class MemoryEmailProvider implements EmailProvider {
   }
   clear() {
     this.outbox.length = 0;
+  }
+  async fetchReceived(id: string) {
+    return this.inbound.get(id) ?? null;
   }
 }
 

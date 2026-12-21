@@ -34,6 +34,10 @@ export function WorkspaceHeader({
       ? [{ href: `${base}/appointments`, label: "Appointments" }]
       : []),
     ...(has("events") ? [{ href: `${base}/events`, label: "Events" }] : []),
+    ...(has("messaging") && info.myRole !== "volunteer" && info.myRole !== "member"
+      ? [{ href: `${base}/inbox`, label: "Inbox" }]
+      : []),
+    ...(has("email_campaigns") && manage ? [{ href: `${base}/campaigns`, label: "Email" }] : []),
     ...(has("booking") && bookable ? [{ href: `${base}/booking`, label: "Booking setup" }] : []),
     ...(manage
       ? [

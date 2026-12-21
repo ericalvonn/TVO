@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useState } from "react";
 import { Files, NoteForm, Timeline, type Activity, type FileRow } from "@/components/Records";
+import { ContactConsents, ContactMessages } from "@/components/Messaging";
 import { WorkspacePage, useWs } from "@/components/Workspace";
-import { Alert, Field, Messages, Select, formatDate, useAction, useApi } from "@/components/ui";
+import { Alert, Field, Messages, Select, useAction, useApi } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { Assignee, ContactRow } from "@/lib/types";
 
@@ -382,6 +383,12 @@ function ContactPage({ id }: { id: string }) {
               </p>
             )}
           </section>
+          {ws.info.entitlements.modules.includes("messaging") && ws.role !== "volunteer" && (
+            <section className="pb-card" aria-labelledby="h-messages">
+              <h2 id="h-messages">Messages</h2>
+              <ContactMessages contactId={c.id} />
+            </section>
+          )}
           <section className="pb-card" aria-labelledby="h-timeline">
             <h2 id="h-timeline">Timeline</h2>
             {ws.role !== "volunteer" && (
@@ -487,20 +494,7 @@ function ContactPage({ id }: { id: string }) {
           </section>
           <section className="pb-card" aria-labelledby="h-consent">
             <h2 id="h-consent">Permission to contact</h2>
-            {(["email", "sms"] as const).map((ch) => {
-              const x = d.consent[ch];
-              return (
-                <p key={ch} style={{ margin: "0 0 8px" }}>
-                  <strong>{ch === "email" ? "Email" : "Text messages"}:</strong>{" "}
-                  {x ? (x.granted ? "Yes" : "No") : "Not asked"}
-                  {x && (
-                    <span className="pb-muted" style={{ display: "block", fontSize: "0.875rem" }}>
-                      &ldquo;{x.wording}&rdquo; · {formatDate(x.at)}
-                    </span>
-                  )}
-                </p>
-              );
-            })}
+            <ContactConsents contactId={c.id} />
           </section>
           <section className="pb-card" aria-labelledby="h-portal">
             <h2 id="h-portal">Portal</h2>

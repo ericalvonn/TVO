@@ -152,9 +152,11 @@ function Briefing() {
                     <Link className="pb-button pb-button--quiet" href={link(x.href)}>
                       {x.kind === "approve_studio_work"
                         ? "Review and decide"
-                        : x.kind === "duplicates"
-                          ? "Review possible duplicates"
-                          : "Choose who handles it"}
+                        : x.kind === "approve_campaign"
+                          ? "Read it and decide"
+                          : x.kind === "duplicates"
+                            ? "Review possible duplicates"
+                            : "Choose who handles it"}
                     </Link>
                   </li>
                 ))}

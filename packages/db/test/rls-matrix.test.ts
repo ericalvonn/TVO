@@ -41,6 +41,16 @@ const B_READS: Record<string, string> = {
   service_requests: "SELECT * FROM service_requests WHERE org_id = $1",
   studio_time_entries: "SELECT * FROM studio_time_entries WHERE org_id = $1",
   form_rate_limits: "SELECT * FROM form_rate_limits",
+  // Phase 3
+  consents: "SELECT * FROM consents WHERE org_id = $1",
+  email_suppressions: "SELECT * FROM email_suppressions WHERE org_id = $1",
+  email_events: "SELECT * FROM email_events WHERE org_id = $1",
+  templates: "SELECT * FROM templates WHERE org_id = $1",
+  campaigns: "SELECT * FROM campaigns WHERE org_id = $1",
+  campaign_sends: "SELECT * FROM campaign_sends WHERE org_id = $1",
+  message_threads: "SELECT * FROM message_threads WHERE org_id = $1",
+  messages: "SELECT * FROM messages WHERE org_id = $1",
+  "B's audience": 'SELECT app.audience_summary($1, \'{"kind":"all"}\') AS r',
 };
 
 /** Writes against organization B. `$1` is B's org id. */
@@ -101,6 +111,29 @@ const B_WRITES: Record<string, string> = {
   "apply a profile to B": "SELECT app.apply_operating_profile($1, '{\"contact\": \"x\"}', '{}')",
   "read B's studio time": "SELECT app.studio_time_summary($1)",
   "log studio time in B": "SELECT app.log_studio_time($1, NULL, 10, current_date, 'x')",
+  // Phase 3
+  "insert consent for B's contact":
+    "INSERT INTO consents (org_id, contact_id, channel, purpose, status, wording, source) SELECT $1, id, 'email', 'marketing', 'granted', 'x', 'manual' FROM contacts WHERE org_id = $1 RETURNING id",
+  "record consent for B's contact":
+    "SELECT app.record_consent(id, 'email', 'marketing', 'granted', 'Said yes in person') FROM contacts WHERE email = 'ren.ito@example.com'",
+  "lift B's suppressions": "DELETE FROM email_suppressions WHERE org_id = $1 RETURNING id",
+  "insert template": "INSERT INTO templates (org_id, name) VALUES ($1, 'x') RETURNING id",
+  "edit B's template": "UPDATE templates SET name = 'x' WHERE org_id = $1 RETURNING id",
+  "insert campaign": "INSERT INTO campaigns (org_id, name) VALUES ($1, 'x') RETURNING id",
+  "edit B's campaign": "UPDATE campaigns SET subject = 'x' WHERE org_id = $1 RETURNING id",
+  "submit B's campaign": "SELECT app.submit_campaign(id) FROM campaigns WHERE org_id = $1",
+  "approve B's campaign": "SELECT app.approve_campaign(id) FROM campaigns WHERE org_id = $1",
+  "cancel B's campaign": "SELECT app.cancel_campaign(id) FROM campaigns WHERE org_id = $1",
+  "read B's campaign results":
+    "SELECT app.campaign_results(id) FROM campaigns WHERE name = 'January specials'",
+  "message B's contact":
+    "SELECT app.send_message(id, 'portal', NULL, 'hello') FROM contacts WHERE email = 'cam.customer@crumbandcopper.example.com'",
+  "insert message":
+    "INSERT INTO messages (org_id, thread_id, direction, channel, body_text, status) SELECT $1, id, 'outbound', 'portal', 'x', 'sent' FROM message_threads WHERE org_id = $1 RETURNING id",
+  "set B's email settings":
+    "SELECT app.set_email_settings($1, 'Intruder', NULL, '1 Intruder Way, Nowhere TX')",
+  "start B's campaign as the worker would":
+    "SELECT app.start_campaign(id) FROM campaigns WHERE org_id = $1",
 };
 
 /** A write "fails" if it errors or touches no rows. */
@@ -170,6 +203,14 @@ describe("no identity or no organization means no rows", () => {
     "service_requests",
     "studio_time_entries",
     "form_rate_limits",
+    "consents",
+    "email_suppressions",
+    "email_events",
+    "templates",
+    "campaigns",
+    "campaign_sends",
+    "message_threads",
+    "messages",
   ];
   for (const table of ALL) {
     it(`anonymous sees nothing in ${table}`, async () => {

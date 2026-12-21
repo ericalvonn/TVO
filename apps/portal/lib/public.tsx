@@ -56,9 +56,9 @@ export function Widget({
 }
 
 /** The manage token rides in the URL fragment, so it never reaches server logs. */
-export function tokenFromHash(): string | null {
+export function tokenFromHash(name = "token"): string | null {
   if (typeof window === "undefined") return null;
-  const m = /(?:^|[#&])token=([A-Za-z0-9_-]{20,100})/.exec(window.location.hash);
+  const m = new RegExp(`(?:^|[#&])${name}=([A-Za-z0-9_-]{20,100})`).exec(window.location.hash);
   return m ? m[1]! : null;
 }
 

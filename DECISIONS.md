@@ -224,3 +224,55 @@ The first version of the event list called an internal function the API isn't al
 ### 2026-12-20 — Known gaps left for later phases
 
 An event with the slug `new` can't be opened in the dashboard (that path creates events); slugs are made from titles, so this is unlikely. Widgets use the client's brand colors but fall back to system fonts unless the host site loads its brand fonts. Payment collection waits for Phase 6. Real Google and Microsoft connections wait for the client's app registrations.
+
+## Phase 3 — Communication
+
+### 2026-12-21 — Approved plan and choices
+
+- **Email provider: Resend.** Chosen by the client. Called over its HTTP API with `fetch`, no SDK, so no new dependency. Built and tested against recorded responses now; connected when the client creates a Resend account and verifies a sending domain.
+- **Data model additions approved:** `email_suppressions` (addresses that hard-bounced or complained, per organization, never sent to again) and `email_events` (delivery, bounce and complaint webhooks behind each send's result), alongside the document's `message_threads`, `messages`, `campaigns`, `campaign_sends`, `templates` and `consents`.
+- **Newsletter signups are confirmed by email** (double opt-in): consent starts when they click the link.
+- **Email replies come back into the contact's thread** through Resend's inbound webhook. Each thread has a private reply address; Resend's webhook carries only metadata, so the reply text is fetched with Resend's receiving API.
+
+### 2026-12-21 — Consent is a log, by channel and purpose
+
+`consents` is append-only: each row records granted, revoked or pending for one contact, one channel (email or SMS) and one purpose (`service` for messages about something the person booked or asked for, `marketing` for campaigns and newsletters), with the exact wording they saw, where it came from and who recorded it. The current state is the latest row. Consent checkboxes on forms now say which purpose they cover (`form_fields.consent_purpose`, default `service`), and form, booking and event consents are copied into the log as they arrive. Existing consent answers were backfilled. Guardians can't grant marketing consent for minors; children are never emailed directly. The older `consent` field on contacts stays in the API for compatibility but the log is the record.
+
+### 2026-12-21 — Campaigns need the owner's approval, and any change sends them back
+
+Managers write and submit campaigns; only the owner approves (the spec's "sensitive actions need human approval"). Editing a campaign that's waiting or scheduled puts it back to draft. Approval is refused without a mailing address in the sender settings (required in marketing email by CAN-SPAM). The plan's monthly campaign limit is checked at approval and again when sending starts; if the plan changed in between, the campaign returns to draft with a note.
+
+### 2026-12-21 — Who a campaign reaches
+
+Only contacts whose latest email-marketing consent is granted, who have an email address, aren't minors and aren't suppressed. Each skipped person is recorded with the reason (no consent, suppressed, no email, duplicate address), so results explain the gap.
+
+### 2026-12-21 — Unsubscribing
+
+Every campaign email carries a link to an unsubscribe page in the portal and RFC 8058 one-click headers, so mail apps can unsubscribe without a visit. The token is random, generated in the database and stored only as a hash. Unsubscribing revokes marketing consent; service messages still go. Members can also switch marketing email on and off in the portal.
+
+### 2026-12-21 — Bounces and complaints
+
+A hard bounce or a spam complaint adds the address to `email_suppressions`; a complaint also revokes marketing consent. Soft bounces don't suppress. Managers can lift a bounce (audited) once someone gives a working address; complaints can't be lifted.
+
+### 2026-12-21 — Sending details
+
+- Mail is sent from the platform's verified address with the organization's name: `"Org Name" <EMAIL_FROM address>`. Replies go to the organization's reply-to address, or, for one-to-one messages when `REPLY_DOMAIN` is set, to `reply+<key>@REPLY_DOMAIN`, where the key is random per thread and stored.
+- One background job sends a whole campaign in batches of 50, with Resend idempotency keys so a retry never sends twice, and `EMAIL_SEND_INTERVAL_MS` to stay under Resend's rate limit (about 550 ms for the default 2 requests a second).
+- Inbound replies are matched by reply address only; we record whether the sender's address matches the contact's (`sender_verified`) and strip quoted text from the reply.
+- Webhooks are verified with the Svix signature scheme Resend uses, within a five-minute window, and each event is processed once.
+
+### 2026-12-21 — Messaging is for staff who work with the person
+
+Owners and managers can message anyone; staff can message contacts assigned to them or whose work is assigned to them. Volunteers have no messaging. Members see and write their own thread in the portal (30 messages an hour). Messages to minors are refused; staff write to the guardian.
+
+### 2026-12-21 — Newsletter signups
+
+The newsletter widget creates the contact (source `newsletter`) at signup with a pending consent, and sends a confirmation link good for seven days. It answers "check your email" whatever happened, so it can't be used to learn who's on the list, and it won't email anyone who previously reported spam. Like the other widgets it only runs on the organization's allowed sites, uses a hidden honeypot field and is rate limited.
+
+### 2026-12-21 — Fixes found in the walkthrough
+
+The briefing labelled the campaign approval button "Choose who handles it"; it now says "Read it and decide". The campaign editor kept its form in step with saved data by remounting, which lost the preview after an automatic save; it now updates in place.
+
+### 2026-12-21 — Known gaps left for later phases
+
+SMS consent is recorded but no SMS is sent until an SMS provider is chosen. Opens and clicks are recorded only once Resend tracking is switched on for the domain. Campaign email is built from simple blocks (heading, paragraph, button, divider); images wait for the storage provider decision. A real Resend account, a verified sending domain and an inbound domain are needed before going live.
