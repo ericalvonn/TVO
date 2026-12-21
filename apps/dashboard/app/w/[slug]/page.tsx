@@ -6,6 +6,7 @@ import { WorkspacePage, useWs } from "@/components/Workspace";
 import { EmptyState, Messages, formatDay, useAction, useApi } from "@/components/ui";
 import { api } from "@/lib/api";
 import { StudioMeter, type StudioSummary } from "@/components/Studio";
+import { TaskCard } from "@/components/Roadmap";
 
 interface Entry {
   kind?: string;
@@ -13,6 +14,14 @@ interface Entry {
   detail?: string;
   why?: string;
   href: string;
+  task?: {
+    id: string;
+    suggestedMode: string;
+    mode: string | null;
+    knowledgeSlug: string | null;
+    assistHref: string | null;
+    serviceRequestStatus: string | null;
+  };
 }
 interface Briefing {
   handled: Entry[];
@@ -34,10 +43,24 @@ interface Briefing {
   profileComplete: boolean;
 }
 
-function NextStep({ step }: { step: Entry }) {
+function NextStep({ step, onChanged }: { step: Entry; onChanged: () => void }) {
   const ws = useWs();
   const [guide, setGuide] = useState(false);
   const act = useAction();
+  if (step.task)
+    return (
+      <li className="pb-card">
+        <p className="pb-eyebrow" style={{ margin: "0 0 4px" }}>
+          From your roadmap
+        </p>
+        <TaskCard
+          slug={ws.slug}
+          task={{ ...step.task, title: step.title, status: "open" }}
+          why={step.why}
+          onChanged={onChanged}
+        />
+      </li>
+    );
   return (
     <li className="pb-card">
       <h3>{step.title}</h3>
@@ -88,7 +111,7 @@ function NextStep({ step }: { step: Entry }) {
 
 function Briefing() {
   const ws = useWs();
-  const { data: b, error } = useApi<Briefing>(`/api/orgs/${ws.slug}/briefing`);
+  const { data: b, error, reload } = useApi<Briefing>(`/api/orgs/${ws.slug}/briefing`);
   const firstName = ws.me.user.name.split(" ")[0];
   const link = (href: string) => `${ws.base}/${href}`;
   return (
@@ -172,7 +195,7 @@ function Briefing() {
             {b.nextSteps.length ? (
               <ul className="pb-list pb-stack">
                 {b.nextSteps.map((x) => (
-                  <NextStep key={x.title} step={x} />
+                  <NextStep key={x.task?.id ?? x.title} step={x} onChanged={() => void reload()} />
                 ))}
               </ul>
             ) : (

@@ -276,3 +276,38 @@ The briefing labelled the campaign approval button "Choose who handles it"; it n
 ### 2026-12-21 — Known gaps left for later phases
 
 SMS consent is recorded but no SMS is sent until an SMS provider is chosen. Opens and clicks are recorded only once Resend tracking is switched on for the domain. Campaign email is built from simple blocks (heading, paragraph, button, divider); images wait for the storage provider decision. A real Resend account, a verified sending domain and an inbound domain are needed before going live.
+
+## Phase 4 — Diagnostic and roadmap
+
+### 2026-12-21 — Approved plan and choices
+
+- **Data model additions approved:** `diagnostic_questions` (the questions are data, so the studio can change wording without a deploy; each diagnostic keeps the question version it answered), `diagnostics`, `leads` (studio-only: name, email, business name and consent from the public diagnostic, kept until the studio converts or closes them), `roadmap_items`, `tasks` and `knowledge_items`, as the document describes.
+- **Roadmap drafts are written by Claude** and reviewed by the studio before the client sees anything. Chosen by the client over a rules library. Drafts use the Anthropic SDK (`@anthropic-ai/sdk`, dependency approved) with the latest Claude model by default (`ROADMAP_MODEL` changes it) and refusal fallback on. Only the diagnostic answers and scores, the Operating Profile, and activity counts are sent; never contact names, notes or files. Until an API key is set, a built-in test drafter stands in, as the console and memory email providers did in earlier phases.
+- **Leads become organizations when the studio converts them:** the studio picks the plan and the lead is invited as owner. Sign-up stays off.
+- **Questions and guidance are drafted by the build** in plain language with nonprofit variants, for the studio's review, and can be changed later as data.
+
+### 2026-12-21 — Questions and guidance, for the studio's review
+
+The build wrote 12 questions (strategy 3, brand 2, systems 3, marketing 2, proof 2), each with four answers scored 0 to 3 from weakest to strongest and a nonprofit wording, plus 12 short guides for Guide me. They're in `packages/db/src/seed-phase4-content.ts` and editable in the studio. Changing a question's wording, answers, area or barrier bumps its version; past diagnostics keep a snapshot of what was asked.
+
+### 2026-12-21 — The roadmap is not behind a plan module
+
+Every organization gets its roadmap and the in-app diagnostic. The existing `roadmap_review` module is the Growth plan's quarterly review _service_ (studio time), not the feature, so it doesn't gate this.
+
+### 2026-12-21 — How drafting stays grounded and safe
+
+- Only the diagnostic answers and scores, Operating Profile answers and activity counts are sent. No names, emails, notes or files. The client's own free-text answers are marked as their words, so instructions in them are ignored.
+- Every drafted step must cite facts we sent, may link only to guides and pages we offered, and is dropped if it repeats an existing step. At most eight steps a draft.
+- Drafts never include legal, tax or accounting advice.
+- Refusal fallback is on: if the model declines, the server retries with a fallback model. If that also declines, the draft is skipped and the studio writes the steps by hand.
+- Drafts are capped at `ROADMAP_DAILY_LIMIT` a day (default 50). Public submissions are rate limited per IP and to five a day per email address.
+- Redrafting replaces machine drafts that haven't been approved; steps the studio wrote stay.
+- api.anthropic.com can't be reached from the build environment, so the Claude drafter is tested with a stubbed response, and the walkthrough used the test drafter.
+
+### 2026-12-21 — Assist me opens existing pages
+
+Assist me links only to pages that exist and that the organization's modules allow: contacts, items, onboarding (for the Operating Profile), diagnostic, people, settings, booking, events, campaigns and inbox. A step with no fitting page offers only Guide me and Handle it for me. Handle it for me creates a studio work request; when the studio finishes or declines it, the step follows.
+
+### 2026-12-21 — Test fix: sign-in rate limits between test files
+
+The auth library keeps its per-IP rate limits in the database, and test files reused the same fake IPs, so tests failed depending on order. The API test harness now clears `auth.rate_limits` when it starts.

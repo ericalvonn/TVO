@@ -28,6 +28,7 @@ export function WorkspaceHeader({
   const bookable = manage || info.myRole === "staff";
   const links = [
     { href: base, label: "Briefing", exact: true },
+    ...(manage ? [{ href: `${base}/roadmap`, label: "Roadmap" }] : []),
     { href: `${base}/contacts`, label: labels.contacts ?? "Contacts" },
     { href: `${base}/items`, label: labels.items ?? "Cases" },
     ...(has("booking") && info.myRole !== "volunteer"

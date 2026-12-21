@@ -2,11 +2,15 @@ import { hostname } from "node:os";
 import { sql, withContext, type Db, type Tx } from "@pb/db";
 import {
   CalendarError,
+  DraftRefusedError,
   EmailError,
+  groundDraft,
   type CalendarProvider,
   type CalendarTokens,
   type EmailProvider,
+  type RoadmapDrafter,
 } from "@pb/providers";
+import { buildDraftInput, type RoadmapInputs } from "../domain/roadmap.js";
 import type { EmailBlock } from "@pb/db";
 import {
   fromFor,
@@ -34,6 +38,8 @@ export interface WorkerDeps {
   calendars: CalendarProvider[];
   encryptor: Encryptor;
   config: Config;
+  /** Null: drafting is off and the studio writes roadmap items by hand. */
+  roadmap?: RoadmapDrafter | null;
   log?: (msg: string, extra?: Record<string, unknown>) => void;
 }
 
@@ -154,9 +160,56 @@ export class JobWorker {
         return this.campaign(String(job.payload.campaignId));
       case "message.send":
         return this.message(String(job.payload.messageId));
+      case "roadmap.draft":
+        return this.roadmapDraft(job);
       default:
         throw new Error(`Unknown job kind ${job.kind}`);
     }
+  }
+
+  /**
+   * Drafts roadmap items for the studio to review. Only answers, profile
+   * choices and counts are sent; items that cite nothing real are dropped.
+   */
+  private async roadmapDraft(job: Job) {
+    const drafter = this.d.roadmap;
+    if (!drafter) throw new Skip();
+    const leadId = typeof job.payload.leadId === "string" ? job.payload.leadId : null;
+    const orgId = typeof job.payload.orgId === "string" ? job.payload.orgId : null;
+    const used = await this.tx(
+      async (tx) =>
+        (await sql<{ n: number }>`SELECT app.roadmap_drafts_today() AS n`.execute(tx)).rows[0]!.n,
+    );
+    if (used >= this.d.config.ROADMAP_DAILY_LIMIT) {
+      this.d.log?.("roadmap draft skipped: daily limit reached", { id: job.id });
+      throw new Skip();
+    }
+    const inputs = await this.tx(
+      async (tx) =>
+        (
+          await sql<{
+            r: RoadmapInputs | null;
+          }>`SELECT app.roadmap_inputs(${leadId}::uuid, ${orgId}::uuid) AS r`.execute(tx)
+        ).rows[0]!.r,
+    );
+    if (!inputs?.diagnostic) throw new Skip();
+    const input = buildDraftInput(inputs);
+    let draft;
+    try {
+      draft = await drafter.draft(input);
+    } catch (e) {
+      if (e instanceof DraftRefusedError) {
+        this.d.log?.("roadmap draft declined by the model", { id: job.id, category: e.category });
+        throw new Skip();
+      }
+      throw e;
+    }
+    const items = groundDraft(input, draft);
+    if (!items.length) throw new Error("The draft had no items backed by data.");
+    await this.tx((tx) =>
+      sql`SELECT app.save_roadmap_drafts(${leadId}::uuid, ${orgId}::uuid, ${inputs.diagnostic!.id}::uuid,
+            ${JSON.stringify(items)}::jsonb, ${draft.model})`.execute(tx),
+    );
   }
 
   private hasModule(orgId: string, key: string) {

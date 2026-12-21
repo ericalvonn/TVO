@@ -51,6 +51,14 @@ const B_READS: Record<string, string> = {
   message_threads: "SELECT * FROM message_threads WHERE org_id = $1",
   messages: "SELECT * FROM messages WHERE org_id = $1",
   "B's audience": 'SELECT app.audience_summary($1, \'{"kind":"all"}\') AS r',
+  // Phase 4
+  diagnostics: "SELECT * FROM diagnostics WHERE org_id = $1",
+  roadmap_items: "SELECT * FROM roadmap_items WHERE org_id = $1",
+  tasks: "SELECT * FROM tasks WHERE org_id = $1",
+  leads: "SELECT * FROM leads",
+  "B's roadmap inputs": "SELECT app.roadmap_inputs(NULL, $1) AS r",
+  "B's draft state":
+    "SELECT app.roadmap_draft_state(NULL, $1) AS r WHERE app.roadmap_draft_state(NULL, $1) IS NOT NULL",
 };
 
 /** Writes against organization B. `$1` is B's org id. */
@@ -134,6 +142,22 @@ const B_WRITES: Record<string, string> = {
     "SELECT app.set_email_settings($1, 'Intruder', NULL, '1 Intruder Way, Nowhere TX')",
   "start B's campaign as the worker would":
     "SELECT app.start_campaign(id) FROM campaigns WHERE org_id = $1",
+  // Phase 4
+  "take B's diagnostic": "SELECT app.submit_org_diagnostic($1, '{}')",
+  "insert task for B":
+    "INSERT INTO tasks (org_id, title, kind, created_by) VALUES ($1, 'x', 'next_step', app.me()) RETURNING id",
+  "edit B's tasks": "UPDATE tasks SET title = 'x' WHERE org_id = $1 RETURNING id",
+  "hand B's task to the studio":
+    "SELECT app.start_task(t.id, 'handle') FROM tasks t WHERE t.org_id = $1",
+  "close B's task": "SELECT app.close_task(t.id, 'done') FROM tasks t WHERE t.org_id = $1",
+  "finish B's roadmap item":
+    "SELECT app.set_roadmap_status(r.id, 'done') FROM roadmap_items r WHERE r.org_id = $1",
+  "approve B's drafts":
+    "SELECT app.approve_roadmap_items(array_agg(id)) FROM roadmap_items WHERE org_id = $1 HAVING count(*) > 0",
+  "insert roadmap item for B":
+    "INSERT INTO roadmap_items (org_id, title, why, drafted_by, created_by) VALUES ($1, 'x', 'y', 'studio', app.me()) RETURNING id",
+  "edit B's roadmap": "UPDATE roadmap_items SET title = 'x' WHERE org_id = $1 RETURNING id",
+  "ask for a draft for B": "SELECT app.request_roadmap_draft(NULL, $1)",
 };
 
 /** A write "fails" if it errors or touches no rows. */
@@ -211,6 +235,12 @@ describe("no identity or no organization means no rows", () => {
     "campaign_sends",
     "message_threads",
     "messages",
+    "diagnostic_questions",
+    "leads",
+    "diagnostics",
+    "knowledge_items",
+    "roadmap_items",
+    "tasks",
   ];
   for (const table of ALL) {
     it(`anonymous sees nothing in ${table}`, async () => {

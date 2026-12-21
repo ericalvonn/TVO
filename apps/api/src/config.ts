@@ -38,6 +38,10 @@ const schema = z.object({
   RESEND_WEBHOOK_SECRET: z.string().min(10).optional(),
   /** Pause between campaign emails, to stay under the provider's rate limit. */
   EMAIL_SEND_INTERVAL_MS: z.coerce.number().int().min(0).max(10_000).default(0),
+  /** The studio's own organization: its widget origins may embed the public diagnostic. */
+  STUDIO_SLUG: z.string().default("proof-and-batter"),
+  /** Most roadmap drafts a day; past it the studio drafts by hand. Caps the AI bill. */
+  ROADMAP_DAILY_LIMIT: z.coerce.number().int().min(0).max(10_000).default(50),
   /** Trust X-Forwarded-For from Railway's proxy. */
   TRUST_PROXY: z
     .string()

@@ -13,6 +13,7 @@ import {
   MicrosoftCalendarProvider,
   type CalendarProvider,
 } from "./calendar.js";
+import { ClaudeRoadmapDrafter, TestRoadmapDrafter, type RoadmapDrafter } from "./roadmap.js";
 
 export interface Providers {
   email: EmailProvider;
@@ -21,6 +22,8 @@ export interface Providers {
   storage: StorageProvider;
   /** The calendars people can connect, in the order the connect buttons show. */
   calendars: CalendarProvider[];
+  /** Drafts roadmap items for studio review; null when drafting is off (the studio writes them). */
+  roadmap: RoadmapDrafter | null;
 }
 
 /**
@@ -48,6 +51,7 @@ export function createProviders(env: Record<string, string | undefined> = proces
     payments: new MemoryPaymentsProvider(),
     storage: storageFrom(env),
     calendars: createCalendars(env),
+    roadmap: createRoadmapDrafter(env),
   };
 }
 
@@ -101,6 +105,32 @@ export function createCalendars(env: Record<string, string | undefined>): Calend
     out.push(new MemoryCalendarProvider());
   }
   return out;
+}
+
+/**
+ * Claude when ANTHROPIC_API_KEY is set. Without a key, the test drafter
+ * stands in outside production; in production drafting is simply off.
+ */
+export function createRoadmapDrafter(
+  env: Record<string, string | undefined>,
+): RoadmapDrafter | null {
+  const kind =
+    env.ROADMAP_DRAFTER ??
+    (env.ANTHROPIC_API_KEY ? "claude" : env.NODE_ENV === "production" ? "off" : "test");
+  if (kind === "off") return null;
+  if (kind === "test") {
+    if (env.NODE_ENV === "production")
+      throw new Error("The test roadmap drafter cannot be used in production.");
+    return new TestRoadmapDrafter();
+  }
+  if (kind === "claude") {
+    if (!env.ANTHROPIC_API_KEY) throw new Error("ROADMAP_DRAFTER=claude needs ANTHROPIC_API_KEY.");
+    return new ClaudeRoadmapDrafter({
+      apiKey: env.ANTHROPIC_API_KEY,
+      model: env.ROADMAP_MODEL || undefined,
+    });
+  }
+  return unknown("ROADMAP_DRAFTER", kind);
 }
 
 function unknown(name: string, value: string): never {

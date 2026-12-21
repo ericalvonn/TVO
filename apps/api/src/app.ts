@@ -21,6 +21,7 @@ import { workspaceRoutes } from "./routes/workspace.js";
 import { bookingRoutes } from "./routes/booking.js";
 import { eventRoutes } from "./routes/events.js";
 import { communicationRoutes } from "./routes/communication.js";
+import { roadmapRoutes } from "./routes/roadmap.js";
 import { JobWorker } from "./jobs/worker.js";
 
 export interface AppDeps {
@@ -66,6 +67,7 @@ export function buildApp(deps: AppDeps): App {
     calendars: deps.providers.calendars,
     encryptor,
     config,
+    roadmap: deps.providers.roadmap,
     log: (msg, extra) => server.log.warn(extra ?? {}, msg),
   });
   let kick: NodeJS.Timeout | null = null;
@@ -78,6 +80,7 @@ export function buildApp(deps: AppDeps): App {
     config,
     encryptor,
     calendars: deps.providers.calendars,
+    roadmap: deps.providers.roadmap,
     // Run the worker shortly after a change queues work, without waiting for its next tick.
     kickJobs: deps.kickJobs
       ? deps.kickJobs
@@ -138,6 +141,7 @@ export function buildApp(deps: AppDeps): App {
   bookingRoutes(server, services);
   eventRoutes(server, services);
   communicationRoutes(server, services);
+  roadmapRoutes(server, services);
 
   if (deps.runWorker) {
     server.addHook("onReady", async () => worker.start());

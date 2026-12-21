@@ -2,7 +2,7 @@
 
 The platform behind Proof & Batter: a studio admin, an organization workspace, a member/customer portal and embeddable website widgets, on one API and one Postgres database with walls between organizations.
 
-Build status: **Phase 3 (Communication)** is complete. See `DECISIONS.md` for every decision and why.
+Build status: **Phase 4 (Diagnostic and roadmap)** is complete. See `DECISIONS.md` for every decision and why.
 
 ## Layout
 
@@ -58,6 +58,13 @@ Each organization pastes one snippet into its site. The API serves the scripts; 
 <script src="https://API_HOST/widgets/newsletter.js" async></script>
 ```
 
+The diagnostic goes on the studio's own site. It needs no organization, and runs only on origins in the studio organization's `widget_origins` (`STUDIO_SLUG`, default `proof-and-batter`):
+
+```html
+<div data-pb-diagnostic data-type="business or nonprofit (optional)"></div>
+<script src="https://API_HOST/widgets/diagnostic.js" async></script>
+```
+
 The dashboard shows each organization's ready-to-paste code under Booking setup and on each published event.
 
 ## Email
@@ -67,6 +74,12 @@ Email goes through Resend in production (`EMAIL_PROVIDER=resend`, `RESEND_API_KE
 ## Calendars
 
 Bookings appear on each person's connected Google or Microsoft calendar, and busy times there block booking. Set `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` and `MS_CLIENT_ID`/`MS_CLIENT_SECRET` (redirect URI `${DASHBOARD_URL}/api/calendar/callback`). In development a built-in test calendar stands in for both.
+
+## Diagnostic and roadmap
+
+Twelve questions across five areas, kept as data. The studio edits the wording under Studio → Diagnostic leads → Edit the questions. A public diagnostic scores instantly, emails the results, and creates a lead with a personal roadmap promised within seven business days. Owners and managers can take the same diagnostic in the app.
+
+Roadmap steps are drafted from the answers, the Operating Profile and activity counts, never names, notes or files. Nothing reaches a client until the studio approves it, and every step shows what it is based on. Drafts are written by Claude when `ANTHROPIC_API_KEY` is set (`ROADMAP_MODEL` to change the model, `ROADMAP_DAILY_LIMIT` to cap drafts a day). Without a key, development uses a built-in test drafter and production turns drafting off, so the studio writes steps by hand. The studio converts a lead into an organization, which invites the lead as owner and carries the approved roadmap over.
 
 ## Checks
 

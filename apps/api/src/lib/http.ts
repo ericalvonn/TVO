@@ -52,6 +52,19 @@ const MESSAGES: Record<string, string> = {
   age_out_of_range: "This event is for a different age range.",
   not_registered: "That registration is already cancelled.",
   not_confirmed: "Only confirmed people can be checked in.",
+  missing_answer: "Please answer every question.",
+  consent_required: "Check the box so we can email you your roadmap.",
+  name_required: "Tell us your name.",
+  rate_limited: "That's a lot of tries. Please wait a little and try again.",
+  drafting_off: "Drafting isn't turned on here. Write the steps by hand.",
+  nothing_approved: "Approve at least one step before you send the roadmap.",
+  lead_closed: "This lead is closed. Reopen it first.",
+  already_converted: "This lead is already an organization.",
+  already_approved: "Approved steps can't be deleted. Mark them dismissed instead.",
+  type_mismatch: "That organization is a different type from the lead.",
+  task_closed: "This step is already finished.",
+  already_requested: "You've already asked the studio to handle this.",
+  invalid_mode: "Choose Guide me, Assist me or Handle it for me.",
 };
 
 /** Codes like missing_required:address carry the field that is missing. */

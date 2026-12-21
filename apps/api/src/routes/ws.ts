@@ -1,6 +1,11 @@
 import type { FastifyRequest } from "fastify";
 import { sql, type MemberRole, type Tx } from "@pb/db";
-import type { CalendarProvider, EmailProvider, StorageProvider } from "@pb/providers";
+import type {
+  CalendarProvider,
+  EmailProvider,
+  RoadmapDrafter,
+  StorageProvider,
+} from "@pb/providers";
 import type { Config } from "../config.js";
 import {
   inOrgContext,
@@ -18,6 +23,7 @@ export type Deps = Services & {
   config: Config;
   encryptor: Encryptor;
   calendars: CalendarProvider[];
+  roadmap: RoadmapDrafter | null;
   /** Asks the background worker to run soon (after a change that queued jobs). */
   kickJobs?: () => void;
 };

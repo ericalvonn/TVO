@@ -120,6 +120,11 @@ function OrgDetail({ slug }: { slug: string }) {
       </p>
       <h1>{d.org.name}</h1>
       {message && <Alert kind={message.kind}>{message.text}</Alert>}
+      <div className="pb-row">
+        <Link className="pb-button pb-button--quiet" href={`/studio/orgs/${slug}/roadmap`}>
+          Review their roadmap
+        </Link>
+      </div>
 
       <div
         style={{

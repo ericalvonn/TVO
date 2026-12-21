@@ -108,7 +108,20 @@ export function workspaceRoutes(app: FastifyInstance, s: Deps) {
       const weekAgo = new Date(Date.now() - 7 * 86400_000);
       const handled: { title: string; detail?: string; href?: string }[] = [];
       const decisions: { kind: string; title: string; detail?: string; href: string }[] = [];
-      const nextSteps: { title: string; why: string; href: string }[] = [];
+      const nextSteps: {
+        title: string;
+        why: string;
+        href: string;
+        /** A roadmap task: the briefing offers Guide me / Assist me / Handle it for me. */
+        task?: {
+          id: string;
+          suggestedMode: string;
+          mode: string | null;
+          knowledgeSlug: string | null;
+          assistHref: string | null;
+          serviceRequestStatus: string | null;
+        };
+      }[] = [];
 
       const profile = await tx
         .selectFrom("operating_profiles")
@@ -227,7 +240,58 @@ export function workspaceRoutes(app: FastifyInstance, s: Deps) {
         studio = await studioSummary(tx, org.id);
       }
 
-      // Next best step.
+      // Next best step: the approved roadmap first, then guidance from the profile.
+      if (manage) {
+        const tasks = await tx
+          .selectFrom("tasks as t")
+          .leftJoin("service_requests as sr", "sr.id", "t.service_request_id")
+          .select([
+            "t.id",
+            "t.title",
+            "t.detail",
+            "t.kind",
+            "t.mode",
+            "t.suggested_mode",
+            "t.knowledge_slug",
+            "t.assist_href",
+            "sr.status as sr_status",
+          ])
+          .where("t.org_id", "=", org.id)
+          .where("t.status", "=", "open")
+          .orderBy(sql`t.due_on NULLS LAST`)
+          .orderBy("t.created_at")
+          .limit(10)
+          .execute();
+        for (const t of tasks) {
+          if (t.kind === "decision") {
+            decisions.push({ kind: "task", title: t.title, detail: t.detail, href: "roadmap" });
+          } else if (t.kind === "next_step") {
+            nextSteps.push({
+              title: t.title,
+              why: t.detail,
+              href: "roadmap",
+              task: {
+                id: t.id,
+                suggestedMode: t.suggested_mode,
+                mode: t.mode,
+                knowledgeSlug: t.knowledge_slug,
+                assistHref: t.assist_href,
+                serviceRequestStatus: t.sr_status ?? null,
+              },
+            });
+          }
+        }
+        const doneThisWeek = await tx
+          .selectFrom("tasks")
+          .select("title")
+          .where("org_id", "=", org.id)
+          .where("status", "=", "done")
+          .where("performer", "in", ["studio", "automation"])
+          .where("completed_at", ">", weekAgo)
+          .execute();
+        for (const t of doneThisWeek)
+          handled.push({ title: `Done for you: ${t.title}`, href: "roadmap" });
+      }
       const next = nextQuestion(org.type, answers);
       if (!profile?.completed_at && next) {
         nextSteps.push({
@@ -241,6 +305,19 @@ export function workspaceRoutes(app: FastifyInstance, s: Deps) {
           .select("id")
           .where("status", "=", "published")
           .executeTakeFirst();
+        if (manage) {
+          const took = await tx
+            .selectFrom("diagnostics")
+            .select("id")
+            .where("org_id", "=", org.id)
+            .executeTakeFirst();
+          if (!took)
+            nextSteps.push({
+              title: "Take the 5-minute diagnostic",
+              why: "Twelve quick questions show where you're strong and where to start. The studio turns your answers into a personal roadmap.",
+              href: "diagnostic",
+            });
+        }
         for (const g of guidanceFromProfile(answers)) {
           if (g.href === "studio-work" && published) continue;
           nextSteps.push(g);

@@ -697,6 +697,175 @@ export interface MessagesTable {
   created_at: Timestamp;
 }
 
+// --- Phase 4: diagnostic, leads, roadmap, tasks, guidance ---
+
+export type DiagnosticArea = "strategy" | "brand" | "systems" | "marketing" | "proof";
+export type Barrier = "knowledge" | "time" | "capability" | "resources" | "clarity";
+export type LifecycleStage = "start" | "steady" | "grow" | "scale";
+export type TaskMode = "guide" | "assist" | "handle";
+export type RoadmapStatus = "draft" | "approved" | "in_progress" | "done" | "dismissed";
+export type LeadStatus = "new" | "contacted" | "converted" | "closed";
+
+export const DIAGNOSTIC_AREAS: readonly DiagnosticArea[] = [
+  "strategy",
+  "brand",
+  "systems",
+  "marketing",
+  "proof",
+];
+export const BARRIERS: readonly Barrier[] = [
+  "knowledge",
+  "time",
+  "capability",
+  "resources",
+  "clarity",
+];
+
+export interface DiagnosticOption {
+  value: string;
+  label: string;
+  labelNonprofit?: string;
+  score: number;
+}
+
+export interface DiagnosticAnswer {
+  questionId: string;
+  version: number;
+  area: DiagnosticArea;
+  barrier: Barrier;
+  prompt: string;
+  value: string;
+  label: string;
+  score: number;
+  max: number;
+}
+
+export interface Evidence {
+  label: string;
+  value: string;
+  source: string;
+}
+
+export interface DiagnosticQuestionsTable {
+  id: G<string>;
+  position: number;
+  area: DiagnosticArea;
+  barrier: Barrier;
+  prompt: string;
+  prompt_nonprofit: string | null;
+  help: G<string>;
+  options: Json<DiagnosticOption[]>;
+  active: G<boolean>;
+  version: ColumnType<number, never, never>;
+  updated_by: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface LeadsTable {
+  id: G<string>;
+  name: ColumnType<string, never, never>;
+  email: ColumnType<string, never, never>;
+  business_name: ColumnType<string, never, never>;
+  org_type: ColumnType<"business" | "nonprofit", never, never>;
+  consent_wording: ColumnType<string, never, never>;
+  consented_at: ColumnType<Date, never, never>;
+  status: ColumnType<LeadStatus, never, LeadStatus>;
+  roadmap_due_on: ColumnType<string, never, never>;
+  roadmap_sent_at: ColumnType<Date | null, never, never>;
+  studio_note: ColumnType<string, never, string>;
+  closed_reason: ColumnType<string | null, never, string | null>;
+  converted_org_id: ColumnType<string | null, never, never>;
+  converted_at: ColumnType<Date | null, never, never>;
+  created_at: ColumnType<Date, never, never>;
+  updated_at: ColumnType<Date, never, never>;
+}
+
+export interface DiagnosticsTable {
+  id: ColumnType<string, never, never>;
+  org_id: ColumnType<string | null, never, never>;
+  lead_id: ColumnType<string | null, never, never>;
+  source: ColumnType<"public" | "in_app", never, never>;
+  org_type: ColumnType<"business" | "nonprofit", never, never>;
+  taken_by: ColumnType<string | null, never, never>;
+  answers: ColumnType<DiagnosticAnswer[], never, never>;
+  area_scores: ColumnType<Record<string, number>, never, never>;
+  barrier_scores: ColumnType<Record<string, number>, never, never>;
+  overall: ColumnType<number, never, never>;
+  created_at: ColumnType<Date, never, never>;
+}
+
+export interface KnowledgeItemsTable {
+  id: G<string>;
+  slug: string;
+  title: string;
+  summary: string;
+  body: string;
+  area: DiagnosticArea | null;
+  lifecycle_stage: LifecycleStage | null;
+  minutes: G<number>;
+  active: G<boolean>;
+  updated_by: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface RoadmapItemsTable {
+  id: G<string>;
+  org_id: string | null;
+  lead_id: string | null;
+  diagnostic_id: string | null;
+  title: string;
+  why: string;
+  evidence: Json<Evidence[]>;
+  area: DiagnosticArea | null;
+  barrier: Barrier | null;
+  lifecycle_stage: LifecycleStage | null;
+  suggested_mode: G<TaskMode>;
+  knowledge_slug: string | null;
+  assist_href: string | null;
+  position: G<number>;
+  status: ColumnType<RoadmapStatus, never, never>;
+  drafted_by: ColumnType<"ai" | "studio", "studio", never>;
+  model: ColumnType<string | null, never, never>;
+  approved_by: ColumnType<string | null, never, never>;
+  approved_at: ColumnType<Date | null, never, never>;
+  completed_at: ColumnType<Date | null, never, never>;
+  created_by: ColumnType<string | null, string, never>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface TasksTable {
+  id: G<string>;
+  org_id: string;
+  roadmap_item_id: ColumnType<string | null, never, never>;
+  title: string;
+  detail: G<string>;
+  kind: ColumnType<
+    "handled" | "decision" | "next_step",
+    "handled" | "decision" | "next_step",
+    never
+  >;
+  mode: ColumnType<TaskMode | null, never, never>;
+  suggested_mode: ColumnType<TaskMode, TaskMode | undefined, never>;
+  performer: ColumnType<
+    "client" | "automation" | "studio",
+    "client" | "automation" | "studio" | undefined,
+    never
+  >;
+  status: ColumnType<"open" | "done" | "dismissed", never, never>;
+  knowledge_slug: ColumnType<string | null, string | null | undefined, never>;
+  assist_href: ColumnType<string | null, string | null | undefined, never>;
+  service_request_id: ColumnType<string | null, never, never>;
+  due_on: string | null;
+  completed_at: ColumnType<Date | null, never, never>;
+  completed_by: ColumnType<string | null, never, never>;
+  created_by: ColumnType<string | null, string, never>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
 export interface Database {
   plans: PlansTable;
   organizations: OrganizationsTable;
@@ -739,4 +908,10 @@ export interface Database {
   campaign_sends: CampaignSendsTable;
   message_threads: MessageThreadsTable;
   messages: MessagesTable;
+  diagnostic_questions: DiagnosticQuestionsTable;
+  leads: LeadsTable;
+  diagnostics: DiagnosticsTable;
+  knowledge_items: KnowledgeItemsTable;
+  roadmap_items: RoadmapItemsTable;
+  tasks: TasksTable;
 }

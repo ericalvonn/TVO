@@ -77,6 +77,7 @@ const STATUS_BY_SQLSTATE: Record<string, number> = {
   PB404: 404,
   PB409: 409,
   PB422: 422,
+  PB429: 429,
   "42501": 403, // insufficient_privilege, including row-level security violations
   "23505": 409, // unique_violation
   "23514": 422, // check_violation

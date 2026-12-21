@@ -50,6 +50,9 @@ export async function harness(opts: Partial<Pick<AppDeps, "rateLimit">> = {}): P
     options: "-c search_path=auth,public",
   });
   const admin = new pg.Pool({ connectionString: ADMIN_URL, max: 2 });
+  // Sign-in limits are kept per IP in the database, and every test file reuses
+  // the same fake IPs: start each harness with a clean count.
+  await admin.query("DELETE FROM auth.rate_limits");
   const providers = {
     ...createProviders({ NODE_ENV: "test" }),
     storage: new LocalDiskStorageProvider(
