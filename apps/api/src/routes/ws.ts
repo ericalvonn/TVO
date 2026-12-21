@@ -3,6 +3,7 @@ import { sql, type MemberRole, type Tx } from "@pb/db";
 import type {
   CalendarProvider,
   EmailProvider,
+  PaymentsProvider,
   ResponseDrafter,
   RoadmapDrafter,
   StorageProvider,
@@ -20,6 +21,7 @@ import { ApiError } from "../lib/http.js";
 
 export type Deps = Services & {
   email: EmailProvider;
+  payments: PaymentsProvider;
   storage: StorageProvider;
   config: Config;
   encryptor: Encryptor;

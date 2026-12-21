@@ -24,6 +24,14 @@ import {
   type EmailSettings,
 } from "../domain/messaging.js";
 import type { Config } from "../config.js";
+import {
+  billingEmail,
+  donationReceipt,
+  invoicePaidReceipt,
+  invoiceToken,
+  invoiceUrl,
+  type DonationReceipt,
+} from "../domain/money.js";
 import type { Encryptor } from "../lib/crypto.js";
 import {
   appointmentEmail,
@@ -122,6 +130,7 @@ export class JobWorker {
     await this.tx(async (tx) => {
       await sql`SELECT app.enqueue_calendar_syncs(${this.opts.syncEveryMinutes})`.execute(tx);
       await sql`SELECT app.enqueue_proof_room_daily()`.execute(tx);
+      await sql`SELECT app.enqueue_billing_daily()`.execute(tx);
     });
     let done = 0;
     while (done < max) {
@@ -172,9 +181,108 @@ export class JobWorker {
         return this.responseDraft(String(job.payload.responseId));
       case "proof.daily":
         return this.proofDaily(String(job.payload.orgId));
+      case "billing.run":
+        await this.tx((tx) => sql`SELECT app.run_billing()`.execute(tx));
+        return;
+      case "billing.issued":
+        return this.billingIssued(String(job.payload.invoiceId));
+      case "receipt.send":
+        return this.receipt(String(job.payload.purpose), String(job.payload.id));
       default:
         throw new Error(`Unknown job kind ${job.kind}`);
     }
+  }
+
+  private details<T>(purpose: string, id: string) {
+    return this.tx(
+      async (tx) =>
+        (
+          await sql<{
+            r: T | null;
+          }>`SELECT app.receipt_details(${purpose}, ${id}::uuid) AS r`.execute(tx)
+        ).rows[0]!.r,
+    );
+  }
+
+  /** Tells the owners a Proof & Batter invoice is ready. */
+  private async billingIssued(invoiceId: string) {
+    const b = await this.details<{
+      number: string;
+      totalCents: number;
+      dueOn: string;
+      status: string;
+      orgName: string;
+      orgSlug: string;
+      owners: string[];
+    }>("billing", invoiceId);
+    if (!b || b.status !== "open") throw new Skip();
+    const link = `${this.d.config.DASHBOARD_URL}/w/${b.orgSlug}/billing`;
+    for (const to of b.owners)
+      await this.d.email.send({
+        ...billingEmail("issued", { ...b, to }, link, this.d.config.EMAIL_FROM),
+        idempotencyKey: `billing-issued:${invoiceId}:${to}`,
+      });
+  }
+
+  /** A receipt once a payment or gift succeeds. */
+  private async receipt(purpose: string, id: string) {
+    const from = this.d.config.EMAIL_FROM;
+    if (purpose === "donation") {
+      const d = await this.details<
+        DonationReceipt & { sent: boolean; email: string | null; orgSlug: string }
+      >("donation", id);
+      if (!d || d.sent || !d.email || !d.receiptNumber) throw new Skip();
+      await this.d.email.send({
+        ...donationReceipt({ ...d, email: d.email }, fromFor(from, d.orgName)),
+        idempotencyKey: `receipt:donation:${id}`,
+      });
+      await this.tx((tx) => sql`SELECT app.mark_receipt_sent(${id}::uuid)`.execute(tx));
+      return;
+    }
+    if (purpose === "invoice") {
+      const i = await this.details<{
+        email: string | null;
+        name: string;
+        number: string;
+        title: string;
+        totalCents: number;
+        status: string;
+        orgName: string;
+        orgSlug: string;
+        minor: boolean;
+      }>("invoice", id);
+      if (!i || i.status !== "paid" || !i.email || i.minor) throw new Skip();
+      const link = invoiceUrl(
+        this.d.config.PORTAL_URL,
+        i.orgSlug,
+        invoiceToken(this.d.config.AUTH_SECRET, id),
+      );
+      await this.d.email.send({
+        ...invoicePaidReceipt({ ...i, email: i.email }, link, fromFor(from, i.orgName)),
+        idempotencyKey: `receipt:invoice:${id}`,
+      });
+      return;
+    }
+    if (purpose === "billing") {
+      const b = await this.details<{
+        number: string;
+        totalCents: number;
+        dueOn: string;
+        status: string;
+        orgName: string;
+        orgSlug: string;
+        owners: string[];
+      }>("billing", id);
+      if (!b || b.status !== "paid") throw new Skip();
+      const link = `${this.d.config.DASHBOARD_URL}/w/${b.orgSlug}/billing`;
+      for (const to of b.owners)
+        await this.d.email.send({
+          ...billingEmail("paid", { ...b, to }, link, from),
+          idempotencyKey: `receipt:billing:${id}:${to}`,
+        });
+      return;
+    }
+    throw new Skip();
   }
 
   /**

@@ -1,7 +1,11 @@
 import { ConsoleEmailProvider, MemoryEmailProvider, type EmailProvider } from "./email.js";
 import { ResendEmailProvider } from "./resend.js";
 import { MemorySmsProvider, type SmsProvider } from "./sms.js";
-import { MemoryPaymentsProvider, type PaymentsProvider } from "./payments.js";
+import {
+  MemoryPaymentsProvider,
+  StripePaymentsProvider,
+  type PaymentsProvider,
+} from "./payments.js";
 import {
   LocalDiskStorageProvider,
   MemoryStorageProvider,
@@ -51,7 +55,7 @@ export function createProviders(env: Record<string, string | undefined> = proces
   return {
     email,
     sms: new MemorySmsProvider(),
-    payments: new MemoryPaymentsProvider(),
+    payments: paymentsFrom(env),
     storage: storageFrom(env),
     calendars: createCalendars(env),
     roadmap: createRoadmapDrafter(env),
@@ -64,6 +68,39 @@ function resendFrom(env: Record<string, string | undefined>) {
   if (!env.EMAIL_FROM)
     throw new Error("EMAIL_PROVIDER=resend needs EMAIL_FROM (a verified sending address).");
   return new ResendEmailProvider({ apiKey: env.RESEND_API_KEY, from: env.EMAIL_FROM });
+}
+
+/**
+ * Stripe when PAYMENTS_PROVIDER=stripe (STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET:
+ * one secret, or the platform and Connect endpoint secrets separated by a comma).
+ * The in-memory processor is for tests and development only.
+ */
+export function paymentsFrom(env: Record<string, string | undefined>): PaymentsProvider {
+  const kind = env.PAYMENTS_PROVIDER ?? (env.NODE_ENV === "production" ? "stripe" : "memory");
+  if (kind === "memory") {
+    if (env.NODE_ENV === "production")
+      throw new Error("The test payment processor cannot be used in production.");
+    // In development the API serves a stand-in checkout page, reached through the dashboard's /api proxy.
+    return new MemoryPaymentsProvider(
+      env.NODE_ENV === "development" && env.DASHBOARD_URL
+        ? { pageBase: `${env.DASHBOARD_URL.replace(/\/$/, "")}/api/dev/pay` }
+        : {},
+    );
+  }
+  if (kind === "stripe") {
+    if (!env.STRIPE_SECRET_KEY)
+      throw new Error("PAYMENTS_PROVIDER=stripe needs STRIPE_SECRET_KEY.");
+    const secrets = (env.STRIPE_WEBHOOK_SECRET ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (!secrets.length) throw new Error("PAYMENTS_PROVIDER=stripe needs STRIPE_WEBHOOK_SECRET.");
+    return new StripePaymentsProvider({
+      secretKey: env.STRIPE_SECRET_KEY,
+      webhookSecrets: secrets,
+    });
+  }
+  return unknown("PAYMENTS_PROVIDER", kind);
 }
 
 function storageFrom(env: Record<string, string | undefined>): StorageProvider {

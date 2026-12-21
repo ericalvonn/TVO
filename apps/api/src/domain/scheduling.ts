@@ -221,7 +221,7 @@ export function publicRegistration(r: RegistrationJson) {
 
 export type AppointmentMail = "booked" | "moved" | "cancelled" | "reminder";
 
-function render(o: {
+export function render(o: {
   to: string;
   subject: string;
   hello: string;

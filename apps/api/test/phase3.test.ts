@@ -151,7 +151,11 @@ describe("approval and sending", () => {
     const ok = await bea.post(`${WS}/campaigns/${c.id}/approve`);
     expect(ok.json.campaign.status).toBe("scheduled");
     await runJobs();
-    const to = h.email.outbox.map((m) => m.to).sort();
+    // Other daily jobs (such as vault expiry reminders) may send in the same run.
+    const to = h.email.outbox
+      .filter((m) => m.subject === "Citrus season at Crumb & Copper")
+      .map((m) => m.to)
+      .sort();
     expect(to).toEqual([
       "cam.customer@crumbandcopper.example.com",
       "dana.reyes@example.com",

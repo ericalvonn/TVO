@@ -265,6 +265,16 @@ export function studioRoutes(
         changes[key] = { from: before[col], to: value };
       };
       field("name", "name", body.name);
+      // With a subscription, the plan follows it (and is billed); change it there.
+      if (body.planCode !== undefined && body.planCode !== before.plan_code) {
+        const live = await tx
+          .selectFrom("subscriptions")
+          .select("id")
+          .where("org_id", "=", ref.id)
+          .where("status", "in", ["active", "cancelled"])
+          .executeTakeFirst();
+        if (live) throw new ApiError(409, "plan_follows_subscription");
+      }
       field("planCode", "plan_code", body.planCode);
       field("status", "status", body.status);
       field("timezone", "timezone", body.timezone);

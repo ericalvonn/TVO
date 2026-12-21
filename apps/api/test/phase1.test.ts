@@ -452,10 +452,10 @@ describe("import and export", () => {
       "Linh,Nguyen,linh@example.net,,\n";
     const preview = await owner.upload(`${A}/import/contacts?dryRun=true`, csv, "text/csv");
     expect(preview.json).toMatchObject({ dryRun: true, created: 1, skipped: 1, problemRows: 2 });
-    expect((await owner.get(`${A}/contacts?q=ana`)).json.total).toBe(0);
+    expect((await owner.get(`${A}/contacts?q=lopez`)).json.total).toBe(0);
     const real = await owner.upload(`${A}/import/contacts`, csv, "text/csv");
     expect(real.json).toMatchObject({ dryRun: false, created: 1, skipped: 1 });
-    const ana = (await owner.get(`${A}/contacts?q=ana`)).json.contacts[0];
+    const ana = (await owner.get(`${A}/contacts?q=lopez`)).json.contacts[0];
     expect(ana.tags.map((t: { name: string }) => t.name).sort()).toEqual(["New tag", "Seniors"]);
     expect((await staff.upload(`${A}/import/contacts`, csv, "text/csv")).status).toBe(403);
   });

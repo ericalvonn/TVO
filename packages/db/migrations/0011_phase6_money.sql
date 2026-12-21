@@ -41,6 +41,12 @@ CREATE FUNCTION app.money_text(p_cents bigint) RETURNS text
   LANGUAGE sql IMMUTABLE SET search_path = pg_catalog
   AS $$ SELECT '$' || to_char(p_cents / 100.0, 'FM999,999,990.00') $$;
 
+-- Receipts to donors are service email, with a consent record like every other contact.
+ALTER TABLE consents DROP CONSTRAINT consents_source_check;
+ALTER TABLE consents ADD CONSTRAINT consents_source_check
+  CHECK (source IN ('form', 'booking', 'event', 'newsletter', 'portal', 'manual', 'import', 'unsubscribe',
+                    'complaint', 'backfill', 'donation'));
+
 -- Donor records can come from a gift.
 ALTER TABLE contacts DROP CONSTRAINT contacts_source_check;
 ALTER TABLE contacts ADD CONSTRAINT contacts_source_check
@@ -689,6 +695,19 @@ CREATE FUNCTION app.run_billing() RETURNS jsonb
   END
   $$;
 
+-- One billing run a day (worker), at the first tick after midnight in Houston.
+CREATE FUNCTION app.enqueue_billing_daily() RETURNS integer
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public
+  AS $$
+  DECLARE v_key text := 'billing-run:' || app.today();
+  BEGIN
+    PERFORM app.require_worker();
+    IF EXISTS (SELECT 1 FROM public.jobs WHERE dedupe_key = v_key) THEN RETURN 0; END IF;
+    PERFORM app.enqueue_job('billing.run', NULL, '{}'::jsonb, now(), v_key);
+    RETURN 1;
+  END
+  $$;
+
 CREATE FUNCTION app.void_billing_invoice(p_id uuid, p_reason text) RETURNS void
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public
   AS $$
@@ -850,8 +869,10 @@ CREATE FUNCTION app.answer_estimate(p_id uuid, p_accept boolean) RETURNS void
   DECLARE v public.invoices%ROWTYPE;
   BEGIN
     SELECT * INTO v FROM public.invoices WHERE id = p_id FOR UPDATE;
+    -- The business, the customer in the portal, or the customer's signed link (worker).
     IF NOT FOUND OR NOT (app.money_manager(v.org_id)
-                         OR v.contact_id IN (SELECT app.my_contact_ids(v.org_id))) THEN
+                         OR v.contact_id IN (SELECT app.my_contact_ids(v.org_id))
+                         OR current_setting('app.job_worker', true) IS NOT DISTINCT FROM 'on') THEN
       RAISE EXCEPTION 'not_found' USING ERRCODE = 'PB404';
     END IF;
     IF v.kind <> 'estimate' OR v.status <> 'sent' THEN RAISE EXCEPTION 'estimate_closed' USING ERRCODE = 'PB409'; END IF;
@@ -926,7 +947,8 @@ CREATE FUNCTION app.add_payment(p_purpose text, p_target uuid, p_provider text, 
   BEGIN
     IF p_purpose = 'invoice' THEN
       SELECT org_id, total_cents - amount_paid_cents,
-             (app.money_manager(org_id) OR contact_id IN (SELECT app.my_contact_ids(org_id)))
+             (app.money_manager(org_id) OR contact_id IN (SELECT app.my_contact_ids(org_id))
+              OR current_setting('app.job_worker', true) IS NOT DISTINCT FROM 'on')
              AND status = 'sent' AND kind <> 'estimate'
         INTO v_org, v_due, v_ok FROM public.invoices WHERE id = p_target;
     ELSIF p_purpose = 'donation' THEN
@@ -964,9 +986,48 @@ CREATE FUNCTION app.open_payment(p_purpose text, p_target uuid) RETURNS jsonb
     WHERE p.status = 'pending' AND p.created_at > now() - interval '20 hours'
       AND ((p_purpose = 'invoice' AND p.invoice_id = p_target
             AND EXISTS (SELECT 1 FROM public.invoices i WHERE i.id = p_target AND
-                        (app.money_manager(i.org_id) OR i.contact_id IN (SELECT app.my_contact_ids(i.org_id)))))
+                        (app.money_manager(i.org_id) OR i.contact_id IN (SELECT app.my_contact_ids(i.org_id))
+                         OR current_setting('app.job_worker', true) IS NOT DISTINCT FROM 'on')))
         OR (p_purpose = 'billing' AND p.billing_invoice_id = p_target AND app.billing_viewer(p.org_id)))
     ORDER BY p.created_at DESC LIMIT 1
+  $$;
+
+-- The organization's payment account, when it can take payments: for anyone in
+-- the organization making a payment page (managers, portal customers) or the worker.
+CREATE FUNCTION app.pay_account(p_org uuid) RETURNS jsonb
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public
+  AS $$
+    SELECT jsonb_build_object('provider', a.provider, 'account', a.account_ref)
+    FROM public.processor_accounts a
+    WHERE a.org_id = p_org AND a.status = 'active' AND a.charges_enabled
+      AND ((app.in_org(p_org) AND (app.is_member(p_org) OR app.is_studio_admin()))
+           OR current_setting('app.job_worker', true) IS NOT DISTINCT FROM 'on')
+  $$;
+
+-- What the customer's signed invoice link shows (worker): the invoice, its lines
+-- and the organization. Drafts are never shown.
+CREATE FUNCTION app.invoice_public(p_id uuid) RETURNS jsonb
+  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public
+  AS $$
+  DECLARE v jsonb;
+  BEGIN
+    PERFORM app.require_worker();
+    SELECT jsonb_build_object(
+      'id', i.id, 'orgId', o.id, 'orgName', o.name, 'orgSlug', o.slug, 'branding', o.branding,
+      'kind', i.kind, 'number', i.number, 'title', i.title, 'memo', i.memo, 'status', i.status,
+      'discountPercent', i.discount_percent, 'subtotalCents', i.subtotal_cents, 'discountCents', i.discount_cents,
+      'totalCents', i.total_cents, 'amountPaidCents', i.amount_paid_cents, 'issuedOn', i.issued_on, 'dueOn', i.due_on,
+      'customerName', btrim(c.first_name || ' ' || c.last_name), 'customerEmail', c.email,
+      'canPay', i.status = 'sent' AND i.kind <> 'estimate' AND EXISTS (
+        SELECT 1 FROM public.processor_accounts a WHERE a.org_id = o.id AND a.status = 'active' AND a.charges_enabled),
+      'lines', (SELECT coalesce(jsonb_agg(jsonb_build_object('description', l.description, 'quantity', l.quantity,
+                  'unitCents', l.unit_cents, 'amountCents', l.amount_cents) ORDER BY l.position), '[]')
+                FROM public.invoice_lines l WHERE l.invoice_id = i.id))
+    INTO v
+    FROM public.invoices i JOIN public.organizations o ON o.id = i.org_id JOIN public.contacts c ON c.id = i.contact_id
+    WHERE i.id = p_id AND i.status <> 'draft';
+    RETURN v;
+  END
   $$;
 
 -- Gives a donor record: an existing contact with this email, or a new one.
@@ -986,6 +1047,11 @@ CREATE FUNCTION app.donor_contact(p_org uuid, p_name text, p_email text) RETURNS
       VALUES (p_org, 'donor', left(v_first, 100),
               left(btrim(substring(btrim(p_name) FROM length(v_first) + 1)), 100), p_email, 'donation')
       RETURNING id INTO v_id;
+    END IF;
+    IF app.consent_status(v_id, 'email', 'service') IS NULL THEN
+      INSERT INTO public.consents (org_id, contact_id, channel, purpose, status, wording, source, address)
+      VALUES (p_org, v_id, 'email', 'service', 'granted',
+              'Gave a gift and gave this address for the receipt.', 'donation', p_email::citext);
     END IF;
     RETURN v_id;
   END
@@ -1057,6 +1123,11 @@ CREATE FUNCTION app.record_payment(p_provider text, p_ref text, p_status text, p
         UPDATE public.billing_invoices SET status = 'paid', paid_on = app.today(), paid_at = now(), payment_ref = p_ref
         WHERE id = p.billing_invoice_id AND status = 'open';
       END IF;
+    END IF;
+    IF p_status = 'succeeded' THEN
+      PERFORM app.enqueue_job('receipt.send', p.org_id,
+        jsonb_build_object('purpose', p.purpose, 'id', coalesce(p.invoice_id, p.donation_id, p.billing_invoice_id)),
+        now(), 'receipt:' || p.id);
     END IF;
     RETURN jsonb_build_object('result', 'recorded', 'purpose', p.purpose, 'paymentId', p.id, 'orgId', p.org_id,
       'targetId', coalesce(p.invoice_id, p.donation_id, p.billing_invoice_id), 'status', p_status);
@@ -1132,6 +1203,21 @@ CREATE FUNCTION app.start_donation(p_org_slug text, p jsonb) RETURNS jsonb
   END
   $$;
 
+-- What the donation widget shows: the organization, whether it takes gifts
+-- online now, and its suggested amounts and funds (org settings).
+CREATE FUNCTION app.public_donate_profile(p_slug text) RETURNS jsonb
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public
+  AS $$
+    SELECT jsonb_build_object('name', o.name, 'slug', o.slug::text, 'branding', o.branding,
+      'accepting', EXISTS (SELECT 1 FROM public.processor_accounts a
+                           WHERE a.org_id = o.id AND a.status = 'active' AND a.charges_enabled),
+      'funds', coalesce(o.settings -> 'donation_funds', '[]'::jsonb),
+      'amounts', coalesce(o.settings -> 'donation_amounts', '[2500, 5000, 10000, 25000]'::jsonb))
+    FROM public.organizations o
+    WHERE o.slug = p_slug::citext AND o.status IN ('onboarding', 'active') AND o.type = 'nonprofit'
+      AND app.has_module(o.id, 'donations')
+  $$;
+
 -- Saves the processor's reference for a monthly gift's checkout.
 CREATE FUNCTION app.attach_recurring_ref(p_id uuid, p_provider text, p_ref text) RETURNS void
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public
@@ -1140,6 +1226,25 @@ CREATE FUNCTION app.attach_recurring_ref(p_id uuid, p_provider text, p_ref text)
     UPDATE public.recurring_donations SET provider = p_provider, provider_ref = p_ref
     WHERE id = p_id AND status = 'pending' AND provider_ref IS NULL AND created_at > now() - interval '1 hour';
     IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE = 'PB404'; END IF;
+  END
+  $$;
+
+-- The monthly checkout finished (worker): the processor's own recurring
+-- reference replaces the checkout's, so each month's charge finds the gift.
+CREATE FUNCTION app.confirm_recurring_ref(p_provider text, p_checkout_ref text, p_ref text) RETURNS jsonb
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public
+  AS $$
+  DECLARE r public.recurring_donations%ROWTYPE;
+  BEGIN
+    PERFORM app.require_worker();
+    UPDATE public.recurring_donations SET provider_ref = p_ref
+    WHERE provider = p_provider AND provider_ref = p_checkout_ref AND status = 'pending'
+    RETURNING * INTO r;
+    IF NOT FOUND THEN
+      RETURN jsonb_build_object('result', CASE WHEN EXISTS (SELECT 1 FROM public.recurring_donations
+        WHERE provider = p_provider AND provider_ref = p_ref) THEN 'already_recorded' ELSE 'unknown_payment' END);
+    END IF;
+    RETURN jsonb_build_object('result', 'recorded', 'orgId', r.org_id, 'recurringId', r.id);
   END
   $$;
 
@@ -1168,6 +1273,8 @@ CREATE FUNCTION app.record_recurring_gift(p_provider text, p_sub_ref text, p_pay
     INSERT INTO public.payments (org_id, purpose, donation_id, provider, provider_ref, amount_cents, status, succeeded_at)
     VALUES (r.org_id, 'donation', v_id, p_provider, p_payment_ref, p_amount, 'succeeded', now());
     PERFORM app.complete_donation(v_id);
+    PERFORM app.enqueue_job('receipt.send', r.org_id, jsonb_build_object('purpose', 'donation', 'id', v_id),
+      now(), 'receipt:donation:' || v_id);
     RETURN jsonb_build_object('result', 'recorded', 'purpose', 'donation', 'orgId', r.org_id, 'targetId', v_id,
       'status', 'succeeded');
   END
@@ -1208,6 +1315,10 @@ CREATE FUNCTION app.record_offline_gift(p_org uuid, p jsonb) RETURNS uuid
             'succeeded', coalesce((p ->> 'receivedOn')::date, app.today()), app.me())
     RETURNING id INTO v_id;
     PERFORM app.complete_donation(v_id);
+    IF nullif(btrim(p ->> 'email'), '') IS NOT NULL THEN
+      PERFORM app.enqueue_job('receipt.send', p_org, jsonb_build_object('purpose', 'donation', 'id', v_id),
+        now(), 'receipt:donation:' || v_id);
+    END IF;
     PERFORM app.write_audit(p_org, 'donation.recorded', 'donations', v_id::text, NULL,
       jsonb_build_object('amountCents', (p ->> 'amountCents')::integer, 'method', coalesce(p ->> 'method', 'check')));
     RETURN v_id;
@@ -1392,11 +1503,14 @@ BEGIN
     'app.invoice_lines_after()', 'app.send_invoice(uuid)', 'app.void_invoice(uuid)',
     'app.answer_estimate(uuid, boolean)', 'app.invoice_from_estimate(uuid, integer)',
     'app.add_payment(text, uuid, text, text, integer, text)', 'app.open_payment(text, uuid)',
-    'app.donor_contact(uuid, text, text)', 'app.complete_donation(uuid)',
+    'app.donor_contact(uuid, text, text)', 'app.complete_donation(uuid)', 'app.pay_account(uuid)',
+    'app.invoice_public(uuid)',
     'app.record_payment(text, text, text, integer)', 'app.donations_guard()', 'app.start_donation(text, jsonb)',
-    'app.attach_recurring_ref(uuid, text, text)', 'app.record_recurring_gift(text, text, text, integer)',
+    'app.attach_recurring_ref(uuid, text, text)', 'app.confirm_recurring_ref(text, text, text)',
+    'app.public_donate_profile(text)',
+    'app.record_recurring_gift(text, text, text, integer)',
     'app.end_recurring_gift(text, text)', 'app.record_offline_gift(uuid, jsonb)',
-    'app.receipt_details(text, uuid)', 'app.mark_receipt_sent(uuid)',
+    'app.receipt_details(text, uuid)', 'app.mark_receipt_sent(uuid)', 'app.enqueue_billing_daily()',
     'app.update_processor_account(text, text, boolean, boolean)', 'app.money_status(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_definer', f);
   END LOOP;
@@ -1414,9 +1528,11 @@ GRANT EXECUTE ON FUNCTION
   app.create_billing_invoice(uuid, uuid, text, date, date, integer, date, jsonb), app.run_billing(),
   app.void_billing_invoice(uuid, text), app.mark_billing_invoice_paid(uuid, date, text), app.send_invoice(uuid),
   app.void_invoice(uuid), app.answer_estimate(uuid, boolean), app.invoice_from_estimate(uuid, integer),
-  app.add_payment(text, uuid, text, text, integer, text), app.open_payment(text, uuid),
+  app.add_payment(text, uuid, text, text, integer, text), app.open_payment(text, uuid), app.pay_account(uuid),
+  app.invoice_public(uuid),
   app.record_payment(text, text, text, integer), app.start_donation(text, jsonb),
-  app.attach_recurring_ref(uuid, text, text), app.record_recurring_gift(text, text, text, integer),
+  app.attach_recurring_ref(uuid, text, text), app.confirm_recurring_ref(text, text, text),
+  app.public_donate_profile(text), app.record_recurring_gift(text, text, text, integer),
   app.end_recurring_gift(text, text), app.record_offline_gift(uuid, jsonb), app.receipt_details(text, uuid),
-  app.mark_receipt_sent(uuid), app.update_processor_account(text, text, boolean, boolean), app.money_status(uuid)
+  app.mark_receipt_sent(uuid), app.enqueue_billing_daily(), app.update_processor_account(text, text, boolean, boolean), app.money_status(uuid)
   TO app_user;

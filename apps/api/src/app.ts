@@ -23,6 +23,7 @@ import { eventRoutes } from "./routes/events.js";
 import { communicationRoutes } from "./routes/communication.js";
 import { roadmapRoutes } from "./routes/roadmap.js";
 import { proofRoutes } from "./routes/proof.js";
+import { moneyRoutes } from "./routes/money.js";
 import { JobWorker } from "./jobs/worker.js";
 
 export interface AppDeps {
@@ -78,6 +79,7 @@ export function buildApp(deps: AppDeps): App {
     auth,
     twoFactor,
     email: deps.providers.email,
+    payments: deps.providers.payments,
     storage: deps.providers.storage,
     config,
     encryptor,
@@ -146,6 +148,7 @@ export function buildApp(deps: AppDeps): App {
   communicationRoutes(server, services);
   roadmapRoutes(server, services);
   proofRoutes(server, services);
+  moneyRoutes(server, services);
 
   if (deps.runWorker) {
     server.addHook("onReady", async () => worker.start());

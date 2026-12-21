@@ -249,7 +249,11 @@ describe("studio admin", () => {
   it("changing the plan switches modules automatically; overrides apply on top", async () => {
     const before = (await owner.get(A)).json;
     expect(before.entitlements.modules).toContain("proof_room_vault");
-    await studio.patch("/api/studio/orgs/northside-neighbors", { planCode: "foundation" });
+    // The plan follows the subscription (Phase 6): changing it there switches modules.
+    const down = await studio.patch("/api/studio/orgs/northside-neighbors/subscription", {
+      planCode: "foundation",
+    });
+    expect(down.status).toBe(200);
     const after = (await owner.get(A)).json;
     expect(after.plan.name).toBe("Foundation");
     expect(after.entitlements.modules).not.toContain("proof_room_vault");
@@ -257,10 +261,8 @@ describe("studio admin", () => {
       moduleOverrides: { proof_room_vault: true },
     });
     expect((await owner.get(A)).json.entitlements.modules).toContain("proof_room_vault");
-    await studio.patch("/api/studio/orgs/northside-neighbors", {
-      planCode: "growth",
-      moduleOverrides: {},
-    });
+    await studio.patch("/api/studio/orgs/northside-neighbors/subscription", { planCode: "growth" });
+    await studio.patch("/api/studio/orgs/northside-neighbors", { moduleOverrides: {} });
     const audit = (await studio.get("/api/studio/orgs/northside-neighbors")).json.audit;
     expect(
       audit.find((a: { action: string }) => a.action === "organization.updated").metadata.changes,

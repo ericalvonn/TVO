@@ -674,6 +674,31 @@ describe("client invoices", () => {
       expect(code(await s.as(cam, add, [est.id, "pay_cam_2", 100]))).toBe("PB404");
       // Northside's owner can't start a payment on Crumb & Copper's invoice.
       expect(code(await s.as(owner, add, [inv.id, "pay_cam_3", 100]))).toBe("PB404");
+      // The customer's signed link works through the worker; it never shows drafts.
+      expect(code(await s.as({ user: null }, "SELECT app.invoice_public($1)", [inv.id]))).toBe(
+        "PB403",
+      );
+      expect(
+        first(await s.as(worker, "SELECT app.invoice_public($1) AS v", [inv.id])),
+      ).toMatchObject({
+        v: { number: "INV-0002", canPay: true, lines: [{ description: "Pastry tray for 20" }, {}] },
+      });
+      expect(first(await s.as(worker, "SELECT app.invoice_public($1) AS v", [d]))).toEqual({
+        v: null,
+      });
+      // The payment account is for people in the organization (and the worker).
+      expect(first(await s.as(cam, "SELECT app.pay_account(app.current_org_id()) AS a"))).toEqual({
+        a: { provider: "memory", account: "acct_memory_crumb" },
+      });
+      expect(
+        first(
+          await s.as(
+            { user: P.owner, orgId: await s.orgId(B) },
+            "SELECT app.pay_account($1) AS a",
+            [await s.orgId(B)],
+          ),
+        ),
+      ).toEqual({ a: null });
     });
   });
 
@@ -891,6 +916,19 @@ describe("donations", () => {
         [d!.contact_id],
       );
       expect(c).toEqual({ contact_type: "donor", source: "donation" });
+      // The receipt is service email, with a consent record for the new donor.
+      const consents = await s.admin<{ purpose: string; source: string; address: string }>(
+        "SELECT purpose, source, address::text FROM consents WHERE contact_id = $1",
+        [d!.contact_id],
+      );
+      expect(consents).toEqual([
+        { purpose: "service", source: "donation", address: "rae@example.com" },
+      ]);
+      const receipt = await s.admin<{ n: string }>(
+        "SELECT count(*) AS n FROM jobs WHERE kind = 'receipt.send' AND payload ->> 'id' = $1",
+        [r.donationId],
+      );
+      expect(Number(receipt[0]!.n)).toBe(1);
       expect(
         first(
           await s.as(worker, "SELECT app.receipt_details('donation', $1) AS d", [r.donationId]),
@@ -910,7 +948,7 @@ describe("donations", () => {
         await s.as({ user: null }, give, [A, JSON.stringify({ ...gift, monthly: true })]),
       ).r;
       first(
-        await s.as({ user: null }, "SELECT app.attach_recurring_ref($1, 'memory', 'sub_rae')", [
+        await s.as({ user: null }, "SELECT app.attach_recurring_ref($1, 'memory', 'cs_rae')", [
           r.recurringId,
         ]),
       );
@@ -921,6 +959,11 @@ describe("donations", () => {
           ]),
         ),
       ).toBe("PB404");
+      // The checkout finishes: the processor's subscription id replaces the checkout's.
+      const confirm = "SELECT app.confirm_recurring_ref('memory', 'cs_rae', 'sub_rae') AS r";
+      expect(code(await s.as({ user: null }, confirm))).toBe("PB403");
+      expect(first(await s.as(worker, confirm))).toMatchObject({ r: { result: "recorded" } });
+      expect(first(await s.as(worker, confirm))).toEqual({ r: { result: "already_recorded" } });
       const charge = "SELECT app.record_recurring_gift('memory', 'sub_rae', $1, 2500) AS r";
       expect(code(await s.as({ user: null }, charge, ["pay_rae_1"]))).toBe("PB403");
       expect(first(await s.as(worker, charge, ["pay_rae_1"]))).toMatchObject({

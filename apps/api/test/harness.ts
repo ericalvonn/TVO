@@ -7,6 +7,7 @@ import path from "node:path";
 import {
   LocalDiskStorageProvider,
   MemoryCalendarProvider,
+  MemoryPaymentsProvider,
   MemoryEmailProvider,
   createProviders,
 } from "@pb/providers";
@@ -37,6 +38,8 @@ export interface Harness {
   email: MemoryEmailProvider;
   /** The test calendar people connect in tests. */
   calendar: MemoryCalendarProvider;
+  /** The in-memory payment processor; its helpers stand in for the customer paying. */
+  payments: MemoryPaymentsProvider;
   admin: pg.Pool;
   clock: { now: number };
   close(): Promise<void>;
@@ -76,6 +79,7 @@ export async function harness(opts: Partial<Pick<AppDeps, "rateLimit">> = {}): P
     clock,
     email: providers.email as MemoryEmailProvider,
     calendar: providers.calendars.find((c) => c.name === "memory") as MemoryCalendarProvider,
+    payments: providers.payments as MemoryPaymentsProvider,
     async close() {
       await app.server.close();
       await Promise.all([appPool.end(), authPool.end(), admin.end()]);
@@ -103,6 +107,7 @@ export class Browser {
     url: string,
     body?: unknown,
     raw?: { body: Buffer | string; contentType: string },
+    extra: Record<string, string> = {},
   ) {
     const res = await this.h.app.server.inject({
       method,
@@ -116,6 +121,7 @@ export class Browser {
           : body !== undefined
             ? { "content-type": "application/json" }
             : {}),
+        ...extra,
       },
       payload: raw ? raw.body : body === undefined ? undefined : JSON.stringify(body),
     });

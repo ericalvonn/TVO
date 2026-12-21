@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
+    "stripe": "^23.4.0",
     "zod": "^4.6.7"
   }
 }
