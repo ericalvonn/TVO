@@ -283,6 +283,22 @@ describe("a seeded nonprofit builds a grant response from its vault, every claim
   });
 });
 
+describe("the briefing", () => {
+  it("asks owners to renew lapsing documents and review drafted answers", async () => {
+    const b = await olivia.get("/api/orgs/northside-neighbors/briefing");
+    const kinds = b.json.decisions.map(
+      (d: { kind: string; title: string }) => `${d.kind}:${d.title}`,
+    );
+    expect(
+      kinds.some((k: string) =>
+        k.startsWith('evidence_expiring:Renew "General liability insurance"'),
+      ),
+    ).toBe(true);
+    const sam5 = await sam.get("/api/orgs/northside-neighbors/briefing");
+    expect(sam5.json.decisions).toEqual([]);
+  });
+});
+
 describe("portfolios", () => {
   it("are part of the Managed plan, and export as a branded PDF", async () => {
     expect((await olivia.get(`${NS}/portfolios`)).status).toBe(403);

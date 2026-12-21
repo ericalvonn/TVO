@@ -38,6 +38,9 @@ export function WorkspaceHeader({
     ...(has("messaging") && info.myRole !== "volunteer" && info.myRole !== "member"
       ? [{ href: `${base}/inbox`, label: "Inbox" }]
       : []),
+    ...((has("proof_room_vault") || has("credit_tracker")) && (manage || info.myRole === "staff")
+      ? [{ href: `${base}/proof`, label: "Proof Room" }]
+      : []),
     ...(has("email_campaigns") && manage ? [{ href: `${base}/campaigns`, label: "Email" }] : []),
     ...(has("booking") && bookable ? [{ href: `${base}/booking`, label: "Booking setup" }] : []),
     ...(manage

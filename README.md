@@ -2,7 +2,7 @@
 
 The platform behind Proof & Batter: a studio admin, an organization workspace, a member/customer portal and embeddable website widgets, on one API and one Postgres database with walls between organizations.
 
-Build status: **Phase 4 (Diagnostic and roadmap)** is complete. See `DECISIONS.md` for every decision and why.
+Build status: **Phase 5 (The Proof Room)** is complete. See `DECISIONS.md` for every decision and why.
 
 ## Layout
 
@@ -80,6 +80,14 @@ Bookings appear on each person's connected Google or Microsoft calendar, and bus
 Twelve questions across five areas, kept as data. The studio edits the wording under Studio → Diagnostic leads → Edit the questions. A public diagnostic scores instantly, emails the results, and creates a lead with a personal roadmap promised within seven business days. Owners and managers can take the same diagnostic in the app.
 
 Roadmap steps are drafted from the answers, the Operating Profile and activity counts, never names, notes or files. Nothing reaches a client until the studio approves it, and every step shows what it is based on. Drafts are written by Claude when `ANTHROPIC_API_KEY` is set (`ROADMAP_MODEL` to change the model, `ROADMAP_DAILY_LIMIT` to cap drafts a day). Without a key, development uses a built-in test drafter and production turns drafting off, so the studio writes steps by hand. The studio converts a lead into an organization, which invites the lead as owner and carries the approved roadmap over.
+
+## The Proof Room
+
+Owners and managers keep results, documents, permits, insurance and stories in an evidence vault; staff can look. Figures can be counted from the workspace (cases resolved, people served, event attendance, appointments kept): each one says exactly how it was counted and stays editable, with the count kept beside any correction. Owners and managers get an email 30 days before a license or insurance expires, and again when it lapses.
+
+An application holds a funder's or buyer's pasted checklist and questions. The checklist shows what's ready, expiring before the due date, or missing, with suggestions from the vault. For each question, Guide me gives tips and matching evidence; Assist me drafts from the vault only, and any sentence without a source, or with a number the vault doesn't hold, is dropped before anyone sees it. Nothing leaves draft until an owner or manager approves it, and approved answers download as a PDF with numbered sources. Drafts use Claude when `ANTHROPIC_API_KEY` is set (`RESPONSE_MODEL` to change the model); otherwise development uses a test drafter and production turns drafting off.
+
+On the Managed plan, portfolios download as a branded PDF and Handle it for me sends a whole application to the studio (one a quarter included). The business credit tracker records the D-U-N-S number, bureau file status, scores the client types in, and supplier accounts, with progress toward three reporting accounts from two suppliers. We never pull credit.
 
 ## Checks
 

@@ -320,3 +320,18 @@ The auth library keeps its per-IP rate limits in the database, and test files re
 - **Assist me drafts answers with Claude**, from the organization's own vault only, as the roadmap does. Every claim must cite a vault item; drafts citing anything else are rejected before anyone sees them. An owner or manager approves each answer before it leaves draft. A test drafter stands in until an API key is set.
 - **PDF export uses `pdfkit`** (dependency approved), a pure-JavaScript library that runs in the API without a browser and embeds the brand fonts.
 - **Plan gating:** Growth (`proof_room_vault`, `credit_tracker`) gets the vault, credit tracker, requirements and the response builder's Guide me and Assist me. Managed adds portfolios with PDF export (`proof_room_portfolios`), and Handle it for me on responses (`grant_responses`), which counts against one included response a quarter.
+
+### 2026-12-21 — Decisions made while building
+
+- **Studio staff reach the Proof Room through support access**, like every other workspace screen, though the database would also let a studio admin in through the org context. One rule for all screens is easier to audit.
+- **Only owners and managers approve answers.** Studio staff can write and edit drafts with support access, but approval stays with the organization, because the answers go out under its name.
+- **Drafts are checked before anyone sees them.** Beyond requiring a cited vault item, a sentence with a number (two or more digits) that none of its cited items contain is dropped, and the draft note says how many were left out. This catches invented figures without a second model call.
+- **What the model sees:** the question, the application's title, funder and kind, the organization's name and type, and the vault's current (unarchived, unexpired) items. No contacts, cases or files.
+- **Counted figures are recounted daily** by the worker, and on demand. A figure someone typed over keeps their number; "Use our count again" puts the count back. A counted figure with a hand-edited value shows the person's source, not the counting sentence.
+- **Card and account numbers are refused** (13 or more digits in a row) in evidence titles, details and sources, credit notes and tradeline notes, in the database and the API.
+- **Expiry reminders go out once per stage** (30 days before, and on expiry) to owners and managers, only while the vault module is on. Changing the expiry date resets them.
+- **Handle it for me works per application, not per question.** It creates one studio request for all of the application's answers; the first one each calendar quarter is marked as included.
+- **An approved answer returns to draft when its text, sources, question or word limit change**, so what is approved is always what was reviewed.
+- **Edits only change the fields that were sent.** zod's `.partial()` still applies defaults, which would have cleared fields on edit; Proof Room edits use a helper that removes defaults.
+- **The Proof Room joins the briefing:** documents expiring within 30 days, and applications with drafted answers waiting for an owner or manager.
+- **Fonts for PDFs** (Fraunces, Manrope) are bundled in `apps/api/assets/fonts` with their Open Font License files.

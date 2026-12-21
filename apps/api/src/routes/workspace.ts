@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { sql } from "@pb/db";
 import { ApiError } from "../lib/http.js";
+import { longDate } from "../domain/pdf.js";
 import {
   cleanAnswer,
   deriveFromProfile,
@@ -238,6 +239,57 @@ export function workspaceRoutes(app: FastifyInstance, s: Deps) {
             href: "contacts/duplicates",
           });
         studio = await studioSummary(tx, org.id);
+
+        // The Proof Room: documents about to lapse, and answers waiting for approval.
+        const vaultOn = (
+          await sql<{
+            on: boolean;
+          }>`SELECT app.has_module(${org.id}::uuid, 'proof_room_vault') AS on`.execute(tx)
+        ).rows[0]?.on;
+        if (vaultOn) {
+          const lapsing = await tx
+            .selectFrom("evidence_items")
+            .select(["title", "expires_on"])
+            .where("org_id", "=", org.id)
+            .where("archived_at", "is", null)
+            .where("expires_on", "is not", null)
+            .where(
+              "expires_on",
+              "<=",
+              sql<string>`(now() AT TIME ZONE 'America/Chicago')::date + 30`,
+            )
+            .orderBy("expires_on")
+            .limit(3)
+            .execute();
+          const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+          for (const e of lapsing)
+            decisions.push({
+              kind: "evidence_expiring",
+              title:
+                e.expires_on! < today
+                  ? `Renew "${e.title}": it has expired`
+                  : `Renew "${e.title}" before ${longDate(e.expires_on!)}`,
+              detail: "Funders and buyers ask for current copies. Add the new one to your vault.",
+              href: "proof/vault",
+            });
+          if (role === "owner" || role === "manager") {
+            const waiting = await sql<{ id: string; title: string; n: string }>`
+              SELECT a.id, a.title, count(*) AS n FROM responses r JOIN applications a ON a.id = r.application_id
+              WHERE r.org_id = ${org.id}::uuid AND r.status = 'draft' AND a.status = 'open'
+                AND jsonb_array_length(r.statements) > 0
+              GROUP BY a.id, a.title, a.due_on ORDER BY a.due_on NULLS LAST LIMIT 3`.execute(tx);
+            for (const w of waiting.rows) {
+              const n = Number(w.n);
+              decisions.push({
+                kind: "approve_answers",
+                title: `Review ${n} drafted ${n === 1 ? "answer" : "answers"} for "${w.title}"`,
+                detail:
+                  "Every sentence cites your vault. Nothing leaves draft until you approve it.",
+                href: `proof/applications/${w.id}`,
+              });
+            }
+          }
+        }
       }
 
       // Next best step: the approved roadmap first, then guidance from the profile.
