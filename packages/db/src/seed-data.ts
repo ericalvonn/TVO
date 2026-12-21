@@ -19,6 +19,8 @@ const FOUNDATION = [
   "messaging",
   "email_campaigns",
   "monthly_report",
+  "invoices",
+  "donations",
 ];
 const GROWTH = [...FOUNDATION, "seo_check", "proof_room_vault", "credit_tracker", "roadmap_review"];
 const MANAGED = [
@@ -113,6 +115,11 @@ export const SEED_PLANS: SeedPlan[] = [
     sort_order: 5,
   },
 ];
+
+/** Coupons, also data. The nonprofit coupon takes 10% off monthly plans. */
+export const SEED_COUPONS = [
+  { code: "NONPROFIT10", name: "Nonprofit discount", percent_off: 10, applies_to: "plans" },
+] as const;
 
 export const NONPROFIT_LABELS = {
   contact: "Member",

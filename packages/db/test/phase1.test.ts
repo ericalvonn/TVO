@@ -45,7 +45,11 @@ describe("contacts and items: who sees what", () => {
   it("owners and managers see every contact, item and note, sensitive ones included", async () => {
     await scenario(async (s) => {
       for (const user of [P.owner, P.manager]) {
-        expect(rows(await s.as({ user, org: A }, "SELECT id FROM contacts")).length).toBe(7);
+        // Phase 1's seeded contacts; the Phase 6 seed adds donors.
+        expect(
+          rows(await s.as({ user, org: A }, "SELECT id FROM contacts WHERE source <> 'donation'"))
+            .length,
+        ).toBe(7);
         expect(rows(await s.as({ user, org: A }, "SELECT id FROM items")).length).toBe(6);
         const sensitive = await s.as({ user, org: A }, "SELECT id FROM activities WHERE sensitive");
         expect(rows(sensitive).length).toBe(1);
@@ -162,9 +166,14 @@ describe("contacts and items: who sees what", () => {
         expect(rows(await s.as({ user: P.studio, org: A }, `SELECT * FROM ${t}`))).toEqual([]);
       }
       await openSupport(s, A);
-      expect(rows(await s.as({ user: P.studio, org: A }, "SELECT id FROM contacts")).length).toBe(
-        7,
-      );
+      expect(
+        rows(
+          await s.as(
+            { user: P.studio, org: A },
+            "SELECT id FROM contacts WHERE source <> 'donation'",
+          ),
+        ).length,
+      ).toBe(7);
       expect(rows(await s.as({ user: P.studio, org: A }, "SELECT id FROM items")).length).toBe(6);
     });
   });

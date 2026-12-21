@@ -1053,6 +1053,208 @@ export interface TradelinesTable {
   updated_at: Timestamp;
 }
 
+// Phase 6: money. Plan billing lives in our own ledger; client money goes to
+// each organization's own processor account.
+
+type Ro<T> = ColumnType<T, never, never>;
+
+export type SubscriptionTerm = "12_month" | "6_month" | "month_to_month" | "3_month_min";
+export type SubscriptionStatus = "active" | "cancelled" | "ended";
+export type BillingInvoiceKind = "subscription" | "setup" | "cancellation" | "overage" | "other";
+export type InvoiceKind = "invoice" | "estimate" | "deposit";
+export type InvoiceStatus = "draft" | "sent" | "accepted" | "declined" | "paid" | "void";
+export type PaymentStatus = "pending" | "succeeded" | "failed" | "refunded";
+export type DonationMethod = "online" | "cash" | "check" | "other";
+
+export interface CouponsTable {
+  code: string;
+  name: string;
+  percent_off: number;
+  applies_to: G<"plans" | "projects">;
+  active: G<boolean>;
+  created_at: Timestamp;
+}
+
+export interface SubscriptionsTable {
+  id: Ro<string>;
+  org_id: Ro<string>;
+  plan_code: Ro<string>;
+  status: Ro<SubscriptionStatus>;
+  term: Ro<SubscriptionTerm>;
+  billing: Ro<"monthly" | "annual">;
+  starts_on: Ro<string>;
+  term_ends_on: Ro<string | null>;
+  list_price_cents: Ro<number>;
+  founding_price_cents: Ro<number | null>;
+  founding_until: Ro<string | null>;
+  coupon_code: Ro<string | null>;
+  setup_fee_cents: Ro<number>;
+  website_value_cents: Ro<number>;
+  website_paid_upfront: Ro<boolean>;
+  extra_users: Ro<number>;
+  extra_user_price_cents: Ro<number>;
+  cancel_effective_on: Ro<string | null>;
+  cancelled_at: Ro<Date | null>;
+  cancel_reason: Ro<string>;
+  cancellation_balance_cents: Ro<number | null>;
+  ended_at: Ro<Date | null>;
+  created_by: Ro<string | null>;
+  created_at: Ro<Date>;
+  updated_at: Ro<Date>;
+}
+
+export interface BillingInvoicesTable {
+  id: Ro<string>;
+  org_id: Ro<string>;
+  subscription_id: Ro<string | null>;
+  number: Ro<string>;
+  kind: Ro<BillingInvoiceKind>;
+  period_start: Ro<string | null>;
+  period_end: Ro<string | null>;
+  months: Ro<number>;
+  issued_on: Ro<string>;
+  due_on: Ro<string>;
+  status: Ro<"open" | "paid" | "void">;
+  total_cents: Ro<number>;
+  paid_on: Ro<string | null>;
+  paid_at: Ro<Date | null>;
+  payment_ref: Ro<string | null>;
+  voided_at: Ro<Date | null>;
+  void_reason: Ro<string>;
+  created_at: Ro<Date>;
+  updated_at: Ro<Date>;
+}
+
+export interface BillingInvoiceLinesTable {
+  id: Ro<string>;
+  org_id: Ro<string>;
+  invoice_id: Ro<string>;
+  position: Ro<number>;
+  description: Ro<string>;
+  quantity: Ro<number>;
+  unit_cents: Ro<number>;
+  amount_cents: Ro<number>;
+}
+
+export interface PaymentRecordsTable {
+  id: Ro<string>;
+  org_id: Ro<string>;
+  billing_invoice_id: Ro<string>;
+  amount_cents: Ro<number>;
+  due_on: Ro<string>;
+  paid_on: Ro<string | null>;
+  days_late: Ro<number | null>;
+  status: Ro<"open" | "paid" | "void">;
+  updated_at: Ro<Date>;
+}
+
+export interface ProcessorAccountsTable {
+  org_id: ColumnType<string, string, never>;
+  provider: string;
+  account_ref: string;
+  status: G<"pending" | "active" | "restricted" | "disconnected">;
+  charges_enabled: ColumnType<boolean, never, never>;
+  details_submitted: ColumnType<boolean, never, never>;
+  connected_by: ColumnType<string | null, string | null | undefined, never>;
+  created_at: Ro<Date>;
+  updated_at: Ro<Date>;
+}
+
+export interface InvoicesTable {
+  id: G<string>;
+  org_id: ColumnType<string, string, never>;
+  kind: ColumnType<InvoiceKind, InvoiceKind | undefined, never>;
+  number: Ro<string | null>;
+  contact_id: string;
+  title: G<string>;
+  memo: G<string>;
+  status: Ro<InvoiceStatus>;
+  discount_percent: G<number>;
+  subtotal_cents: Ro<number>;
+  discount_cents: Ro<number>;
+  total_cents: Ro<number>;
+  amount_paid_cents: Ro<number>;
+  issued_on: Ro<string | null>;
+  due_on: string | null;
+  from_estimate_id: Ro<string | null>;
+  sent_at: Ro<Date | null>;
+  accepted_at: Ro<Date | null>;
+  paid_at: Ro<Date | null>;
+  voided_at: Ro<Date | null>;
+  created_by: ColumnType<string | null, string, never>;
+  created_at: Ro<Date>;
+  updated_at: Ro<Date>;
+}
+
+export interface InvoiceLinesTable {
+  id: G<string>;
+  org_id: ColumnType<string, string, never>;
+  invoice_id: ColumnType<string, string, never>;
+  position: G<number>;
+  description: string;
+  /** numeric(10,2): read back as a string. */
+  quantity: ColumnType<string, number | string | undefined, number | string>;
+  unit_cents: number;
+  amount_cents: Ro<number>;
+}
+
+export interface RecurringDonationsTable {
+  id: Ro<string>;
+  org_id: Ro<string>;
+  contact_id: Ro<string | null>;
+  donor_name: Ro<string>;
+  donor_email: Ro<string>;
+  amount_cents: Ro<number>;
+  fund: Ro<string>;
+  status: ColumnType<"pending" | "active" | "cancelled", never, "cancelled">;
+  provider: Ro<string | null>;
+  provider_ref: Ro<string | null>;
+  started_at: Ro<Date | null>;
+  cancelled_at: ColumnType<Date | null, never, Date | string>;
+  created_at: Ro<Date>;
+  updated_at: Ro<Date>;
+}
+
+export interface DonationsTable {
+  id: Ro<string>;
+  org_id: Ro<string>;
+  contact_id: Ro<string | null>;
+  recurring_id: Ro<string | null>;
+  donor_name: Ro<string>;
+  donor_email: Ro<string | null>;
+  amount_cents: Ro<number>;
+  fund: ColumnType<string, never, string>;
+  note: ColumnType<string, never, string>;
+  method: Ro<DonationMethod>;
+  source: Ro<"widget" | "portal" | "manual">;
+  status: Ro<PaymentStatus>;
+  anonymous: ColumnType<boolean, never, boolean>;
+  received_on: Ro<string | null>;
+  receipt_number: Ro<string | null>;
+  receipt_sent_at: Ro<Date | null>;
+  created_by: Ro<string | null>;
+  created_at: Ro<Date>;
+  updated_at: Ro<Date>;
+}
+
+export interface PaymentsTable {
+  id: Ro<string>;
+  org_id: Ro<string>;
+  purpose: Ro<"invoice" | "donation" | "billing">;
+  invoice_id: Ro<string | null>;
+  donation_id: Ro<string | null>;
+  billing_invoice_id: Ro<string | null>;
+  provider: Ro<string>;
+  provider_ref: Ro<string>;
+  amount_cents: Ro<number>;
+  status: Ro<PaymentStatus>;
+  pay_url: Ro<string | null>;
+  succeeded_at: Ro<Date | null>;
+  created_by: Ro<string | null>;
+  created_at: Ro<Date>;
+  updated_at: Ro<Date>;
+}
+
 export interface Database {
   plans: PlansTable;
   organizations: OrganizationsTable;
@@ -1110,4 +1312,15 @@ export interface Database {
   portfolio_items: PortfolioItemsTable;
   credit_profiles: CreditProfilesTable;
   tradelines: TradelinesTable;
+  coupons: CouponsTable;
+  subscriptions: SubscriptionsTable;
+  billing_invoices: BillingInvoicesTable;
+  billing_invoice_lines: BillingInvoiceLinesTable;
+  payment_records: PaymentRecordsTable;
+  processor_accounts: ProcessorAccountsTable;
+  invoices: InvoicesTable;
+  invoice_lines: InvoiceLinesTable;
+  recurring_donations: RecurringDonationsTable;
+  donations: DonationsTable;
+  payments: PaymentsTable;
 }

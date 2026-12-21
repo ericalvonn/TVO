@@ -1,10 +1,11 @@
 import pg from "pg";
-import { SEED_ORGS, SEED_PLANS, SEED_STUDIO_ADMINS } from "./seed-data.js";
+import { SEED_COUPONS, SEED_ORGS, SEED_PLANS, SEED_STUDIO_ADMINS } from "./seed-data.js";
 import { seedPhase1 } from "./seed-phase1.js";
 import { seedPhase2 } from "./seed-phase2.js";
 import { seedPhase3 } from "./seed-phase3.js";
 import { seedPhase4 } from "./seed-phase4.js";
 import { seedPhase5 } from "./seed-phase5.js";
+import { seedPhase6 } from "./seed-phase6.js";
 
 /**
  * Loads fictional seed data with an administrator connection. Idempotent:
@@ -38,6 +39,14 @@ export async function seed(adminUrl: string): Promise<void> {
           JSON.stringify(p.limits),
           p.sort_order,
         ],
+      );
+    }
+    for (const c of SEED_COUPONS) {
+      await client.query(
+        `INSERT INTO coupons (code, name, percent_off, applies_to) VALUES ($1,$2,$3,$4)
+         ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, percent_off = EXCLUDED.percent_off,
+           applies_to = EXCLUDED.applies_to`,
+        [c.code, c.name, c.percent_off, c.applies_to],
       );
     }
 
@@ -88,6 +97,7 @@ export async function seed(adminUrl: string): Promise<void> {
     await seedPhase3(client);
     await seedPhase4(client);
     await seedPhase5(client);
+    await seedPhase6(client);
     await client.query("COMMIT");
   } catch (err) {
     await client.query("ROLLBACK");

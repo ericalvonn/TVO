@@ -69,6 +69,18 @@ const B_READS: Record<string, string> = {
   portfolio_items: "SELECT * FROM portfolio_items WHERE org_id = $1",
   credit_profiles: "SELECT * FROM credit_profiles WHERE org_id = $1",
   tradelines: "SELECT * FROM tradelines WHERE org_id = $1",
+  subscriptions: "SELECT * FROM subscriptions WHERE org_id = $1",
+  billing_invoices: "SELECT * FROM billing_invoices WHERE org_id = $1",
+  billing_invoice_lines: "SELECT * FROM billing_invoice_lines WHERE org_id = $1",
+  payment_records: "SELECT * FROM payment_records WHERE org_id = $1",
+  processor_accounts: "SELECT * FROM processor_accounts WHERE org_id = $1",
+  invoices: "SELECT * FROM invoices WHERE org_id = $1",
+  invoice_lines: "SELECT * FROM invoice_lines WHERE org_id = $1",
+  payments: "SELECT * FROM payments WHERE org_id = $1",
+  donations: "SELECT * FROM donations WHERE org_id = $1",
+  recurring_donations: "SELECT * FROM recurring_donations WHERE org_id = $1",
+  coupons: "SELECT * FROM coupons WHERE $1::uuid IS NOT NULL",
+  "B's money status": "SELECT app.money_status($1) AS s WHERE app.money_status($1) IS NOT NULL",
   "B's vault by search": "SELECT * FROM app.match_evidence($1, 'wholesale customer accounts', 5)",
   "B's credit progress": "SELECT app.credit_progress($1) AS r",
   "B's answer inputs": "SELECT app.response_inputs(r.id) AS r FROM responses r WHERE r.org_id = $1",
@@ -200,6 +212,28 @@ const B_WRITES: Record<string, string> = {
   "insert tradeline for B":
     "INSERT INTO tradelines (org_id, vendor, created_by) VALUES ($1, 'x', app.me()) RETURNING id",
   "delete B's tradelines": "DELETE FROM tradelines WHERE org_id = $1 RETURNING id",
+  "insert invoice for B":
+    "INSERT INTO invoices (org_id, contact_id, created_by) SELECT $1, c.id, app.me() FROM contacts c WHERE c.org_id = $1 LIMIT 1 RETURNING id",
+  "edit B's invoices": "UPDATE invoices SET memo = 'x' WHERE org_id = $1 RETURNING id",
+  "delete B's invoices": "DELETE FROM invoices WHERE org_id = $1 RETURNING id",
+  "send B's invoice": "SELECT app.send_invoice(i.id) FROM invoices i WHERE i.org_id = $1",
+  "void B's invoice": "SELECT app.void_invoice(i.id) FROM invoices i WHERE i.org_id = $1",
+  "accept B's estimate":
+    "SELECT app.answer_estimate(i.id, true) FROM invoices i WHERE i.org_id = $1 AND i.kind = 'estimate'",
+  "start a payment on B's invoice":
+    "SELECT app.add_payment('invoice', i.id, 'memory', 'pay_x', 100, 'u') FROM invoices i WHERE i.org_id = $1",
+  "start a payment on B's plan invoice":
+    "SELECT app.add_payment('billing', b.id, 'memory', 'pay_y', 100, 'u') FROM billing_invoices b WHERE b.org_id = $1",
+  "connect B's payment account":
+    "INSERT INTO processor_accounts (org_id, provider, account_ref) VALUES ($1, 'memory', 'acct_x') RETURNING org_id",
+  "disconnect B's payment account":
+    "UPDATE processor_accounts SET status = 'disconnected' WHERE org_id = $1 RETURNING org_id",
+  "record a gift for B":
+    'SELECT app.record_offline_gift($1, \'{"name": "x", "amountCents": 500}\')',
+  "change B's plan":
+    'SELECT app.update_subscription(x.id, \'{"planCode": "partner"}\') FROM subscriptions x WHERE x.org_id = $1',
+  "cancel B's plan":
+    "SELECT app.cancel_subscription(x.id, app.today(), '') FROM subscriptions x WHERE x.org_id = $1",
 };
 
 /** A write "fails" if it errors or touches no rows. */
@@ -292,6 +326,17 @@ describe("no identity or no organization means no rows", () => {
     "portfolio_items",
     "credit_profiles",
     "tradelines",
+    "coupons",
+    "subscriptions",
+    "billing_invoices",
+    "billing_invoice_lines",
+    "payment_records",
+    "processor_accounts",
+    "invoices",
+    "invoice_lines",
+    "payments",
+    "donations",
+    "recurring_donations",
   ];
   for (const table of ALL) {
     it(`anonymous sees nothing in ${table}`, async () => {

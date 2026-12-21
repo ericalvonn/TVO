@@ -335,3 +335,12 @@ The auth library keeps its per-IP rate limits in the database, and test files re
 - **Edits only change the fields that were sent.** zod's `.partial()` still applies defaults, which would have cleared fields on edit; Proof Room edits use a helper that removes defaults.
 - **The Proof Room joins the briefing:** documents expiring within 30 days, and applications with drafted answers waiting for an owner or manager.
 - **Fonts for PDFs** (Fraunces, Manrope) are bundled in `apps/api/assets/fonts` with their Open Font License files.
+
+## Phase 6 — Money
+
+### 2026-12-21 — Approved plan and choices
+
+- **Stripe is the first payment processor**, through the official `stripe` package (dependency approved), behind the existing `PaymentsProvider` interface. Payment pages are hosted by Stripe, so card numbers never touch our systems. Tests and development use the in-memory provider, because the sandbox can't reach Stripe.
+- **Client money goes straight to the client's own processor account** (Stripe Connect Standard). Proof & Batter never holds or pays out client money; it only creates hosted payment pages on the client's account and records what the processor reports.
+- **Proof & Batter bills organizations from its own ledger.** Subscriptions, founding rates, coupons, terms and cancellation balances live in our database; the worker issues each month's invoice with a hosted pay link (autopay later). Every one of those invoices gets a `payment_records` row (due, paid, days early or late) for future credit reporting.
+- **Data model approved**, beyond the document's tables: `billing_invoices` and `billing_invoice_lines` (Proof & Batter's invoices to organizations), `coupons` as data, and `processor_accounts` (each organization's connected account and its status). Estimates and deposits are kinds of client invoice. Annual billing (pay 10 months, get 12) and extra users at $10 a month are subscription fields.
