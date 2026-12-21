@@ -14,6 +14,7 @@ import {
   type CalendarProvider,
 } from "./calendar.js";
 import { ClaudeRoadmapDrafter, TestRoadmapDrafter, type RoadmapDrafter } from "./roadmap.js";
+import { ClaudeResponseDrafter, TestResponseDrafter, type ResponseDrafter } from "./responses.js";
 
 export interface Providers {
   email: EmailProvider;
@@ -24,6 +25,8 @@ export interface Providers {
   calendars: CalendarProvider[];
   /** Drafts roadmap items for studio review; null when drafting is off (the studio writes them). */
   roadmap: RoadmapDrafter | null;
+  /** Drafts grant and bid answers from the vault; null when drafting is off. */
+  responses: ResponseDrafter | null;
 }
 
 /**
@@ -52,6 +55,7 @@ export function createProviders(env: Record<string, string | undefined> = proces
     storage: storageFrom(env),
     calendars: createCalendars(env),
     roadmap: createRoadmapDrafter(env),
+    responses: createResponseDrafter(env),
   };
 }
 
@@ -131,6 +135,29 @@ export function createRoadmapDrafter(
     });
   }
   return unknown("ROADMAP_DRAFTER", kind);
+}
+
+/** Same rules as the roadmap drafter: RESPONSE_DRAFTER, RESPONSE_MODEL. */
+export function createResponseDrafter(
+  env: Record<string, string | undefined>,
+): ResponseDrafter | null {
+  const kind =
+    env.RESPONSE_DRAFTER ??
+    (env.ANTHROPIC_API_KEY ? "claude" : env.NODE_ENV === "production" ? "off" : "test");
+  if (kind === "off") return null;
+  if (kind === "test") {
+    if (env.NODE_ENV === "production")
+      throw new Error("The test response drafter cannot be used in production.");
+    return new TestResponseDrafter();
+  }
+  if (kind === "claude") {
+    if (!env.ANTHROPIC_API_KEY) throw new Error("RESPONSE_DRAFTER=claude needs ANTHROPIC_API_KEY.");
+    return new ClaudeResponseDrafter({
+      apiKey: env.ANTHROPIC_API_KEY,
+      model: env.RESPONSE_MODEL || undefined,
+    });
+  }
+  return unknown("RESPONSE_DRAFTER", kind);
 }
 
 function unknown(name: string, value: string): never {

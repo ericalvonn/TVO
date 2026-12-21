@@ -3,6 +3,7 @@ import { sql, type MemberRole, type Tx } from "@pb/db";
 import type {
   CalendarProvider,
   EmailProvider,
+  ResponseDrafter,
   RoadmapDrafter,
   StorageProvider,
 } from "@pb/providers";
@@ -24,6 +25,7 @@ export type Deps = Services & {
   encryptor: Encryptor;
   calendars: CalendarProvider[];
   roadmap: RoadmapDrafter | null;
+  responses: ResponseDrafter | null;
   /** Asks the background worker to run soon (after a change that queued jobs). */
   kickJobs?: () => void;
 };

@@ -4,10 +4,13 @@ import {
   CalendarError,
   DraftRefusedError,
   EmailError,
+  groundAnswer,
   groundDraft,
   type CalendarProvider,
   type CalendarTokens,
   type EmailProvider,
+  type ResponseDraftInput,
+  type ResponseDrafter,
   type RoadmapDrafter,
 } from "@pb/providers";
 import { buildDraftInput, type RoadmapInputs } from "../domain/roadmap.js";
@@ -40,6 +43,8 @@ export interface WorkerDeps {
   config: Config;
   /** Null: drafting is off and the studio writes roadmap items by hand. */
   roadmap?: RoadmapDrafter | null;
+  /** Null: drafting is off and people write grant answers by hand. */
+  responses?: ResponseDrafter | null;
   log?: (msg: string, extra?: Record<string, unknown>) => void;
 }
 
@@ -114,9 +119,10 @@ export class JobWorker {
 
   /** Queues due calendar syncs, then works through due jobs. Returns how many ran. */
   async runOnce(max = 100): Promise<number> {
-    await this.tx((tx) =>
-      sql`SELECT app.enqueue_calendar_syncs(${this.opts.syncEveryMinutes})`.execute(tx),
-    );
+    await this.tx(async (tx) => {
+      await sql`SELECT app.enqueue_calendar_syncs(${this.opts.syncEveryMinutes})`.execute(tx);
+      await sql`SELECT app.enqueue_proof_room_daily()`.execute(tx);
+    });
     let done = 0;
     while (done < max) {
       const jobs = await this.tx(
@@ -162,6 +168,10 @@ export class JobWorker {
         return this.message(String(job.payload.messageId));
       case "roadmap.draft":
         return this.roadmapDraft(job);
+      case "response.draft":
+        return this.responseDraft(String(job.payload.responseId));
+      case "proof.daily":
+        return this.proofDaily(String(job.payload.orgId));
       default:
         throw new Error(`Unknown job kind ${job.kind}`);
     }
@@ -210,6 +220,113 @@ export class JobWorker {
       sql`SELECT app.save_roadmap_drafts(${leadId}::uuid, ${orgId}::uuid, ${inputs.diagnostic!.id}::uuid,
             ${JSON.stringify(items)}::jsonb, ${draft.model})`.execute(tx),
     );
+  }
+
+  /**
+   * Drafts one grant or bid answer from the organization's vault. Statements
+   * that cite nothing real, or use numbers their sources don't hold, are
+   * dropped. A person approves the answer before it leaves draft.
+   */
+  private async responseDraft(responseId: string) {
+    const drafter = this.d.responses;
+    const save = (statements: unknown[] | null, model: string, note: string) =>
+      this.tx((tx) =>
+        sql`SELECT app.save_response_draft(${responseId}::uuid,
+              ${statements ? JSON.stringify(statements) : null}::jsonb, ${model}, ${note})`.execute(
+          tx,
+        ),
+      );
+    if (!drafter) {
+      await save(null, "", "Drafting is off. Write this answer from the vault by hand.");
+      throw new Skip();
+    }
+    const input = await this.tx(
+      async (tx) =>
+        (
+          await sql<{
+            r: ResponseDraftInput | null;
+          }>`SELECT app.response_inputs(${responseId}::uuid) AS r`.execute(tx)
+        ).rows[0]!.r,
+    );
+    if (!input) throw new Skip(); // approved or removed meanwhile
+    if (!input.evidence.length) {
+      await save(null, "", "Your vault is empty. Add evidence first, then ask again.");
+      throw new Skip();
+    }
+    let draft;
+    try {
+      draft = await drafter.draft(input);
+    } catch (e) {
+      if (e instanceof DraftRefusedError) {
+        await save(
+          null,
+          "",
+          "The drafter couldn't write this one. Write it by hand from the vault.",
+        );
+        throw new Skip();
+      }
+      throw e;
+    }
+    const grounded = groundAnswer(input, draft);
+    if (!grounded.statements.length) {
+      await save(
+        null,
+        grounded.model,
+        grounded.note || "Nothing in the vault backs an answer to this question yet.",
+      );
+      return;
+    }
+    await save(grounded.statements, grounded.model, grounded.note);
+  }
+
+  /** Once a day: recount figures, and tell owners and managers what is about to expire. */
+  private async proofDaily(orgId: string) {
+    const r = await this.tx(
+      async (tx) =>
+        (
+          await sql<{
+            r: {
+              org?: { name: string; slug: string };
+              soon: { title: string; expiresOn: string }[];
+              expired: { title: string; expiresOn: string }[];
+              people: { email: string; name: string }[];
+            };
+          }>`SELECT app.proof_room_daily(${orgId}::uuid) AS r`.execute(tx)
+        ).rows[0]!.r,
+    );
+    if (!r.org || !r.people.length || !(await this.hasModule(orgId, "proof_room_vault"))) return;
+    const day = (d: string) =>
+      new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+        timeZone: "UTC",
+      });
+    const lines = [
+      ...r.expired.map((e) => `- ${e.title}: expired ${day(e.expiresOn)}`),
+      ...r.soon.map((e) => `- ${e.title}: expires ${day(e.expiresOn)}`),
+    ];
+    const link = `${this.d.config.DASHBOARD_URL}/w/${r.org.slug}/proof`;
+    for (const p of r.people) {
+      await this.d.email.send({
+        to: p.email,
+        from: this.d.config.EMAIL_FROM,
+        subject: r.expired.length
+          ? `Expired in your Proof Room: ${r.expired[0]!.title}`
+          : `Coming up for renewal: ${r.soon[0]!.title}`,
+        text: [
+          `Hi ${p.name.split(" ")[0] || "there"},`,
+          "",
+          `These items in ${r.org.name}'s Proof Room need renewing:`,
+          "",
+          ...lines,
+          "",
+          "Funders and buyers usually ask for current copies. Upload the new one and update the date here:",
+          link,
+        ].join("\n"),
+        tags: { kind: "proof_expiry", org: orgId },
+      });
+    }
   }
 
   private hasModule(orgId: string, key: string) {

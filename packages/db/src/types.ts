@@ -866,6 +866,193 @@ export interface TasksTable {
   updated_at: Timestamp;
 }
 
+// Phase 5: The Proof Room
+
+export type EvidenceKind =
+  | "outcome"
+  | "metric"
+  | "document"
+  | "certification"
+  | "license"
+  | "insurance"
+  | "testimonial"
+  | "case_study"
+  | "photo";
+export type AutoMetric =
+  "cases_resolved" | "people_served" | "event_attendance" | "appointments_kept";
+/** Postgres numeric comes back as a string. */
+type Num = ColumnType<string | null, number | string | null | undefined, number | string | null>;
+type Never<T> = ColumnType<T, never, never>;
+
+export interface EvidenceItemsTable {
+  id: G<string>;
+  org_id: ColumnType<string, string, never>;
+  kind: EvidenceKind;
+  title: string;
+  description: G<string>;
+  value: Num;
+  unit: G<string>;
+  occurred_on: string | null;
+  period_start: string | null;
+  period_end: string | null;
+  source: G<string>;
+  program: G<string>;
+  verified: G<boolean>;
+  verified_by: Never<string | null>;
+  verified_at: Never<Date | null>;
+  expires_on: string | null;
+  file_id: string | null;
+  auto_metric: ColumnType<AutoMetric | null, AutoMetric | null | undefined, never>;
+  auto_value: Never<string | null>;
+  auto_source: Never<string>;
+  value_edited: Never<boolean>;
+  refreshed_at: Never<Date | null>;
+  expiry_warned_on: Never<string | null>;
+  expired_noted_on: Never<string | null>;
+  archived_at: ColumnType<Date | null, never, Date | string | null>;
+  created_by: ColumnType<string | null, string, never>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export type EvidenceTarget = "pipeline" | "event" | "service" | "form";
+
+export interface EvidenceLinksTable {
+  id: G<string>;
+  org_id: string;
+  evidence_id: string;
+  target_type: EvidenceTarget;
+  target_id: string;
+  created_by: ColumnType<string | null, string, never>;
+  created_at: Timestamp;
+}
+
+export type ApplicationStatus = "open" | "submitted" | "awarded" | "declined" | "withdrawn";
+
+export interface ApplicationsTable {
+  id: G<string>;
+  org_id: ColumnType<string, string, never>;
+  title: string;
+  funder: G<string>;
+  kind: G<"grant" | "bid" | "other">;
+  due_on: string | null;
+  status: G<ApplicationStatus>;
+  notes: G<string>;
+  service_request_id: Never<string | null>;
+  created_by: ColumnType<string | null, string, never>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface RequirementsTable {
+  id: G<string>;
+  org_id: ColumnType<string, string, never>;
+  application_id: ColumnType<string, string, never>;
+  position: G<number>;
+  text: string;
+  evidence_ids: ColumnType<string[], string[] | undefined, string[]>;
+  not_applicable: G<boolean>;
+  note: G<string>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface Statement {
+  text: string;
+  evidenceIds: string[];
+}
+
+export interface ResponsesTable {
+  id: G<string>;
+  org_id: ColumnType<string, string, never>;
+  application_id: ColumnType<string, string, never>;
+  position: G<number>;
+  question: string;
+  word_limit: number | null;
+  statements: Json<Statement[]>;
+  status: Never<"draft" | "approved">;
+  mode: ColumnType<
+    "guide" | "assist" | "handle" | null,
+    never,
+    "guide" | "assist" | "handle" | null
+  >;
+  drafted_by: Never<"ai" | "person" | "studio" | null>;
+  model: Never<string | null>;
+  draft_note: Never<string>;
+  approved_by: Never<string | null>;
+  approved_at: Never<Date | null>;
+  created_by: ColumnType<string | null, string, never>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface PortfoliosTable {
+  id: G<string>;
+  org_id: ColumnType<string, string, never>;
+  title: string;
+  purpose: G<"funding" | "capability" | "bid" | "other">;
+  audience: G<string>;
+  summary: G<string>;
+  archived_at: ColumnType<Date | null, never, Date | string | null>;
+  created_by: ColumnType<string | null, string, never>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface PortfolioItemsTable {
+  id: G<string>;
+  org_id: ColumnType<string, string, never>;
+  portfolio_id: ColumnType<string, string, never>;
+  evidence_id: ColumnType<string, string, never>;
+  position: G<number>;
+  note: G<string>;
+  created_at: Timestamp;
+}
+
+export type BureauFile = "unknown" | "none" | "open";
+export type Bureau = "dnb" | "experian" | "equifax";
+
+export interface CreditProfilesTable {
+  id: G<string>;
+  org_id: ColumnType<string, string, never>;
+  duns_number: string | null;
+  duns_status: G<"none" | "applied" | "assigned">;
+  dnb_file: G<BureauFile>;
+  experian_file: G<BureauFile>;
+  equifax_file: G<BureauFile>;
+  paydex: number | null;
+  paydex_on: string | null;
+  intelliscore: number | null;
+  intelliscore_on: string | null;
+  equifax_score: number | null;
+  equifax_score_on: string | null;
+  last_reviewed_on: string | null;
+  next_review_on: string | null;
+  notes: G<string>;
+  updated_by: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface TradelinesTable {
+  id: G<string>;
+  org_id: ColumnType<string, string, never>;
+  vendor: string;
+  kind: G<"net_terms" | "store_card" | "fleet" | "business_card" | "loan" | "lease" | "other">;
+  reports_to: ColumnType<Bureau[], Bureau[] | undefined, Bureau[]>;
+  terms: G<string>;
+  credit_limit_cents: ColumnType<string | null, number | null | undefined, number | null>;
+  opened_on: string | null;
+  status: G<"applied" | "open" | "closed">;
+  payments_on_time: G<number>;
+  payments_late: G<number>;
+  last_reported_on: string | null;
+  notes: G<string>;
+  created_by: ColumnType<string | null, string, never>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
 export interface Database {
   plans: PlansTable;
   organizations: OrganizationsTable;
@@ -914,4 +1101,13 @@ export interface Database {
   knowledge_items: KnowledgeItemsTable;
   roadmap_items: RoadmapItemsTable;
   tasks: TasksTable;
+  evidence_items: EvidenceItemsTable;
+  evidence_links: EvidenceLinksTable;
+  applications: ApplicationsTable;
+  requirements: RequirementsTable;
+  responses: ResponsesTable;
+  portfolios: PortfoliosTable;
+  portfolio_items: PortfolioItemsTable;
+  credit_profiles: CreditProfilesTable;
+  tradelines: TradelinesTable;
 }

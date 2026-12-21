@@ -311,3 +311,12 @@ Assist me links only to pages that exist and that the organization's modules all
 ### 2026-12-21 — Test fix: sign-in rate limits between test files
 
 The auth library keeps its per-IP rate limits in the database, and test files reused the same fake IPs, so tests failed depending on order. The API test harness now clears `auth.rate_limits` when it starts.
+
+## Phase 5 — The Proof Room
+
+### 2026-12-21 — Approved plan and choices
+
+- **Data model approved:** `evidence_items`, `evidence_links`, `portfolios`, `portfolio_items`, `requirements`, `responses`, `credit_profiles` and `tradelines`, as the document describes, plus three additions: a free-text `program` label on evidence (there is no programs table), an `applications` table so one grant's or bid's checklist and questions stay together, and a stored counting rule on auto-figures so each one can show how it was counted. `credit_reports_sent` waits for bureau reporting, which stays off until about 20 paying clients.
+- **Assist me drafts answers with Claude**, from the organization's own vault only, as the roadmap does. Every claim must cite a vault item; drafts citing anything else are rejected before anyone sees them. An owner or manager approves each answer before it leaves draft. A test drafter stands in until an API key is set.
+- **PDF export uses `pdfkit`** (dependency approved), a pure-JavaScript library that runs in the API without a browser and embeds the brand fonts.
+- **Plan gating:** Growth (`proof_room_vault`, `credit_tracker`) gets the vault, credit tracker, requirements and the response builder's Guide me and Assist me. Managed adds portfolios with PDF export (`proof_room_portfolios`), and Handle it for me on responses (`grant_responses`), which counts against one included response a quarter.

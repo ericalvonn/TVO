@@ -65,6 +65,12 @@ const MESSAGES: Record<string, string> = {
   task_closed: "This step is already finished.",
   already_requested: "You've already asked the studio to handle this.",
   invalid_mode: "Choose Guide me, Assist me or Handle it for me.",
+  answer_approved: "This answer is approved. Reopen it to change it.",
+  empty_answer: "Write at least one sentence before you approve this answer.",
+  uncited_statement: "Every sentence needs a source from your vault before you approve it.",
+  unknown_evidence: "That evidence isn't in your vault (or was archived).",
+  link_target_not_found: "That page or program wasn't found.",
+  account_number: "Leave out card and account numbers. They don't belong here.",
 };
 
 /** Codes like missing_required:address carry the field that is missing. */

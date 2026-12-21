@@ -59,6 +59,22 @@ const B_READS: Record<string, string> = {
   "B's roadmap inputs": "SELECT app.roadmap_inputs(NULL, $1) AS r",
   "B's draft state":
     "SELECT app.roadmap_draft_state(NULL, $1) AS r WHERE app.roadmap_draft_state(NULL, $1) IS NOT NULL",
+  // Phase 5
+  evidence_items: "SELECT * FROM evidence_items WHERE org_id = $1",
+  evidence_links: "SELECT * FROM evidence_links WHERE org_id = $1",
+  applications: "SELECT * FROM applications WHERE org_id = $1",
+  requirements: "SELECT * FROM requirements WHERE org_id = $1",
+  responses: "SELECT * FROM responses WHERE org_id = $1",
+  portfolios: "SELECT * FROM portfolios WHERE org_id = $1",
+  portfolio_items: "SELECT * FROM portfolio_items WHERE org_id = $1",
+  credit_profiles: "SELECT * FROM credit_profiles WHERE org_id = $1",
+  tradelines: "SELECT * FROM tradelines WHERE org_id = $1",
+  "B's vault by search": "SELECT * FROM app.match_evidence($1, 'wholesale customer accounts', 5)",
+  "B's credit progress": "SELECT app.credit_progress($1) AS r",
+  "B's answer inputs": "SELECT app.response_inputs(r.id) AS r FROM responses r WHERE r.org_id = $1",
+  "B's draft state for an answer":
+    "SELECT app.response_draft_state(r.id) AS r FROM responses r WHERE r.org_id = $1",
+  "B's expiry notices": "SELECT app.proof_room_daily($1) AS r",
 };
 
 /** Writes against organization B. `$1` is B's org id. */
@@ -158,6 +174,32 @@ const B_WRITES: Record<string, string> = {
     "INSERT INTO roadmap_items (org_id, title, why, drafted_by, created_by) VALUES ($1, 'x', 'y', 'studio', app.me()) RETURNING id",
   "edit B's roadmap": "UPDATE roadmap_items SET title = 'x' WHERE org_id = $1 RETURNING id",
   "ask for a draft for B": "SELECT app.request_roadmap_draft(NULL, $1)",
+  // Phase 5
+  "insert evidence for B":
+    "INSERT INTO evidence_items (org_id, kind, title, created_by) VALUES ($1, 'outcome', 'x', app.me()) RETURNING id",
+  "edit B's evidence": "UPDATE evidence_items SET title = 'x' WHERE org_id = $1 RETURNING id",
+  "archive B's evidence":
+    "UPDATE evidence_items SET archived_at = now() WHERE org_id = $1 RETURNING id",
+  "recount B's figures":
+    "SELECT app.refresh_evidence($1, NULL) AS n WHERE app.refresh_evidence($1, NULL) > 0",
+  "insert application for B":
+    "INSERT INTO applications (org_id, title, created_by) VALUES ($1, 'x', app.me()) RETURNING id",
+  "edit B's requirements": "UPDATE requirements SET text = 'x' WHERE org_id = $1 RETURNING id",
+  "delete B's requirements": "DELETE FROM requirements WHERE org_id = $1 RETURNING id",
+  "edit B's answers": "UPDATE responses SET question = 'x' WHERE org_id = $1 RETURNING id",
+  "approve B's answers": "SELECT app.approve_response(r.id) FROM responses r WHERE r.org_id = $1",
+  "draft B's answers":
+    "SELECT app.request_response_draft(r.id) FROM responses r WHERE r.org_id = $1",
+  "save a draft over B's answer":
+    "SELECT app.save_response_draft(r.id, '[]', 'x', '') FROM responses r WHERE r.org_id = $1",
+  "hand B's application to the studio":
+    "SELECT app.handle_application(a.id) FROM applications a WHERE a.org_id = $1",
+  "insert portfolio for B":
+    "INSERT INTO portfolios (org_id, title, created_by) VALUES ($1, 'x', app.me()) RETURNING id",
+  "edit B's credit profile": "UPDATE credit_profiles SET paydex = 1 WHERE org_id = $1 RETURNING id",
+  "insert tradeline for B":
+    "INSERT INTO tradelines (org_id, vendor, created_by) VALUES ($1, 'x', app.me()) RETURNING id",
+  "delete B's tradelines": "DELETE FROM tradelines WHERE org_id = $1 RETURNING id",
 };
 
 /** A write "fails" if it errors or touches no rows. */
@@ -241,6 +283,15 @@ describe("no identity or no organization means no rows", () => {
     "knowledge_items",
     "roadmap_items",
     "tasks",
+    "evidence_items",
+    "evidence_links",
+    "applications",
+    "requirements",
+    "responses",
+    "portfolios",
+    "portfolio_items",
+    "credit_profiles",
+    "tradelines",
   ];
   for (const table of ALL) {
     it(`anonymous sees nothing in ${table}`, async () => {
