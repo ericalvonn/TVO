@@ -419,3 +419,9 @@ The auth library keeps its per-IP rate limits in the database, and test files re
 - **Sign-in buttons are never disabled before an email is typed**, so keyboard and screen-reader users can find them; pressing one with no email says what's missing.
 - **Deviation: the content security policy has no `script-src`.** Next.js's scripts would need nonces on every page (making each page dynamic) or `'unsafe-inline'`, which adds little. It does stop framing, plugins, other form targets and base-URL changes. React escapes what it shows and no page inserts raw HTML.
 - **Deviation: no outside penetration test** before launch; recommended within the first year.
+
+### 2026-12-22 — Pull request
+
+- **One pull request holds Phases 0 to 8.** No earlier phase was merged, so the pull request into the default branch carries all of them, including Phase 0's move of the ACTS website into `sites/acts`.
+- **Pre-merge checks** are recorded in `docs/launch-checklist.md`: full suite, lint, types, builds, migrations on a new database, dependency audit, a history-wide secret scan, and a review of seed and test data. Two test inputs that used real-looking domains now use example domains.
+- **Known limitation recorded:** the least-data check is a pattern match (see `docs/security-review.md`).

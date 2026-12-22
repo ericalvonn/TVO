@@ -29,7 +29,7 @@ Each client can have its own privacy policy, linked under its widgets and portal
 | Monthly report counts (no names or message content)                                                                    | Derived                                    | Owner reports                                    |
 | Monitoring: worker names, webhook sources, route names, error counts                                                   | The platform                               | Keeping it running; no client records            |
 
-**Never collected, by design:** Social Security numbers, tax returns, bank account or card numbers. Every place people type refuses them and says why. Tax documents stay in the client's tax software.
+**Never collected, by design:** Social Security numbers, tax returns, bank account or card numbers. There are no fields for them, and every place people type refuses text that looks like one (Social Security patterns, 9-digit routing-style numbers and card numbers) and says why. Bank account numbers of other lengths can't be told apart from ordinary numbers, so staff training still matters. Tax documents stay in the client's tax software.
 
 ## Where it's kept
 

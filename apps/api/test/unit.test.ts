@@ -89,7 +89,7 @@ describe("campaign email rendering", () => {
 
   it("escapes what people typed, and keeps the footer", () => {
     const out = m.renderEmail({
-      subject: "Hello\r\nBcc: x@y.co",
+      subject: "Hello\r\nBcc: x@example.com",
       blocks: [
         { type: "heading", text: "<b>Sale</b>" },
         { type: "paragraph", text: "One\n\nTwo & three" },
@@ -100,7 +100,7 @@ describe("campaign email rendering", () => {
       mailingAddress: "100 Example St",
       unsubscribeUrl: "https://p.test/u#t=1",
     });
-    expect(out.subject).toBe("Hello Bcc: x@y.co");
+    expect(out.subject).toBe("Hello Bcc: x@example.com");
     expect(out.html).toContain("&lt;b&gt;Sale&lt;/b&gt;");
     expect(out.html).toContain("Two &amp; three");
     expect(out.html).toContain('href="https://x.test/?a=1&amp;b=&quot;2&quot;"');

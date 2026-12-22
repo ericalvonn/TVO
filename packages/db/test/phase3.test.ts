@@ -966,7 +966,7 @@ describe("message threads", () => {
       const unknown = first<{ r: Row }>(
         await s.as(
           { user: null, worker: true },
-          "SELECT app.receive_email($1, 'a@b.co', '', 'x', 'in_3') AS r",
+          "SELECT app.receive_email($1, 'a@example.com', '', 'x', 'in_3') AS r",
           ["0".repeat(64)],
         ),
       ).r;
@@ -974,9 +974,11 @@ describe("message threads", () => {
       // Not from a request handler.
       expect(
         code(
-          await s.as({ user: null }, "SELECT app.receive_email($1, 'a@b.co', '', 'x', 'in_4')", [
-            key,
-          ]),
+          await s.as(
+            { user: null },
+            "SELECT app.receive_email($1, 'a@example.com', '', 'x', 'in_4')",
+            [key],
+          ),
         ),
       ).toBe("PB403");
     });

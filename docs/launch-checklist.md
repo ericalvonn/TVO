@@ -79,3 +79,27 @@ Phase 8 is done when every item passes. **Built and checked** items were verifie
 | Twilio (only for clients who text): registration approved, one text and a STOP         | **Your step**                                          |
 | First studio admin created, two-factor on                                              | **Your step** (`docs/railway.md` → First studio admin) |
 | Real client data only after this checklist is complete                                 | **Your step**                                          |
+
+## What is simulated, and not production-ready until tested live
+
+Development and tests use stand-ins for every outside service. Each real adapter is written against the provider's documented API and tested with recorded or mocked responses, **never against a live account**. Every stand-in refuses to start in production.
+
+| Service                                | Stand-in (development and tests)                        | Real adapter                                                                                                | Live test done                               |
+| -------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Email                                  | Console (prints to the log) and in-memory               | Resend                                                                                                      | No                                           |
+| File storage                           | Local disk and in-memory                                | S3-compatible (R2, S3, B2), signed with AWS Signature V4; verified against AWS's published signing examples | No                                           |
+| Payments                               | In-memory, with a test checkout page (development only) | Stripe (Connect Standard, hosted checkout)                                                                  | No; live payments stay off until you approve |
+| Texting                                | In-memory                                               | Twilio                                                                                                      | No                                           |
+| Calendars                              | Built-in test calendar                                  | Google Calendar, Microsoft 365                                                                              | No                                           |
+| Drafting (roadmap, Proof Room answers) | Test drafter                                            | Claude API                                                                                                  | No                                           |
+
+The widgets, dashboard and portal have no unit tests of their own; they are covered by the API tests, the accessibility audit and the keyboard checks, not by end-to-end tests of every flow.
+
+## Pre-merge verification (2026-12-22)
+
+- Full test suite: 2,359 tests, all passing, none skipped (database 2,076, API 203, providers 75, UI 5).
+- Lint, formatting, typecheck (8 packages) and production builds (dashboard, portal, widgets): pass. CI passes.
+- Migrations: all 15 apply to a brand-new database, a second run applies none, the seed loads, and row security is on and forced on all 76 application tables. The restore drill passes on that database.
+- Dependencies: `pnpm audit` finds no known vulnerabilities (production and development).
+- Secrets: a scan of the full git history finds no keys, tokens or private keys; the only match is AWS's documented example key in the signing test.
+- Seed and test data: fictional names, reserved example domains and 555-01xx phone numbers only.

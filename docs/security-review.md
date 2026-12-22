@@ -41,6 +41,8 @@ Reviewed 2026-12-22, at the end of Phase 8, against the security rules in the bu
 
 ## Open, and why
 
+- **The number check is a pattern match, not a guarantee.** It refuses Social Security patterns, any bare 9-digit number (routing-style) and card numbers that pass the Luhn check. It doesn't catch bank account numbers of other lengths, and it also refuses harmless bare 9-digit numbers such as an EIN or DUNS typed into a note (the DUNS field itself is exempt). Uploaded files are not inspected.
+
 - **Content security policy without `script-src`.** Next.js's own scripts need either nonces (which make every page dynamic) or `'unsafe-inline'`, which adds little. React escapes everything it shows, and the apps never insert raw HTML. Revisit if a page ever has to render HTML from people.
 - **No outside penetration test.** Recommended within the first year, or before the first client with especially sensitive records.
 - **Real providers.** Email, texting, Stripe and storage were tested against their documented formats and signatures, not live accounts. The launch checklist has a live check for each.
