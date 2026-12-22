@@ -36,6 +36,12 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The restore drill needs pg_dump and pg_restore of the server's version (16).
+      - name: Postgres 16 client tools
+        run: |
+          if [ ! -x /usr/lib/postgresql/16/bin/pg_dump ]; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-16
+          fi
       - name: Lint
         run: pnpm lint
       - name: Format

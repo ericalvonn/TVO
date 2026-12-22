@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, rm, stat } from "node:fs/promises";
+import { access, mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -183,6 +183,43 @@ export async function recordRestoreTest(liveUrl: string, r: RestoreReport) {
   );
 }
 
+/**
+ * pg_dump and pg_restore of the server's own major version. A newer pg_dump
+ * writes settings an older server refuses on restore (Postgres 17's
+ * transaction_timeout on a 16 server), so the tools must not be newer.
+ * Order: PG_BIN, then the Debian and Ubuntu layout for that version, then PATH.
+ */
+async function pgTools(url: string): Promise<{ dump: string; restore: string }> {
+  const major = await withClient(url, async (c) =>
+    Math.floor(
+      Number((await c.query("SHOW server_version_num")).rows[0].server_version_num) / 10000,
+    ),
+  );
+  const dirs = [process.env.PG_BIN, `/usr/lib/postgresql/${major}/bin`].filter(Boolean) as string[];
+  let dir: string | null = null;
+  for (const d of dirs) {
+    if (
+      await access(path.join(d, "pg_dump")).then(
+        () => true,
+        () => false,
+      )
+    ) {
+      dir = d;
+      break;
+    }
+  }
+  const dump = dir ? path.join(dir, "pg_dump") : "pg_dump";
+  const restore = dir ? path.join(dir, "pg_restore") : "pg_restore";
+  const { stdout } = await run(dump, ["--version"]);
+  const toolMajor = Number(/(\d+)(\.\d+)?/.exec(stdout)?.[1]);
+  if (toolMajor > major)
+    throw new Error(
+      `pg_dump is version ${toolMajor} but the database is version ${major}, so the backup wouldn't restore. ` +
+        `Install the version ${major} client tools, or set PG_BIN to their folder.`,
+    );
+  return { dump, restore };
+}
+
 export async function restoreDrill(
   liveUrl: string,
   opts: { keep?: boolean; scratchName?: string; log?: (m: string) => void } = {},
@@ -201,14 +238,15 @@ export async function restoreDrill(
   const file = path.join(dir, "backup.dump");
   try {
     log(`Backing up ${decodeURIComponent(live.pathname.slice(1))}…`);
-    await run("pg_dump", ["--format=custom", "--file", file, "--dbname", liveUrl]);
+    const tools = await pgTools(liveUrl);
+    await run(tools.dump, ["--format=custom", "--file", file, "--dbname", liveUrl]);
     const backupBytes = (await stat(file)).size;
     log(`Backup is ${(backupBytes / 1024 / 1024).toFixed(1)} MB. Restoring into ${scratch}…`);
     await withClient(maintenance.toString(), async (c) => {
       await c.query(`DROP DATABASE IF EXISTS ${c.escapeIdentifier(scratch)} WITH (FORCE)`);
       await c.query(`CREATE DATABASE ${c.escapeIdentifier(scratch)}`);
     });
-    await run("pg_restore", ["--exit-on-error", "--dbname", target.toString(), file]);
+    await run(tools.restore, ["--exit-on-error", "--dbname", target.toString(), file]);
     log("Checking the restored copy…");
     const report = await verifyRestore(liveUrl, target.toString());
     report.backupBytes = backupBytes;

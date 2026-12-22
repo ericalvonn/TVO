@@ -14,7 +14,7 @@ What to set up before the first client goes live, and what to do each month and 
    DATABASE_URL=<admin URL> pnpm --filter @pb/db restore-drill
    ```
 
-   It runs `pg_dump`, restores the copy into a scratch database, and checks it against the live one: the same migrations and database functions, every table present with at least as many rows, row security still on and forced with the same policies on every table, and, as `app_user`, a member of one organization seeing nothing of another's. Then it drops the copy. Add `--keep` to look at the copy afterwards.
+   It runs `pg_dump`, restores the copy into a scratch database, and checks it against the live one: the same migrations and database functions, every table present with at least as many rows, row security still on and forced with the same policies on every table, and, as `app_user`, a member of one organization seeing nothing of another's. Then it drops the copy. Add `--keep` to look at the copy afterwards. Run it from a machine with the Postgres client tools of the **same major version as the database** (a newer `pg_dump` writes settings an older server refuses); it finds `/usr/lib/postgresql/<version>/bin` itself, or set `PG_BIN` to their folder.
 
 2. **Full drill** (Railway's own backup, which is what you'd use after a real loss): in Railway, restore the latest backup into a **new** Postgres service (never over the live one), then run
 
