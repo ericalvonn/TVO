@@ -144,7 +144,12 @@ function Onboarding() {
 
   if (!p.canEdit)
     return (
-      <Alert kind="info">Your owner or manager fills in the Operating Profile for your team.</Alert>
+      <>
+        <h1>Operating Profile</h1>
+        <Alert kind="info">
+          Your owner or manager fills in the Operating Profile for your team.
+        </Alert>
+      </>
     );
 
   if (current === "summary" || !q) {

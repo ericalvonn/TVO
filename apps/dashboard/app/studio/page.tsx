@@ -47,6 +47,9 @@ function Studio() {
           <Link className="pb-button pb-button--quiet" href="/studio/dashboard">
             Dashboard
           </Link>
+          <Link className="pb-button pb-button--quiet" href="/studio/system">
+            System health
+          </Link>
           <Link className="pb-button pb-button--quiet" href="/studio/leads">
             Diagnostic leads
           </Link>

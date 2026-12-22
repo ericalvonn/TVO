@@ -66,7 +66,8 @@ describe("the evidence vault", () => {
       description: "Paid by card 4111 1111 1111 1111",
     });
     expect(bad.status).toBe(422);
-    expect(JSON.stringify(bad.json)).toMatch(/card and account numbers/);
+    // Refused by the API-wide least-data check (or the Proof Room's own, for long account numbers).
+    expect(JSON.stringify(bad.json)).toMatch(/card (and account )?numbers/);
     const ok = await marcus.post(`${NS}/evidence`, {
       kind: "metric",
       title: "Meals served at the pantry",

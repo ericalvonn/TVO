@@ -24,6 +24,7 @@ interface Detail {
     moduleOverrides: Record<string, boolean>;
     launchedAt: string | null;
     widgetOrigins: string[];
+    branding: Record<string, string>;
   };
   plan: { name: string; studioMinutes: number } | null;
   entitlements: { modules: string[]; limits: Record<string, number> };
@@ -70,6 +71,7 @@ function OrgDetail({ slug }: { slug: string }) {
   const [message, setMessage] = useState<{ kind: "error" | "success"; text: string } | null>(null);
   const [reason, setReason] = useState("");
   const [billing, setBilling] = useState<BillingData | null>(null);
+  const [privacyUrl, setPrivacyUrl] = useState<string | null>(null);
 
   const loadBilling = useCallback(
     () => api<BillingData>(`/api/studio/orgs/${slug}/billing`).then(setBilling),
@@ -180,6 +182,35 @@ function OrgDetail({ slug }: { slug: string }) {
             <option value="paused">Paused</option>
             <option value="archived">Archived</option>
           </Select>
+          <form
+            className="pb-stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const branding = { ...d.org.branding };
+              const url = (privacyUrl ?? branding.privacyUrl ?? "").trim();
+              if (url) branding.privacyUrl = url;
+              else delete branding.privacyUrl;
+              void patch(
+                { branding },
+                url ? "Privacy policy link saved." : "Privacy policy link removed.",
+              ).then(() => setPrivacyUrl(null));
+            }}
+          >
+            <Field
+              label="Their privacy policy (link)"
+              hint="Shown under their website widgets and portal. Their own policy, on their site."
+              type="url"
+              inputMode="url"
+              placeholder="https://"
+              value={privacyUrl ?? d.org.branding.privacyUrl ?? ""}
+              onChange={(e) => setPrivacyUrl(e.target.value)}
+            />
+            <div>
+              <button className="pb-button pb-button--quiet" type="submit">
+                Save privacy link
+              </button>
+            </div>
+          </form>
           <p className="pb-muted" style={{ margin: 0 }}>
             Time zone: {d.org.timezone}
             {d.plan && ` · ${d.plan.studioMinutes / 60} studio hours a month`}

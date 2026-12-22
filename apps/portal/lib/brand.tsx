@@ -1,5 +1,6 @@
 "use client";
 
+import { LegalFooter } from "@/components/LegalFooter";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 export interface PublicOrg {
@@ -7,7 +8,7 @@ export interface PublicOrg {
   name: string;
   type: string;
   labels: Record<string, string>;
-  brand: { logoUrl?: string; fontDisplay: string; fontBody: string };
+  brand: { logoUrl?: string; privacyUrl?: string; fontDisplay: string; fontBody: string };
   cssVars: Record<string, string>;
 }
 
@@ -93,6 +94,7 @@ export function BrandedPage({
         )}
       </header>
       {children(org)}
+      <LegalFooter orgName={org.name} orgPrivacyUrl={org.brand.privacyUrl} />
     </div>
   );
 }

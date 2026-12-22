@@ -208,24 +208,35 @@ async function consentFor(tx: Tx, contactId: string) {
   return out;
 }
 
+/**
+ * Possible duplicates: the same email, phone (7+ digits) or full name. Three
+ * equality joins rather than one join on "any of these", so it stays fast for
+ * organizations with thousands of contacts (each is a single hash join).
+ */
 export async function findDuplicates(tx: Tx, orgId: string, contactId?: string) {
   const rows = await sql<{ a: string; b: string; reason: string }>`
-    SELECT a.id AS a, b.id AS b,
-      CASE WHEN a.email IS NOT NULL AND a.email = b.email THEN 'same email'
-           WHEN a.phone IS NOT NULL AND regexp_replace(a.phone, '\\D', '', 'g') = regexp_replace(b.phone, '\\D', '', 'g') THEN 'same phone'
-           ELSE 'same name' END AS reason
-    FROM contacts a JOIN contacts b ON b.org_id = a.org_id AND a.id < b.id
-    WHERE a.org_id = ${orgId}::uuid
-      AND a.merged_into IS NULL AND b.merged_into IS NULL
-      AND a.archived_at IS NULL AND b.archived_at IS NULL
-      AND a.is_minor = b.is_minor
-      AND (${contactId ?? null}::uuid IS NULL OR ${contactId ?? null}::uuid IN (a.id, b.id))
-      AND ((a.email IS NOT NULL AND a.email = b.email)
-        OR (a.phone IS NOT NULL AND b.phone IS NOT NULL
-            AND length(regexp_replace(a.phone, '\\D', '', 'g')) >= 7
-            AND regexp_replace(a.phone, '\\D', '', 'g') = regexp_replace(b.phone, '\\D', '', 'g'))
-        OR (a.first_name <> '' AND a.last_name <> ''
-            AND lower(a.first_name) = lower(b.first_name) AND lower(a.last_name) = lower(b.last_name)))
+    WITH c AS (
+      SELECT id, is_minor, email,
+             regexp_replace(coalesce(phone, ''), '\\D', '', 'g') AS digits,
+             lower(coalesce(first_name, '')) AS fn, lower(coalesce(last_name, '')) AS ln
+      FROM contacts
+      WHERE org_id = ${orgId}::uuid AND merged_into IS NULL AND archived_at IS NULL
+    ), pairs AS (
+      SELECT a.id AS a, b.id AS b, 'same email' AS reason, 1 AS rank
+      FROM c a JOIN c b ON b.email = a.email AND a.id < b.id AND a.is_minor = b.is_minor
+      WHERE a.email IS NOT NULL
+      UNION ALL
+      SELECT a.id, b.id, 'same phone', 2
+      FROM c a JOIN c b ON b.digits = a.digits AND a.id < b.id AND a.is_minor = b.is_minor
+      WHERE length(a.digits) >= 7
+      UNION ALL
+      SELECT a.id, b.id, 'same name', 3
+      FROM c a JOIN c b ON b.fn = a.fn AND b.ln = a.ln AND a.id < b.id AND a.is_minor = b.is_minor
+      WHERE a.fn <> '' AND a.ln <> ''
+    )
+    SELECT DISTINCT ON (a, b) a, b, reason FROM pairs
+    WHERE ${contactId ?? null}::uuid IS NULL OR ${contactId ?? null}::uuid IN (a, b)
+    ORDER BY a, b, rank
     LIMIT 100`.execute(tx);
   return rows.rows;
 }

@@ -26,9 +26,12 @@ function People({ slug }: { slug: string }) {
         <>
           <WorkspaceHeader info={info} isStudioAdmin={me.user.isStudioAdmin} />
           {assignable.length ? (
-            <MembersPanel slug={slug} assignable={assignable} />
+            <MembersPanel slug={slug} assignable={assignable} headingLevel={1} />
           ) : (
-            <Alert kind="info">Only owners and managers can manage people.</Alert>
+            <>
+              <h1>People</h1>
+              <Alert kind="info">Only owners and managers can manage people.</Alert>
+            </>
           )}
         </>
       )}

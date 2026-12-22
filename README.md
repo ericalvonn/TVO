@@ -112,6 +112,20 @@ Set `SMS_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `API_PU
 
 **Monthly report.** On the first of each month the worker builds last month's report for each organization and emails owners a plain-language summary with a link. Owners see this month so far and past months under Reports. **Studio dashboard** (Studio → Dashboard): monthly recurring revenue, clients by plan, studio hours, texting status, and clients who may leave (past-due invoice, cancelling, no activity in 30 days, term ending within 60 days, over hours).
 
+## Launch readiness
+
+**Files** are stored in any S3-compatible bucket (Cloudflare R2, AWS S3, Backblaze B2), called directly with signed requests (no SDK): set `STORAGE_PROVIDER=s3` and the `S3_*` variables. Uploads go straight from the browser to the bucket; downloads are short-lived links that always download, never open in the browser.
+
+**Monitoring.** `/api/health` says the API reaches its database; `/api/health/ready` also checks that the background worker checked in recently and no job is stuck, for an outside uptime checker. Every 5 minutes the API emails studio admins (or `ALERT_EMAILS`) about a stopped worker, late or failed jobs, rejected webhooks, a run of server errors, an overdue restore test, or missing legal links, once an hour per problem. Studio → System health shows it all.
+
+**Backups.** `pnpm --filter @pb/db restore-drill` backs up the database, restores the copy, and checks it (migrations, functions, rows, row security, and the walls between organizations); `verify-restore <url>` checks a copy restored from Railway's own backups. See `docs/operations.md`.
+
+**Legal links.** `PRIVACY_URL` and `TERMS_URL` appear in every footer, sign-in screen, the portal and every widget; each organization can add its own privacy policy (Studio → organization). `docs/data-inventory.md` is an outline for the attorney writing them.
+
+**Owners' activity log** (Activity log in the workspace menu) shows sign-ins, sensitive views, role changes, exports and studio support access.
+
+Before launch, see `docs/launch-checklist.md`, `docs/security-review.md` and, for tax and financial clients, `docs/information-security.md`.
+
 ## Checks
 
 ```bash
@@ -119,6 +133,18 @@ pnpm lint && pnpm typecheck && pnpm test
 ```
 
 Tests create their own databases (`pb_db_test`, `pb_api_test`) on the server in `TEST_DATABASE_ADMIN_URL` (default `postgres://postgres@localhost:5432/postgres`).
+
+With the development stack running (API, dashboard, portal, and `site/` served on port 8080):
+
+```bash
+MAIL_LOG=api.log SITE_URL=http://localhost:8080 node scripts/a11y-audit.cjs
+```
+
+```bash
+DATABASE_URL=postgres://postgres@localhost:5432/pb_dev MAIL_LOG=api.log node scripts/perf-check.cjs
+```
+
+The first signs in as each seed persona and checks every screen at 390px and desktop with axe (WCAG 2.2 AA), plus one main heading, no sideways scrolling and 44px touch targets. The second adds thousands of fictional records to Northside, times the busiest API calls and checks widget sizes; reset with `pnpm --filter @pb/db setup` afterwards.
 
 ## Seed data
 

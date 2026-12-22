@@ -43,6 +43,11 @@ const schema = z.object({
   // The API's own public address, e.g. https://api.example.com: texting delivery
   // reports go to ${API_PUBLIC_URL}/api/webhooks/sms, and Twilio signs that URL.
   API_PUBLIC_URL: z.string().url().optional(),
+  /** Who gets alert emails when something breaks. Unset: every studio admin. */
+  ALERT_EMAILS: list,
+  /** Proof & Batter's privacy policy and terms, hosted on its own site. Linked in every app's footer. */
+  PRIVACY_URL: z.string().url().optional(),
+  TERMS_URL: z.string().url().optional(),
   /** Most roadmap drafts a day; past it the studio drafts by hand. Caps the AI bill. */
   ROADMAP_DAILY_LIMIT: z.coerce.number().int().min(0).max(10_000).default(50),
   /** Trust X-Forwarded-For from Railway's proxy. */

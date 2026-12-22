@@ -11,6 +11,10 @@ export default function SignIn() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+      setError("Enter your email address, like name@example.com.");
+      return;
+    }
     setError(null);
     setState("sending");
     try {
@@ -50,7 +54,7 @@ export default function SignIn() {
           <button
             className="pb-button pb-button--accent"
             type="submit"
-            disabled={state === "sending" || !email}
+            disabled={state === "sending"}
           >
             {state === "sending" ? "Sending…" : "Email me a sign-in link"}
           </button>

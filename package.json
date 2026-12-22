@@ -19,6 +19,7 @@
     "dev": "turbo run dev --parallel"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
     "eslint": "^10.17.0",

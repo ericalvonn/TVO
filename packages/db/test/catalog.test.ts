@@ -118,3 +118,24 @@ describe("database catalog", () => {
     }
   });
 });
+
+describe("policy speed", () => {
+  // Role checks on the row's organization run once per query, not once per row
+  // (migration 0015). A new policy written the old way would make large
+  // organizations' screens slow, so it fails here.
+  it("no policy calls a role check per row", async () => {
+    const { rows } = await admin.query(`
+      SELECT pol.polrelid::regclass::text AS tbl, pol.polname,
+             coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') || ' ' ||
+             coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), '') AS expr
+      FROM pg_policy pol JOIN pg_class c ON c.oid = pol.polrelid
+      WHERE c.relnamespace IN ('public'::regnamespace, 'auth'::regnamespace)
+        AND c.relname NOT LIKE 'test\\_%'`);
+    const slow = rows.filter((r) =>
+      /app\.(can_manage|in_org|proof_editor|proof_viewer|can_access_workspace|money_manager|billing_viewer|can_work_task|acts_as)\(org_id\b|(?<!SELECT )app\.(me|is_studio_admin|current_org_id|current_user_id)\(\)|app\.(assignee_sees_contact|is_my_item|can_message_contact)\([a-z_]+\)/.test(
+        r.expr,
+      ),
+    );
+    expect(slow.map((r) => `${r.tbl}.${r.polname}`)).toEqual([]);
+  });
+});

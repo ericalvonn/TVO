@@ -367,6 +367,8 @@ describe("no identity or no organization means no rows", () => {
     "sms_messages",
     "automation_recipes",
     "report_snapshots",
+    "system_heartbeats",
+    "system_events",
   ];
   for (const table of ALL) {
     it(`anonymous sees nothing in ${table}`, async () => {

@@ -16,6 +16,8 @@ export class ApiError extends Error {
 
 const MESSAGES: Record<string, string> = {
   not_signed_in: "Please sign in.",
+  cross_site_request:
+    "That request came from another website, so it was refused. Please try again from the dashboard.",
   two_factor_required: "Enter the code from your authenticator app to continue.",
   two_factor_setup_required: "Set up two-factor sign-in to continue.",
   not_allowed: "You don't have access to do that.",

@@ -1,10 +1,31 @@
 /**
- * Database commands. Usage: tsx src/cli/run.ts <bootstrap|migrate|seed|reset|setup>
+ * Database commands. Usage: tsx src/cli/run.ts <bootstrap|migrate|seed|reset|setup|restore-drill|verify-restore>
  *   DATABASE_URL       administrator connection (migrations owner)
  *   APP_DB_PASSWORD    password for the app_user login role
  *   AUTH_DB_PASSWORD   password for the app_auth login role
  */
-import { bootstrap, migrate, resetDatabase, seed } from "../index.js";
+import {
+  bootstrap,
+  migrate,
+  recordRestoreTest,
+  resetDatabase,
+  restoreDrill,
+  seed,
+  verifyRestore,
+  type RestoreReport,
+} from "../index.js";
+
+function report(r: RestoreReport) {
+  console.log(
+    `${r.ok ? "Restore test passed" : "Restore test FAILED"}: ${r.tables} tables, ${r.rows} rows${
+      r.wallChecked
+        ? ", walls between organizations hold"
+        : ", no two organizations to check walls with"
+    }${r.seconds !== undefined ? `, ${r.seconds}s` : ""}.`,
+  );
+  for (const p of r.problems) console.log(`  - ${p}`);
+  if (!r.ok) process.exit(1);
+}
 
 function need(name: string): string {
   const v = process.env[name];
@@ -46,7 +67,21 @@ switch (command) {
     await seed(url);
     console.log("Fresh database is ready.");
     break;
+  // Backs up DATABASE_URL, restores it into a scratch database, checks it, records the result.
+  case "restore-drill":
+    report(await restoreDrill(url, { keep: process.argv.includes("--keep"), log: console.log }));
+    break;
+  // Checks a copy restored some other way (e.g. from Railway's backups) against DATABASE_URL.
+  case "verify-restore": {
+    const restored = process.argv[3] ?? need("RESTORED_DATABASE_URL");
+    const r = await verifyRestore(url, restored);
+    await recordRestoreTest(url, r);
+    report(r);
+    break;
+  }
   default:
-    console.error("Usage: run.ts <bootstrap|migrate|seed|reset|setup>");
+    console.error(
+      "Usage: run.ts <bootstrap|migrate|seed|reset|setup|restore-drill|verify-restore>",
+    );
     process.exit(1);
 }

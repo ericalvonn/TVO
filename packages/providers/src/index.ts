@@ -3,6 +3,7 @@ export * from "./resend.js";
 export * from "./sms.js";
 export * from "./payments.js";
 export * from "./storage.js";
+export * from "./s3.js";
 export * from "./calendar.js";
 export * from "./roadmap.js";
 export * from "./responses.js";

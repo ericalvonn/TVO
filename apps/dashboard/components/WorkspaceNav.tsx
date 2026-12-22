@@ -56,7 +56,10 @@ export function WorkspaceHeader({
           { href: `${base}/settings`, label: "Settings" },
           { href: `${base}/people`, label: "People" },
           ...(info.myRole === "owner" || isStudioAdmin
-            ? [{ href: `${base}/billing`, label: "Billing" }]
+            ? [
+                { href: `${base}/billing`, label: "Billing" },
+                { href: `${base}/activity`, label: "Activity log" },
+              ]
             : []),
         ]
       : []),

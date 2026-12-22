@@ -13,7 +13,9 @@
     "migrate": "tsx src/cli/run.ts migrate",
     "seed": "tsx src/cli/run.ts seed",
     "reset": "tsx src/cli/run.ts reset",
-    "setup": "tsx src/cli/run.ts setup"
+    "setup": "tsx src/cli/run.ts setup",
+    "restore-drill": "tsx src/cli/run.ts restore-drill",
+    "verify-restore": "tsx src/cli/run.ts verify-restore"
   },
   "dependencies": {
     "kysely": "^0.29.10",

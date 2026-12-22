@@ -263,6 +263,30 @@ describe("contacts and cases in the workspace", () => {
     ).toEqual({ merged: true });
     expect((await owner.get(`${A}/contacts?q=rosa`)).json.total).toBe(1);
   });
+
+  it("finds duplicates by phone however it's written, and by name; not a short number", async () => {
+    const make = (firstName: string, lastName: string, phone: string) =>
+      owner.post(`${A}/contacts`, { firstName, lastName, phone }).then((r) => r.json.id as string);
+    const p1 = await make("Dupe", "Phoneone", "(713) 555-0142");
+    const p2 = await make("Other", "Phonetwo", "713.555.0142");
+    const n1 = await make("Twin", "Namesake", "");
+    const n2 = await make("twin", "NAMESAKE", "");
+    const s1 = await make("Short", "Numberone", "555");
+    const s2 = await make("Short", "Numbertwo", "5-5-5");
+    const dupes = (await owner.get(`${A}/duplicates`)).json as {
+      a: { id: string };
+      b: { id: string };
+      reason: string;
+    }[];
+    const find = (x: string, y: string) =>
+      dupes.find((d) => [d.a.id, d.b.id].sort().join() === [x, y].sort().join());
+    expect(find(p1, p2)?.reason).toBe("same phone");
+    expect(find(n1, n2)?.reason).toBe("same name");
+    expect(find(s1, s2)).toBeUndefined();
+    await h.admin.query("DELETE FROM contacts WHERE id = ANY($1::uuid[])", [
+      [p1, p2, n1, n2, s1, s2],
+    ]);
+  });
 });
 
 describe("files", () => {
@@ -471,6 +495,13 @@ describe("import and export", () => {
 
   it("owners export everything for handover; it is audited; managers cannot", async () => {
     expect((await manager.get(`${A}/export`)).status).toBe(403);
+    // Other test files export too: count this export's entry only.
+    const exportsBefore =
+      (
+        await h.admin.query(
+          "SELECT 1 FROM audit_log WHERE action = 'org.exported' AND org_id = (SELECT id FROM organizations WHERE slug = 'northside-neighbors')",
+        )
+      ).rowCount ?? 0;
     const r = await owner.get(`${A}/export`);
     expect(r.status).toBe(200);
     expect(r.headers["content-type"]).toBe("application/zip");
@@ -486,8 +517,10 @@ describe("import and export", () => {
       data.contacts.every((c: { org_id: string }) => c.org_id === data.organization[0].id),
     ).toBe(true);
     expect(data.activities.some((a: { sensitive: boolean }) => a.sensitive)).toBe(true);
-    const audit = await h.admin.query("SELECT 1 FROM audit_log WHERE action = 'org.exported'");
-    expect(audit.rowCount).toBe(1);
+    const audit = await h.admin.query(
+      "SELECT 1 FROM audit_log WHERE action = 'org.exported' AND org_id = (SELECT id FROM organizations WHERE slug = 'northside-neighbors')",
+    );
+    expect(audit.rowCount).toBe(exportsBefore + 1);
   });
 });
 

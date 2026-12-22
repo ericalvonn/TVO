@@ -444,7 +444,7 @@ function ContactPage({ id }: { id: string }) {
                     <button
                       type="button"
                       className="pb-link-button"
-                      style={{ minHeight: 32, minWidth: 32 }}
+                      style={{ minWidth: 44 }}
                       aria-label={`Remove tag ${t.name}`}
                       onClick={() =>
                         void act.run(async () => {

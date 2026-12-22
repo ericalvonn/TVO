@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Manrope } from "next/font/google";
 import "@pb/ui/styles.css";
+import { LegalFooter } from "@/components/LegalFooter";
 
 const display = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", display: "swap" });
 const body = Manrope({ subsets: ["latin"], variable: "--font-manrope", display: "swap" });
@@ -21,6 +22,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         }}
       >
         {children}
+        <LegalFooter />
       </body>
     </html>
   );

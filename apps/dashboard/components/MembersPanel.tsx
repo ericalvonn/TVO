@@ -19,9 +19,12 @@ interface Member {
  */
 export function MembersPanel({
   slug,
+  headingLevel = 2,
   assignable,
   onChange,
 }: {
+  /** 1 when the panel is the whole page. */
+  headingLevel?: 1 | 2;
   slug: string;
   assignable: string[];
   onChange?: () => void;
@@ -67,7 +70,7 @@ export function MembersPanel({
 
   return (
     <section aria-labelledby="people-h" className="pb-stack">
-      <h2 id="people-h">People</h2>
+      {headingLevel === 1 ? <h1 id="people-h">People</h1> : <h2 id="people-h">People</h2>}
       {message && <Alert kind={message.kind}>{message.text}</Alert>}
       {members && (
         <table className="pb-table pb-table--stack">

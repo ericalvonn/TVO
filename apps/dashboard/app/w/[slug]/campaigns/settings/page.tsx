@@ -138,7 +138,7 @@ function EmailSettings() {
                   <button
                     type="button"
                     className="pb-button pb-button--quiet"
-                    aria-label={`Start emailing ${s.email} again`}
+                    aria-label={`Email again: ${s.email}`}
                     disabled={act.busy}
                     onClick={() =>
                       void act.run(async () => {

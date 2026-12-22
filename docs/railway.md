@@ -21,18 +21,24 @@ Create three services from the repository. For each, set **Config as code** to t
 
 **api**
 
-| Variable                              | Value                                                                               |
-| ------------------------------------- | ----------------------------------------------------------------------------------- |
-| `NODE_ENV`                            | `production`                                                                        |
-| `DATABASE_URL`                        | `${{Postgres.DATABASE_URL}}` (used only by the pre-deploy step)                     |
-| `APP_DB_PASSWORD`, `AUTH_DB_PASSWORD` | Two different random strings of 32+ characters                                      |
-| `APP_DATABASE_URL`                    | Postgres private URL, with user `app_user` and `APP_DB_PASSWORD`                    |
-| `AUTH_DATABASE_URL`                   | Postgres private URL, with user `app_auth` and `AUTH_DB_PASSWORD`                   |
-| `AUTH_SECRET`                         | `openssl rand -base64 48`                                                           |
-| `ENCRYPTION_KEYS`                     | `k1:` followed by `openssl rand -base64 32`                                         |
-| `DASHBOARD_URL`, `PORTAL_URL`         | The public URLs above                                                               |
-| `TRUST_PROXY`                         | `true`                                                                              |
-| `EMAIL_PROVIDER`                      | Must be set to a real provider. The API refuses to start in production without one. |
+| Variable                              | Value                                                                                                                                                          |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                            | `production`                                                                                                                                                   |
+| `DATABASE_URL`                        | `${{Postgres.DATABASE_URL}}` (used only by the pre-deploy step)                                                                                                |
+| `APP_DB_PASSWORD`, `AUTH_DB_PASSWORD` | Two different random strings of 32+ characters                                                                                                                 |
+| `APP_DATABASE_URL`                    | Postgres private URL, with user `app_user` and `APP_DB_PASSWORD`                                                                                               |
+| `AUTH_DATABASE_URL`                   | Postgres private URL, with user `app_auth` and `AUTH_DB_PASSWORD`                                                                                              |
+| `AUTH_SECRET`                         | `openssl rand -base64 48`                                                                                                                                      |
+| `ENCRYPTION_KEYS`                     | `k1:` followed by `openssl rand -base64 32`                                                                                                                    |
+| `DASHBOARD_URL`, `PORTAL_URL`         | The public URLs above                                                                                                                                          |
+| `TRUST_PROXY`                         | `true`                                                                                                                                                         |
+| `EMAIL_PROVIDER`                      | Must be set to a real provider. The API refuses to start in production without one.                                                                            |
+| `STORAGE_PROVIDER`                    | `s3`, with `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (see below). The API refuses to start in production without it. |
+| `PRIVACY_URL`, `TERMS_URL`            | Proof & Batter's hosted privacy policy and terms of use (https)                                                                                                |
+| `ALERT_EMAILS`                        | Optional: where alerts go. Default: every studio admin                                                                                                         |
+| `API_PUBLIC_URL`                      | The api's public URL (used for webhooks)                                                                                                                       |
+
+Provider variables for email, payments, texting, calendars and drafting are listed in `apps/api/.env.example`.
 
 **dashboard** and **portal**
 
@@ -57,8 +63,14 @@ VALUES ('you@proofandbatter.com', 'Your Name', 'studio_admin', true);
 
 That person then signs in at the dashboard and sets up two-factor.
 
-## Before the first client goes live (Phase 8)
+## File storage
 
-- Daily backups, plus a tested restore.
-- A real email provider and a sending domain.
-- Security review, and monitoring and alerts.
+Create a private bucket (Cloudflare R2 is the cheapest; AWS S3 and Backblaze B2 work the same way) and an access key limited to that bucket. Add the dashboard and portal URLs to the bucket's CORS rules for `PUT` with the `content-type` header, so browsers can upload straight to it. Turn on versioning or a 30-day delete rule, so a deleted file can be recovered.
+
+## Before the first client goes live
+
+Work through `docs/launch-checklist.md`. The parts done in Railway:
+
+- Turn on daily backups for the Postgres service (Backups tab), then run the full restore drill in `docs/operations.md`.
+- Add an outside uptime check on `https://<api>/api/health/ready`.
+- Set `PRIVACY_URL` and `TERMS_URL`. Until they are set, the studio gets a daily alert.

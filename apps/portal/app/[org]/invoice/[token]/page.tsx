@@ -143,7 +143,7 @@ function Invoice({ token }: { token: string }) {
             ))}
           </tbody>
         </table>
-        <dl style={{ margin: "16px 0 0" }}>
+        <div style={{ margin: "16px 0 0" }}>
           {v.discountCents > 0 && (
             <p style={{ margin: 0 }}>
               Subtotal {money(v.subtotalCents)} · discount −{money(v.discountCents)}
@@ -160,7 +160,7 @@ function Invoice({ token }: { token: string }) {
           {v.dueOn && v.status === "sent" && v.kind !== "estimate" && (
             <p style={{ margin: 0 }}>Due {day(v.dueOn)}</p>
           )}
-        </dl>
+        </div>
         {v.memo && <p style={{ marginBottom: 0 }}>{v.memo}</p>}
       </div>
       {note && (

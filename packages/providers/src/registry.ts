@@ -16,6 +16,7 @@ import {
   MemoryStorageProvider,
   type StorageProvider,
 } from "./storage.js";
+import { S3StorageProvider } from "./s3.js";
 import {
   GoogleCalendarProvider,
   MemoryCalendarProvider,
@@ -132,12 +133,25 @@ export function paymentsFrom(env: Record<string, string | undefined>): PaymentsP
   return unknown("PAYMENTS_PROVIDER", kind);
 }
 
-function storageFrom(env: Record<string, string | undefined>): StorageProvider {
+export function storageFrom(env: Record<string, string | undefined>): StorageProvider {
   const kind = env.STORAGE_PROVIDER ?? (env.NODE_ENV === "test" ? "memory" : "local-disk");
   if (env.NODE_ENV === "production" && (kind === "memory" || kind === "local-disk")) {
     throw new Error(
-      "No production file storage is configured. Set STORAGE_PROVIDER once one is chosen.",
+      "No production file storage is configured. Set STORAGE_PROVIDER=s3 with S3_ENDPOINT, S3_REGION, S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY.",
     );
+  }
+  if (kind === "s3") {
+    const need = ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"];
+    const missing = need.filter((k) => !env[k]);
+    if (missing.length) throw new Error(`STORAGE_PROVIDER=s3 needs ${missing.join(", ")}.`);
+    return new S3StorageProvider({
+      endpoint: env.S3_ENDPOINT!,
+      region: env.S3_REGION || "auto",
+      bucket: env.S3_BUCKET!,
+      accessKeyId: env.S3_ACCESS_KEY_ID!,
+      secretAccessKey: env.S3_SECRET_ACCESS_KEY!,
+      pathStyle: env.S3_PATH_STYLE !== "false",
+    });
   }
   if (kind === "memory") return new MemoryStorageProvider(env.STORAGE_SIGNING_SECRET);
   if (kind === "local-disk")

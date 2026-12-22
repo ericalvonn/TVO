@@ -262,7 +262,13 @@ async function importItems(tx: Tx, orgId: string, userId: string, text: string, 
 }
 
 /** Every table that holds the organization's own data, read under row-level security. */
-const EXPORT_TABLES = [
+/**
+ * Every table that holds an organization's records goes in its handover
+ * export. A test checks this list against the database, so a new table can't
+ * be left out by accident.
+ */
+export const EXPORT_TABLES = [
+  // Profile, contacts and requests
   "operating_profiles",
   "contacts",
   "contact_relationships",
@@ -280,8 +286,75 @@ const EXPORT_TABLES = [
   "files",
   "service_requests",
   "studio_time_entries",
+  "tasks",
+  "roadmap_items",
+  "diagnostics",
+  // Booking and events
+  "services",
+  "service_staff",
+  "availability_rules",
+  "blackout_dates",
+  "appointments",
+  "calendar_connections",
+  "events",
+  "registrations",
+  "event_participants",
+  // Communication
+  "consents",
+  "templates",
+  "campaigns",
+  "campaign_sends",
+  "message_threads",
+  "messages",
+  "email_events",
+  "email_suppressions",
+  "sms_registrations",
+  "sms_messages",
+  "automation_recipes",
+  "report_snapshots",
+  // The Proof Room
+  "evidence_items",
+  "evidence_links",
+  "portfolios",
+  "portfolio_items",
+  "requirements",
+  "applications",
+  "responses",
+  "credit_profiles",
+  "tradelines",
+  // Money
+  "subscriptions",
+  "billing_invoices",
+  "billing_invoice_lines",
+  "payment_records",
+  "processor_accounts",
+  "invoices",
+  "invoice_lines",
+  "payments",
+  "donations",
+  "recurring_donations",
+  // Access history
+  "support_sessions",
   "audit_log",
 ] as const;
+
+/** Tables with an org_id that stay out, and why. */
+export const EXPORT_EXCLUDED: Record<string, string> = {
+  memberships: "exported as people, with names and emails instead of user ids",
+  jobs: "the platform's internal work queue",
+  calendar_busy_blocks: "a cached copy of busy times from their own calendar",
+};
+
+/** Columns that are keys to something (links, inboxes, calendars), not records. */
+const EXPORT_STRIP = new Set([
+  "manage_token_enc",
+  "manage_token_hash",
+  "tokens_encrypted",
+  "unsubscribe_token_hash",
+  "confirm_token_hash",
+  "reply_key",
+  "dedupe_key",
+]);
 
 export function transferRoutes(app: FastifyInstance, s: Deps) {
   app.post<{ Params: { slug: string; kind: string }; Querystring: { dryRun?: string } }>(
@@ -329,12 +402,24 @@ export function transferRoutes(app: FastifyInstance, s: Deps) {
         .select(["u.email", "u.name", "m.role", "m.status", "m.created_at"])
         .where("m.org_id", "=", org.id)
         .execute()) as Record<string, unknown>[];
+      // Named columns: the keys in EXPORT_STRIP aren't readable by the API at all.
+      const cols = new Map(
+        (
+          await sql<{ t: string; cols: string[] }>`
+            SELECT table_name::text AS t, array_agg(column_name::text ORDER BY ordinal_position) AS cols
+            FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = ANY(${[...EXPORT_TABLES]}::text[])
+            GROUP BY table_name`.execute(tx)
+        ).rows.map((r) => [r.t, r.cols.filter((c) => !EXPORT_STRIP.has(c))]),
+      );
       for (const t of EXPORT_TABLES) {
-        data[t] = (
-          await sql<
-            Record<string, unknown>
-          >`SELECT * FROM ${sql.table(t)} WHERE org_id = ${org.id}::uuid`.execute(tx)
-        ).rows;
+        const list = cols.get(t) ?? [];
+        data[t] = list.length
+          ? (
+              await sql<Record<string, unknown>>`SELECT ${sql.join(list.map((c) => sql.ref(c)))}
+                FROM ${sql.table(t)} WHERE org_id = ${org.id}::uuid`.execute(tx)
+            ).rows
+          : [];
       }
       const files: { name: string; data: Uint8Array | string }[] = [];
       for (const f of data.files as {

@@ -116,7 +116,7 @@ export function BlockEditor({
                 className="pb-button pb-button--quiet"
                 disabled={i === 0}
                 onClick={() => move(i, -1)}
-                aria-label={`Move block ${i + 1} up`}
+                aria-label={`Move up: block ${i + 1}`}
               >
                 Move up
               </button>
@@ -125,7 +125,7 @@ export function BlockEditor({
                 className="pb-button pb-button--quiet"
                 disabled={i === blocks.length - 1}
                 onClick={() => move(i, 1)}
-                aria-label={`Move block ${i + 1} down`}
+                aria-label={`Move down: block ${i + 1}`}
               >
                 Move down
               </button>
@@ -133,7 +133,7 @@ export function BlockEditor({
                 type="button"
                 className="pb-button pb-button--quiet"
                 onClick={() => onChange(blocks.filter((_, j) => j !== i))}
-                aria-label={`Remove block ${i + 1}`}
+                aria-label={`Remove: block ${i + 1}`}
               >
                 Remove
               </button>

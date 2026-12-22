@@ -56,7 +56,7 @@ export default function SignIn({ params }: { params: Promise<{ org: string }> })
               <button
                 className="pb-button pb-button--accent"
                 type="submit"
-                disabled={state === "sending" || !email}
+                disabled={state === "sending"}
               >
                 {state === "sending" ? "Sending…" : "Email me a sign-in link"}
               </button>

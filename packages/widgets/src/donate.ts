@@ -44,6 +44,23 @@
   function font(v: string | undefined, fallback: string): string {
     return v && /^[A-Za-z0-9 -]{1,60}$/.test(v) ? `"${v}", ${fallback}` : fallback;
   }
+  /** A privacy policy link under the widget, when one is set (https only). */
+  function privacyLink(root: ShadowRoot, b: Record<string, string>) {
+    const url = b.privacyUrl;
+    if (!url || !/^https:\/\/[^\s"'<>]+$/.test(url) || root.querySelector(".pb-privacy")) return;
+    const p = document.createElement("p");
+    p.className = "pb-privacy";
+    p.setAttribute("style", "margin:8px 0 0;font-size:0.875rem");
+    const a = document.createElement("a");
+    a.href = url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.textContent = "Privacy policy";
+    a.setAttribute("style", "color:inherit;display:inline-block;min-height:44px;line-height:44px");
+    p.appendChild(a);
+    root.appendChild(p);
+  }
+
   function css(b: Record<string, string>): string {
     const ink = color(b.ink, "#16130F");
     const paper = color(b.paper, "#FBFAF7");
@@ -147,6 +164,7 @@ a { color: var(--link); }
 
     function render(p: Profile) {
       style.textContent = css(p.branding || {}) + EXTRA;
+      privacyLink(root, p.branding || {});
       wrap.textContent = "";
       wrap.appendChild(el("h2", {}, heading));
       if (!p.accepting) {

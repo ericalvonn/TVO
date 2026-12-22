@@ -16,6 +16,8 @@ export interface BrandTokens {
   fontDisplay: string;
   fontBody: string;
   logoUrl?: string;
+  /** The organization's own privacy policy, linked under its widgets and portal. */
+  privacyUrl?: string;
 }
 
 export interface BrandIssue {
@@ -70,6 +72,12 @@ export function validateBrand(input: Record<string, unknown>): {
     if (typeof v !== "string" || !/^https:\/\/[^\s"'<>]+$/.test(v))
       issues.push({ field: "logoUrl", message: "logoUrl must be an https address." });
     else brand.logoUrl = v;
+  }
+  if (input.privacyUrl !== undefined && input.privacyUrl !== "") {
+    const v = input.privacyUrl;
+    if (typeof v !== "string" || !/^https:\/\/[^\s"'<>]+$/.test(v) || v.length > 300)
+      issues.push({ field: "privacyUrl", message: "privacyUrl must be an https address." });
+    else brand.privacyUrl = v;
   }
   if (issues.length) return { brand, issues };
 

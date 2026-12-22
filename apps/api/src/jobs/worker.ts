@@ -131,6 +131,7 @@ export class JobWorker {
 
   /** Queues due calendar syncs, then works through due jobs. Returns how many ran. */
   async runOnce(max = 100): Promise<number> {
+    const started = Date.now();
     await this.tx(async (tx) => {
       await sql`SELECT app.enqueue_calendar_syncs(${this.opts.syncEveryMinutes})`.execute(tx);
       await sql`SELECT app.enqueue_proof_room_daily()`.execute(tx);
@@ -166,6 +167,12 @@ export class JobWorker {
         done++;
       }
     }
+    // The monitor alerts when no worker has checked in for ten minutes.
+    await this.tx((tx) =>
+      sql`SELECT app.worker_beat(${this.name}, ${JSON.stringify({ jobs: done, ms: Date.now() - started })}::jsonb)`.execute(
+        tx,
+      ),
+    );
     return done;
   }
 

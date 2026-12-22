@@ -53,6 +53,23 @@
   function font(v: string | undefined, fallback: string): string {
     return v && /^[A-Za-z0-9 -]{1,60}$/.test(v) ? `"${v}", ${fallback}` : fallback;
   }
+  /** A privacy policy link under the widget, when one is set (https only). */
+  function privacyLink(root: ShadowRoot, b: Record<string, string>) {
+    const url = b.privacyUrl;
+    if (!url || !/^https:\/\/[^\s"'<>]+$/.test(url) || root.querySelector(".pb-privacy")) return;
+    const p = document.createElement("p");
+    p.className = "pb-privacy";
+    p.setAttribute("style", "margin:8px 0 0;font-size:0.875rem");
+    const a = document.createElement("a");
+    a.href = url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.textContent = "Privacy policy";
+    a.setAttribute("style", "color:inherit;display:inline-block;min-height:44px;line-height:44px");
+    p.appendChild(a);
+    root.appendChild(p);
+  }
+
   function css(b: Record<string, string>): string {
     const ink = color(b.ink, "#16130F");
     const paper = color(b.paper, "#FBFAF7");
@@ -149,6 +166,7 @@ a { color: var(--link); }
       .then((data) => {
         const style = el("style");
         style.textContent = css(data.org.branding || {});
+        privacyLink(root, data.org.branding || {});
         root.insertBefore(style, wrap);
         const services = only ? data.services.filter((s) => s.slug === only) : data.services;
         if (!services.length)
@@ -273,9 +291,10 @@ a { color: var(--link); }
             const b = el("button", {
               type: "button",
               class: "day",
-              "aria-label": `${p.long}, ${times.length} open ${times.length === 1 ? "time" : "times"}`,
+              "aria-label": `${p.weekday} ${p.day}: ${p.long}, ${times.length} open ${times.length === 1 ? "time" : "times"}`,
             });
-            b.appendChild(document.createTextNode(p.weekday));
+            // The space keeps the visible text ("Tue 22") inside the spoken name.
+            b.appendChild(document.createTextNode(`${p.weekday} `));
             b.appendChild(el("small", {}, p.day));
             b.addEventListener("click", () =>
               pickTime(data, s, times, k, () => pickDate(data, s, offset, back)),

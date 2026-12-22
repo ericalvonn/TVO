@@ -139,14 +139,14 @@ function Templates() {
                   type="button"
                   className="pb-button pb-button--quiet"
                   onClick={() => setEditing(t)}
-                  aria-label={`Edit ${t.name}`}
+                  aria-label={`Edit: ${t.name}`}
                 >
                   Edit
                 </button>
                 <button
                   type="button"
                   className="pb-button pb-button--quiet"
-                  aria-label={`Archive ${t.name}`}
+                  aria-label={`Archive: ${t.name}`}
                   disabled={act.busy}
                   onClick={() =>
                     void act.run(async () => {

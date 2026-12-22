@@ -390,3 +390,28 @@ The auth library keeps its per-IP rate limits in the database, and test files re
 - **Seed:** Magnolia's registration is approved (number (713) 555-0100), Bayou's brand is submitted, and Chris and Dana have agreed to texts with last month's reminders priced. The seeded reports for Northside and Crumb & Copper are mostly zeros, because the seed's records are dated today.
 - **Deviation: the general automation engine stays post-launch**, as the document says; only the four built-in recipes exist.
 - **Test fix:** API tests that change shared seed data (a plan, form rate limits) now put it back, because test files share one database and their order varies.
+
+## Phase 8 — Launch readiness
+
+### 2026-12-22 — Approved plan and choices
+
+- **File storage is any S3-compatible bucket, without an SDK** (Cloudflare R2, AWS S3, Backblaze B2): requests are signed with AWS Signature Version 4 using Node's crypto, checked against AWS's published examples. Uploads go straight from the browser with a presigned PUT; downloads are presigned GETs of at most an hour.
+- **Monitoring is built in, plus an outside uptime checker**, with no new dependency: a readiness check (database, worker, stuck jobs), a studio System health page, and alert emails to studio admins.
+- **Accessibility: `@axe-core/playwright` as a development dependency only**, run by `scripts/a11y-audit.cjs` at 390px and desktop, with a manual keyboard and screen-reader pass.
+- **Legal pages: links, plus an outline for the attorney.** `PRIVACY_URL` and `TERMS_URL` are linked from every footer, sign-in screen, the portal and every widget, and launch is blocked (a daily alert in production) until both are set. `docs/data-inventory.md` lists what's collected, where, by whom and for how long; it is not legal text and is never shown to users.
+
+### 2026-12-22 — Decisions made while building
+
+- **Data model: monitoring tables** `system_heartbeats` (one row per worker) and `system_events` (rejected webhooks, server errors, alerts sent, restore tests), part of the approved monitoring choice. They hold no client records. They are walled off from the API's database role entirely; only functions that check the caller (worker or studio admin) read or write them. Events are capped at 500 per source an hour and kept 90 days.
+- **Thresholds**: the worker is "stopped" after 10 minutes without a check-in; jobs are "late" after 15 minutes and "stuck" (readiness fails) after 30; alerts fire for 5 rejected webhooks from one provider, or 5 server errors, in an hour; a restore test is due every 35 days. Each problem is emailed at most once an hour. Readiness ignores the worker for 10 minutes after the API starts.
+- **The restore drill** dumps the live database, restores it into a scratch database on the same server, compares migrations, functions, row counts, row security and policies, and checks the walls as `app_user`. A second command checks a copy restored from Railway's backups. Passing either records a restore test.
+- **Export completeness**: the full export now covers all 64 client tables. A test lists every table with an `org_id` and fails if one is neither exported nor excluded with a reason. Excluded: memberships (exported as people), background jobs, and calendar busy times (copied from the person's own calendar). Token and secret columns are left out of the file.
+- **Every non-public API route refuses visitors with no session before anything else runs**, so validation answers never reveal a route's shape. The public routes are one list, each with its reason, and a test walks every route.
+- **Signed-in changes must carry an `Origin` of the dashboard or portal** (cross-site request forgery), in addition to `SameSite=Lax` cookies. Reading is unaffected.
+- **Least data, API-wide**: every text field in requests to organization, workspace, portal, public, studio and account routes is checked for Social Security, bank and card numbers, and refused with the same plain reason. Fields that are ids, codes, tokens, URLs and the DUNS number are skipped. Form answers report the question's name, as the form shows it.
+- **Organizations can link their own privacy policy** (`privacyUrl` in branding, https only, set by the studio). It appears first under their widgets and in their portal.
+- **Owners' activity log**: owners (and studio admins) can read their organization's audit log in the workspace. It already existed in the API; Phase 8 adds the screen and plain names for every action.
+- **Download links always download** (`response-content-disposition: attachment`), so a file can't be opened as a web page from the storage address.
+- **Performance indexes** (migration 0014): 23 indexes for lookups from a record to its children that had none, found by checking every foreign key. Columns that only record who did something aren't indexed.
+- **Deviation: the content security policy has no `script-src`.** Next.js's scripts would need nonces on every page (making each page dynamic) or `'unsafe-inline'`, which adds little. It does stop framing, plugins, other form targets and base-URL changes. React escapes what it shows and no page inserts raw HTML.
+- **Deviation: no outside penetration test** before launch; recommended within the first year.

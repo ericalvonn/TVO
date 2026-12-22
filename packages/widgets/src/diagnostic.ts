@@ -93,6 +93,23 @@ button.quiet { background: transparent; color: var(--accent); text-decoration: u
     return n;
   }
 
+  /** A privacy policy link under the widget, when one is set (https only). */
+  function privacyLink(root: ShadowRoot, b: Record<string, string>) {
+    const url = b.privacyUrl;
+    if (!url || !/^https:\/\/[^\s"'<>]+$/.test(url) || root.querySelector(".pb-privacy")) return;
+    const p = document.createElement("p");
+    p.className = "pb-privacy";
+    p.setAttribute("style", "margin:8px 0 0;font-size:0.875rem");
+    const a = document.createElement("a");
+    a.href = url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.textContent = "Privacy policy";
+    a.setAttribute("style", "color:inherit;display:inline-block;min-height:44px;line-height:44px");
+    p.appendChild(a);
+    root.appendChild(p);
+  }
+
   function mount(host: HTMLElement) {
     const api = (host.getAttribute("data-api") || defaultApi).replace(/\/$/, "");
     const fixedType = host.getAttribute("data-type");
@@ -103,6 +120,12 @@ button.quiet { background: transparent; color: var(--accent); text-decoration: u
     root.appendChild(style);
     const wrap = el("div", { class: "pb" });
     root.appendChild(wrap);
+    fetch(`${api}/api/public/legal`, { credentials: "omit" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((l: { privacyUrl: string | null } | null) => {
+        if (l?.privacyUrl) privacyLink(root, { privacyUrl: l.privacyUrl });
+      })
+      .catch(() => undefined);
 
     let info: Info | null = null;
     let type = fixedType === "nonprofit" ? "nonprofit" : "business";
