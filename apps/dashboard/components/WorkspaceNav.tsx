@@ -42,12 +42,19 @@ export function WorkspaceHeader({
       ? [{ href: `${base}/proof`, label: "Proof Room" }]
       : []),
     ...(has("email_campaigns") && manage ? [{ href: `${base}/campaigns`, label: "Email" }] : []),
+    ...(has("invoices") && manage ? [{ href: `${base}/invoices`, label: "Invoices" }] : []),
+    ...(has("donations") && info.org.type === "nonprofit" && manage
+      ? [{ href: `${base}/donations`, label: "Gifts" }]
+      : []),
     ...(has("booking") && bookable ? [{ href: `${base}/booking`, label: "Booking setup" }] : []),
     ...(manage
       ? [
           { href: `${base}/studio-work`, label: "Studio work" },
           { href: `${base}/settings`, label: "Settings" },
           { href: `${base}/people`, label: "People" },
+          ...(info.myRole === "owner" || isStudioAdmin
+            ? [{ href: `${base}/billing`, label: "Billing" }]
+            : []),
         ]
       : []),
   ];

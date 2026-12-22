@@ -1016,7 +1016,7 @@ CREATE FUNCTION app.invoice_public(p_id uuid) RETURNS jsonb
       'id', i.id, 'orgId', o.id, 'orgName', o.name, 'orgSlug', o.slug, 'branding', o.branding,
       'kind', i.kind, 'number', i.number, 'title', i.title, 'memo', i.memo, 'status', i.status,
       'discountPercent', i.discount_percent, 'subtotalCents', i.subtotal_cents, 'discountCents', i.discount_cents,
-      'totalCents', i.total_cents, 'amountPaidCents', i.amount_paid_cents, 'issuedOn', i.issued_on, 'dueOn', i.due_on,
+      'totalCents', i.total_cents, 'amountPaidCents', i.amount_paid_cents, 'issuedOn', i.issued_on, 'dueOn', i.due_on, 'paidAt', i.paid_at,
       'customerName', btrim(c.first_name || ' ' || c.last_name), 'customerEmail', c.email,
       'canPay', i.status = 'sent' AND i.kind <> 'estimate' AND EXISTS (
         SELECT 1 FROM public.processor_accounts a WHERE a.org_id = o.id AND a.status = 'active' AND a.charges_enabled),

@@ -39,7 +39,7 @@ const token = () => {
 async function openSlots(s: Scenario, org: string, service: string, fromDays = 0, toDays = 14) {
   const r = await s.as<{ r: { slots: string[] } }>(
     { user: null },
-    `SELECT app.public_slots($1, $2, current_date + $3::integer, current_date + $4::integer) AS r`,
+    `SELECT app.public_slots($1, $2, (now() AT TIME ZONE 'America/Chicago')::date + $3::integer, (now() AT TIME ZONE 'America/Chicago')::date + $4::integer) AS r`,
     [org, service, fromDays, toDays],
   );
   return first<{ r: { slots: string[] } }>(r).r.slots;

@@ -35,7 +35,7 @@ export function Widget({
   name,
   attrs,
 }: {
-  name: "booking" | "events";
+  name: "booking" | "events" | "donate";
   attrs: Record<string, string | undefined>;
 }) {
   const host = useRef<HTMLDivElement>(null);

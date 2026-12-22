@@ -1429,7 +1429,8 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
       reply.header("content-type", "text/html; charset=utf-8");
       reply.header(
         "content-security-policy",
-        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'",
+        // The form redirects back to the dashboard or portal once paid, so those may follow it.
+        `default-src 'none'; style-src 'unsafe-inline'; form-action 'self' ${new URL(s.config.DASHBOARD_URL).origin} ${new URL(s.config.PORTAL_URL).origin}`,
       );
       return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Test checkout</title><style>body{font:16px/1.5 system-ui,sans-serif;background:#FBFAF7;color:#16130F;max-width:28rem;margin:2rem auto;padding:0 1rem}
@@ -1449,10 +1450,22 @@ button:focus-visible,a:focus-visible{outline:3px solid #16130F;outline-offset:2p
       scope.post<{ Params: { id: string } }>("/api/dev/pay/:id/complete", async (req, reply) => {
         const link = mem.links.get(req.params.id);
         if (!link) throw new ApiError(404, "not_found");
-        const body = mem.complete(req.params.id);
-        await handlePaymentEvent(
-          await payments.parseWebhook(body, { "x-memory-signature": "valid" }),
-        );
+        const sign = { "x-memory-signature": "valid" };
+        const ev = await payments.parseWebhook(mem.complete(req.params.id), sign);
+        await handlePaymentEvent(ev);
+        // A real processor follows a new monthly gift with its first month's charge.
+        if (ev.type === "recurring.started")
+          await handlePaymentEvent(
+            await payments.parseWebhook(
+              JSON.stringify({
+                type: "recurring.charged",
+                recurringRef: ev.recurringRef,
+                chargeRef: `${ev.recurringRef}_1`,
+                amountCents: link.amountCents,
+              }),
+              sign,
+            ),
+          );
         s.kickJobs?.();
         return reply.redirect(link.successUrl, 303);
       });

@@ -476,9 +476,9 @@ export function formRoutes(app: FastifyInstance, s: Deps) {
     },
   );
 
-  // The embeddable widgets: request forms, booking, events, newsletter sign-up and the diagnostic.
+  // The embeddable widgets: request forms, booking, events, newsletter sign-up, the diagnostic and gifts.
   const widgets = new Map<string, Promise<string | null>>();
-  for (const name of ["request", "booking", "events", "newsletter", "diagnostic"]) {
+  for (const name of ["request", "booking", "events", "newsletter", "diagnostic", "donate"]) {
     app.get(`/widgets/${name}.js`, async (_req, reply) => {
       if (!widgets.has(name))
         widgets.set(

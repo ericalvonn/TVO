@@ -2,7 +2,7 @@
 
 The platform behind Proof & Batter: a studio admin, an organization workspace, a member/customer portal and embeddable website widgets, on one API and one Postgres database with walls between organizations.
 
-Build status: **Phase 5 (The Proof Room)** is complete. See `DECISIONS.md` for every decision and why.
+Build status: **Phase 6 (Money)** is complete. See `DECISIONS.md` for every decision and why.
 
 ## Layout
 
@@ -56,6 +56,9 @@ Each organization pastes one snippet into its site. The API serves the scripts; 
 
 <div data-pb-newsletter data-org="ORG" data-heading="Stay in the loop (optional)"></div>
 <script src="https://API_HOST/widgets/newsletter.js" async></script>
+
+<div data-pb-donate data-org="ORG" data-heading="Give a gift (optional)"></div>
+<script src="https://API_HOST/widgets/donate.js" async></script>
 ```
 
 The diagnostic goes on the studio's own site. It needs no organization, and runs only on origins in the studio organization's `widget_origins` (`STUDIO_SLUG`, default `proof-and-batter`):
@@ -88,6 +91,14 @@ Owners and managers keep results, documents, permits, insurance and stories in a
 An application holds a funder's or buyer's pasted checklist and questions. The checklist shows what's ready, expiring before the due date, or missing, with suggestions from the vault. For each question, Guide me gives tips and matching evidence; Assist me drafts from the vault only, and any sentence without a source, or with a number the vault doesn't hold, is dropped before anyone sees it. Nothing leaves draft until an owner or manager approves it, and approved answers download as a PDF with numbered sources. Drafts use Claude when `ANTHROPIC_API_KEY` is set (`RESPONSE_MODEL` to change the model); otherwise development uses a test drafter and production turns drafting off.
 
 On the Managed plan, portfolios download as a branded PDF and Handle it for me sends a whole application to the studio (one a quarter included). The business credit tracker records the D-U-N-S number, bureau file status, scores the client types in, and supplier accounts, with progress toward three reporting accounts from two suppliers. We never pull credit.
+
+## Money
+
+**Proof & Batter's billing.** Studio admins start and change each organization's subscription under Studio → organization → Billing: plan, term (12-month, 6-month with a $500 setup fee, month to month with the website paid upfront, or a 3-month minimum), monthly or annual (pay 10 months, get 12), founding rate with an end date, coupon (`NONPROFIT10`: 10% off), and extra users at $10 a month beyond five. The plan switches the organization's modules the moment it changes. A daily billing run issues invoices, emails the owner a pay link, and ends cancelled plans. Cancelling early invoices the unpaid share of the included website ($3,000 for 5 pages, $6,000 for 10), spread evenly over the term. Extra studio time is billed at $100 an hour only when approved in writing. Owners see and pay their invoices under Billing; each one keeps a due, paid and days-early-or-late record.
+
+**Client invoices and gifts.** Owners connect their own payment account under Billing → taking payments (Stripe Connect Standard), so customers' and donors' money goes straight to them; Proof & Batter never holds it. Owners and managers write invoices and estimates; sending one emails the customer a signed link where they can see it, pay it, or accept the estimate. An accepted estimate becomes an invoice, with an optional deposit invoice. Nonprofits take one-time and monthly gifts through the donation widget or their portal giving page, and record checks and cash; every gift gets a numbered receipt by email. Nothing is marked paid until the processor's signed webhook says so. Members see their invoices, receipts and gift history in the portal.
+
+Set `PAYMENTS_PROVIDER=stripe`, `STRIPE_SECRET_KEY`, and `STRIPE_WEBHOOK_SECRET` (comma-separate the platform endpoint's and the Connect endpoint's secrets). Point both Stripe webhook endpoints at `https://API_HOST/api/webhooks/payments`, with these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `invoice.paid`, `customer.subscription.deleted` and `account.updated`. In development an in-memory processor stands in, with a test checkout page that charges nothing.
 
 ## Checks
 

@@ -418,3 +418,33 @@ a {
   outline: 3px solid var(--pb-orange-dark, #b4470c);
   outline-offset: -3px;
 }
+
+/* Phase 6: money */
+.pb-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+}
+.pb-facts dt {
+  font-weight: 700;
+}
+.pb-facts dd {
+  margin: 0;
+}
+@media (max-width: 480px) {
+  .pb-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pb-facts dd {
+    margin-bottom: 6px;
+  }
+}
+.pb-stat {
+  font-family: var(--pb-font-display, Georgia, serif);
+  font-size: 1.75rem;
+  margin: 0;
+}
+.pb-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

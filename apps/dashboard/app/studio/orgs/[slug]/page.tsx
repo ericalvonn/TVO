@@ -9,6 +9,8 @@ import { Alert, Field, Select, formatDate } from "@/components/ui";
 import { api, ApiFailure } from "@/lib/api";
 import { SessionGate } from "@/lib/session";
 import { StudioOrgExtras } from "@/components/StudioOrgExtras";
+import { StudioBilling } from "@/components/StudioBilling";
+import type { StudioBilling as BillingData } from "@/lib/money";
 
 interface Detail {
   org: {
@@ -66,8 +68,19 @@ function OrgDetail({ slug }: { slug: string }) {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [message, setMessage] = useState<{ kind: "error" | "success"; text: string } | null>(null);
   const [reason, setReason] = useState("");
+  const [billing, setBilling] = useState<BillingData | null>(null);
 
-  const load = useCallback(() => api<Detail>(`/api/studio/orgs/${slug}`).then(setD), [slug]);
+  const loadBilling = useCallback(
+    () => api<BillingData>(`/api/studio/orgs/${slug}/billing`).then(setBilling),
+    [slug],
+  );
+  const load = useCallback(
+    () =>
+      Promise.all([api<Detail>(`/api/studio/orgs/${slug}`).then(setD), loadBilling()]).then(
+        () => {},
+      ),
+    [slug, loadBilling],
+  );
   useEffect(() => {
     void load();
     api<Plan[]>("/api/studio/plans").then(setPlans);
@@ -96,6 +109,7 @@ function OrgDetail({ slug }: { slug: string }) {
         <p role="status">Loading…</p>
       </Shell>
     );
+  const liveSub = !!billing?.subscription && billing.subscription.status !== "ended";
   const planModules = new Set(plans.find((p) => p.code === d.org.planCode)?.modules ?? []);
 
   const toggleModule = (key: string, on: boolean) => {
@@ -139,6 +153,8 @@ function OrgDetail({ slug }: { slug: string }) {
           <Select
             label="Plan"
             value={d.org.planCode ?? ""}
+            disabled={liveSub}
+            hint={liveSub ? "Set by their subscription. Change it under Billing." : undefined}
             onChange={(e) =>
               void patch(
                 { planCode: e.target.value || null },
@@ -222,6 +238,16 @@ function OrgDetail({ slug }: { slug: string }) {
         hasSupport={d.support !== null}
         onSaved={() => void load()}
       />
+
+      {billing && (
+        <StudioBilling
+          slug={slug}
+          data={billing}
+          reload={async () => {
+            await load();
+          }}
+        />
+      )}
 
       <section className="pb-stack" aria-labelledby="modules-h" style={{ marginTop: 32 }}>
         <h2 id="modules-h">Modules</h2>

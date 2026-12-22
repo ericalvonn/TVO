@@ -292,6 +292,60 @@ export function workspaceRoutes(app: FastifyInstance, s: Deps) {
         }
       }
 
+      // Money: payments recorded this week, invoices past due, and Proof & Batter's own bill.
+      if (manage) {
+        const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+        const paidWeek = await sql<{ n: string; cents: string | null }>`
+          SELECT count(*) AS n, sum(amount_cents) AS cents FROM payments
+          WHERE org_id = ${org.id}::uuid AND status = 'succeeded' AND purpose IN ('invoice', 'donation')
+            AND succeeded_at > ${weekAgo}`.execute(tx);
+        const nPaid = Number(paidWeek.rows[0]?.n ?? 0);
+        if (nPaid)
+          handled.push({
+            title: `Recorded ${nPaid} online ${nPaid === 1 ? "payment" : "payments"}, ${money(Number(paidWeek.rows[0]!.cents ?? 0))} in all`,
+            detail: "Each payer got a receipt by email.",
+          });
+        const late = await sql<{ n: string; cents: string | null }>`
+          SELECT count(*) AS n, sum(total_cents - amount_paid_cents) AS cents FROM invoices
+          WHERE org_id = ${org.id}::uuid AND status = 'sent' AND kind <> 'estimate' AND due_on < ${today}::date`.execute(
+          tx,
+        );
+        const nLate = Number(late.rows[0]?.n ?? 0);
+        if (nLate)
+          decisions.push({
+            kind: "invoices_overdue",
+            title: `${nLate} ${nLate === 1 ? "invoice is" : "invoices are"} past due, ${money(Number(late.rows[0]!.cents ?? 0))}`,
+            detail: "Send a friendly reminder with the link, or call them.",
+            href: "invoices?status=open",
+          });
+        if (role === "owner") {
+          const bill = await tx
+            .selectFrom("billing_invoices")
+            .select([
+              "number",
+              "total_cents",
+              sql<string>`to_char(due_on, 'YYYY-MM-DD')`.as("due_on"),
+            ])
+            .where("org_id", "=", org.id)
+            .where("status", "=", "open")
+            .orderBy("due_on")
+            .execute();
+          if (bill.length)
+            decisions.push({
+              kind: "pay_billing",
+              title:
+                bill.length === 1
+                  ? `Pay Proof & Batter invoice ${bill[0]!.number}, ${money(bill[0]!.total_cents)}`
+                  : `Pay ${bill.length} Proof & Batter invoices, ${money(bill.reduce((t, b) => t + b.total_cents, 0))}`,
+              detail:
+                bill[0]!.due_on < today
+                  ? `Past due since ${longDate(bill[0]!.due_on)}.`
+                  : `Due ${longDate(bill[0]!.due_on)}.`,
+              href: "billing",
+            });
+        }
+      }
+
       // Next best step: the approved roadmap first, then guidance from the profile.
       if (manage) {
         const tasks = await tx

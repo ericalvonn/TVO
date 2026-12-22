@@ -344,3 +344,21 @@ The auth library keeps its per-IP rate limits in the database, and test files re
 - **Client money goes straight to the client's own processor account** (Stripe Connect Standard). Proof & Batter never holds or pays out client money; it only creates hosted payment pages on the client's account and records what the processor reports.
 - **Proof & Batter bills organizations from its own ledger.** Subscriptions, founding rates, coupons, terms and cancellation balances live in our database; the worker issues each month's invoice with a hosted pay link (autopay later). Every one of those invoices gets a `payment_records` row (due, paid, days early or late) for future credit reporting.
 - **Data model approved**, beyond the document's tables: `billing_invoices` and `billing_invoice_lines` (Proof & Batter's invoices to organizations), `coupons` as data, and `processor_accounts` (each organization's connected account and its status). Estimates and deposits are kinds of client invoice. Annual billing (pay 10 months, get 12) and extra users at $10 a month are subscription fields.
+
+### 2026-12-22 — Decisions made while building
+
+- **Foundation includes invoices and donations.** The document puts invoices, estimates and donations under Money without tying them to a plan; every plan from Foundation up can bill its customers or take gifts, since the money goes to the client's own account. Donations also require a nonprofit.
+- **A coupon stacks on a founding rate**: the nonprofit 10% comes off whatever monthly price applies that month. Northside's founding $597 becomes $537.30.
+- **Annual billing is offered only on the 12-month term**, where "pay 10 months, get 12" lines up with the term.
+- **The plan follows the subscription.** Once an organization has a live subscription, the studio's old plan picker is locked (the API answers 409) and plan changes go through Billing, so modules and invoices can't disagree. Organizations without a subscription keep the plain picker.
+- **Customers get a signed link, not a checkout link, by email.** Processor checkout pages expire within a day; the signed link (invoice id plus an HMAC) opens a page that always shows the current state and makes a fresh checkout when they choose to pay. It never shows drafts or the customer's email.
+- **Giving an email for a receipt records a service consent** (source "donation"), so receipts and gift records follow the consent rule without signing anyone up for news.
+- **Receipts and billing emails are jobs**, enqueued in the same transaction as the payment they confirm, so a crash can't record a payment without its receipt. Minors are never emailed.
+- **Refunds are recorded only when full**, from the processor's event. Partial refunds stay with the processor's dashboard for now.
+- **The worker flag is checked NULL-safely.** In a fresh database session `current_setting('app.job_worker', true)` is NULL, and `NOT (x OR NULL)` let a manager see a price. Every check now uses `IS NOT DISTINCT FROM 'on'`; a regression test covers it.
+- **A development-only test checkout page** (`/api/dev/pay/:id`) stands in for Stripe's hosted page with the in-memory processor. It goes through the same handler as the webhook and, for monthly gifts, sends the first month's charge as Stripe does. It isn't registered in production or with Stripe.
+- **Studio staff connect a payment account only with support access**, matching the database rule; owners do it themselves.
+- **Seed billing is backdated** so each seeded organization has a realistic record: Northside two paid invoices and one past due, Crumb & Copper one paid and one open, a sent estimate, and gifts with receipts.
+- **Deviation: no offline payments on client invoices yet.** Invoices are paid online through the processor; a check or cash payment against an invoice can't be recorded yet (gifts can). Studio admins can mark a Proof & Batter invoice paid with a note.
+- **Money items join the briefing:** online payments recorded this week, client invoices past due, and the owner's open Proof & Batter invoice.
+- **Test fix outside the phase:** a Phase 2 open-times test counted days from the server's UTC date while the seed counts from the organization's local date, so it failed in the evening in Houston. It now uses the local date.

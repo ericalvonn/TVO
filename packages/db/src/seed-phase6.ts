@@ -229,6 +229,11 @@ export async function seedPhase6(c: Q): Promise<void> {
       [org, ref, by],
     );
   }
+  // Northside's donation page offers these funds.
+  await c.query(`UPDATE organizations SET settings = settings || $2::jsonb WHERE id = $1`, [
+    ns,
+    JSON.stringify({ donation_funds: ["Where it's needed most", "Food pantry", "Youth programs"] }),
+  ]);
 
   // Crumb & Copper's own invoices to Cam: one paid, one open, and an estimate awaiting an answer.
   const camC = await id(

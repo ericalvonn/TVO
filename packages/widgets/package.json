@@ -7,7 +7,8 @@
     "./booking.js": "./dist/booking.js",
     "./events.js": "./dist/events.js",
     "./newsletter.js": "./dist/newsletter.js",
-    "./diagnostic.js": "./dist/diagnostic.js"
+    "./diagnostic.js": "./dist/diagnostic.js",
+    "./donate.js": "./dist/donate.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

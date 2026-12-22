@@ -4,6 +4,7 @@ import Link from "next/link";
 import { use } from "react";
 import { NotConnected, PortalPage, usePortal, when } from "@/lib/portal";
 import { MyAppointments, MyRegistrations } from "@/lib/schedule-home";
+import { MyMoneySummary } from "@/lib/money-home";
 
 interface Home {
   people: { id: string; name: string; isMinor: boolean }[];
@@ -73,6 +74,7 @@ function HomeBody({
           </Link>
         </p>
       )}
+      <MyMoneySummary slug={slug} />
       <MyAppointments slug={slug} />
       <MyRegistrations slug={slug} />
       {data.forms.length > 0 && (
