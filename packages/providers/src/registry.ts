@@ -1,6 +1,11 @@
 import { ConsoleEmailProvider, MemoryEmailProvider, type EmailProvider } from "./email.js";
 import { ResendEmailProvider } from "./resend.js";
-import { MemorySmsProvider, type SmsProvider } from "./sms.js";
+import {
+  DisabledSmsProvider,
+  MemorySmsProvider,
+  TwilioSmsProvider,
+  type SmsProvider,
+} from "./sms.js";
 import {
   MemoryPaymentsProvider,
   StripePaymentsProvider,
@@ -54,7 +59,7 @@ export function createProviders(env: Record<string, string | undefined> = proces
           : unknown("EMAIL_PROVIDER", kind);
   return {
     email,
-    sms: new MemorySmsProvider(),
+    sms: smsFrom(env),
     payments: paymentsFrom(env),
     storage: storageFrom(env),
     calendars: createCalendars(env),
@@ -68,6 +73,30 @@ function resendFrom(env: Record<string, string | undefined>) {
   if (!env.EMAIL_FROM)
     throw new Error("EMAIL_PROVIDER=resend needs EMAIL_FROM (a verified sending address).");
   return new ResendEmailProvider({ apiKey: env.RESEND_API_KEY, from: env.EMAIL_FROM });
+}
+
+/**
+ * Twilio when SMS_PROVIDER=twilio (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN). The
+ * in-memory provider is for tests and development; production without one
+ * fails each text rather than drop it.
+ */
+export function smsFrom(env: Record<string, string | undefined>): SmsProvider {
+  const kind = env.SMS_PROVIDER ?? (env.NODE_ENV === "production" ? "none" : "memory");
+  if (kind === "memory") {
+    if (env.NODE_ENV === "production")
+      throw new Error("The test texting provider cannot be used in production.");
+    return new MemorySmsProvider();
+  }
+  if (kind === "none") return new DisabledSmsProvider();
+  if (kind === "twilio") {
+    if (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN)
+      throw new Error("SMS_PROVIDER=twilio needs TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN.");
+    return new TwilioSmsProvider({
+      accountSid: env.TWILIO_ACCOUNT_SID,
+      authToken: env.TWILIO_AUTH_TOKEN,
+    });
+  }
+  return unknown("SMS_PROVIDER", kind);
 }
 
 /**

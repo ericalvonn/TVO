@@ -118,6 +118,7 @@ export function bookingRoutes(app: FastifyInstance, s: Deps) {
     "/api/public/orgs/:slug/booking",
     "/api/public/orgs/:slug/booking/:service",
     "/api/public/orgs/:slug/booking/:service/slots",
+    "/api/public/orgs/:slug/booking/text-reminders",
   ])
     app.options<{ Params: { slug: string } }>(url, async (req, reply) => {
       await cors(req, reply, req.params.slug);
@@ -144,11 +145,40 @@ export function bookingRoutes(app: FastifyInstance, s: Deps) {
   app.get<{ Params: { slug: string } }>("/api/public/orgs/:slug/booking", async (req, reply) => {
     await cors(req, reply, req.params.slug);
     const r = await anon(req, (tx) =>
-      sql<{ r: unknown }>`SELECT app.public_booking(${req.params.slug}) AS r`.execute(tx),
+      sql<{
+        r: Record<string, unknown>;
+        texts: string | null;
+      }>`SELECT app.public_booking(${req.params.slug}) AS r, app.public_sms_wording(${req.params.slug}) AS texts`.execute(
+        tx,
+      ),
     );
     reply.header("cache-control", "public, max-age=60");
-    return r.rows[0]!.r;
+    // The exact words beside the "Text me reminders" box, when the organization can text.
+    return { ...r.rows[0]!.r, textWording: r.rows[0]!.texts };
   });
+
+  // Right after booking, the person can ask for reminders by text too. The
+  // manage token proves it's them; it works for 30 minutes after booking.
+  app.post<{ Params: { slug: string } }>(
+    "/api/public/orgs/:slug/booking/text-reminders",
+    async (req, reply) => {
+      await cors(req, reply, req.params.slug);
+      const b = z
+        .object({
+          token: tokenSchema,
+          phone: z.string().trim().min(7, "Enter a mobile number.").max(30),
+        })
+        .parse(req.body);
+      return anon(req, async (tx) => {
+        await throttle(tx, s, requestMeta(req).ip, `text-opt-in:${req.params.slug}`, 10);
+        return (
+          await sql<{
+            r: { phone: string };
+          }>`SELECT app.booking_text_opt_in(${hashToken(b.token)}, ${b.phone}) AS r`.execute(tx)
+        ).rows[0]!.r;
+      });
+    },
+  );
 
   app.get<{
     Params: { slug: string; service: string };

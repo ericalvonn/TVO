@@ -102,8 +102,20 @@ export function eventRoutes(app: FastifyInstance, s: Deps) {
   async function notify(kind: RegistrationMail, r: RegistrationJson, token?: string | null) {
     const t = token ?? openManageToken(s.encryptor, "registration", r.manageTokenEnc);
     const manage = manageUrl(s.config.PORTAL_URL, r.org.slug, "registration", t);
-    const msg = registrationEmail(kind, r, { from: s.config.EMAIL_FROM, manage });
+    const note =
+      kind === "registered" && r.status === "confirmed"
+        ? (
+            await withContext(s.db, { userId: null }, (tx) =>
+              sql<{
+                n: string | null;
+              }>`SELECT app.registration_note(${r.org.id}::uuid) AS n`.execute(tx),
+            )
+          ).rows[0]!.n
+        : null;
+    const msg = registrationEmail(kind, r, { from: s.config.EMAIL_FROM, manage, note });
     if (msg) await s.email.send({ ...msg, from: s.config.EMAIL_FROM });
+    // Registration texts are queued by the database; send them soon.
+    if (kind === "registered") s.kickJobs?.();
     // A cancellation may have moved someone up from the waitlist.
     if (kind === "cancelled") s.kickJobs?.();
     return { manage, ...registrationLinks(r, s.config.EMAIL_FROM, manage) };

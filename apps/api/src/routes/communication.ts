@@ -319,6 +319,7 @@ export function communicationRoutes(app: FastifyInstance, s: Deps) {
         await tx
           .selectFrom("templates")
           .selectAll()
+          .where("channel", "=", "email")
           .where("archived_at", "is", null)
           .orderBy("name")
           .execute()
@@ -820,6 +821,7 @@ export function communicationRoutes(app: FastifyInstance, s: Deps) {
           channels: {
             email: Boolean(contact.email) && !contact.is_minor && !suppressed,
             portal: Boolean(contact.portal_user_id),
+            sms: await textTarget(tx, org.id, contact.id),
           },
           suppressed: suppressed?.reason ?? null,
           messages: msgs.map((m) => ({
@@ -844,7 +846,7 @@ export function communicationRoutes(app: FastifyInstance, s: Deps) {
     async (req, reply) => {
       const b = z
         .object({
-          channel: z.enum(["email", "portal"]),
+          channel: z.enum(["email", "portal", "sms"]),
           subject: z.string().trim().max(200).default(""),
           body: z.string().trim().min(1, "Write a message.").max(20000),
         })
@@ -859,9 +861,131 @@ export function communicationRoutes(app: FastifyInstance, s: Deps) {
           )
         ).rows[0]!.r;
       });
-      if (b.channel === "email") s.kickJobs?.();
+      if (b.channel !== "portal") s.kickJobs?.();
       return reply.status(201).send({ message: m });
     },
+  );
+
+  /**
+   * Whether this person can get a text: texting is ready for the organization
+   * and they agreed to texts at a number. The number is the one they agreed at.
+   */
+  async function textTarget(tx: Tx, orgId: string, contactId: string) {
+    const r = (
+      await sql<{
+        r: { ready: boolean; quietStart: string; quietEnd: string; module: boolean };
+        to: string | null;
+      }>`SELECT app.sms_status(${orgId}::uuid) AS r,
+           (SELECT CASE WHEN k.status = 'granted' THEN app.e164(k.address::text) END
+              FROM consents k
+             WHERE k.contact_id = ${contactId}::uuid AND k.channel = 'sms' AND k.purpose = 'service'
+             ORDER BY k.created_at DESC, k.id DESC LIMIT 1) AS to`.execute(tx)
+    ).rows[0]!;
+    if (!r.r.module) return null;
+    return {
+      ready: r.r.ready,
+      to: r.r.ready ? r.to : null,
+      quietStart: r.r.quietStart,
+      quietEnd: r.r.quietEnd,
+    };
+  }
+
+  // --- Saved texts ---------------------------------------------------------------
+  // Short texts owners and managers reuse in the inbox. Stored as templates with
+  // the sms channel.
+
+  const savedTexts = <T>(req: FastifyRequest, slug: string, fn: (w: Workspace) => Promise<T>) =>
+    workspace(
+      s,
+      req,
+      slug,
+      async (w) => {
+        await requireModule(w.tx, w.org.id, "messaging");
+        await requireModule(w.tx, w.org.id, "sms");
+        return fn(w);
+      },
+      { manage: true },
+    );
+  const savedTextBody = z.object({
+    name: z.string().trim().min(1, "Name it.").max(100),
+    body: z.string().trim().min(1, "Write the text.").max(640, "Keep texts to 640 characters."),
+  });
+  const savedTextJson = (t: {
+    id: string;
+    name: string;
+    sms_body: string | null;
+    updated_at: Date;
+  }) => ({
+    id: t.id,
+    name: t.name,
+    body: t.sms_body ?? "",
+    updatedAt: t.updated_at,
+  });
+
+  app.get<{ Params: { slug: string } }>("/api/ws/:slug/saved-texts", async (req) =>
+    savedTexts(req, req.params.slug, async ({ tx }) => ({
+      texts: (
+        await tx
+          .selectFrom("templates")
+          .select(["id", "name", "sms_body", "updated_at"])
+          .where("channel", "=", "sms")
+          .where("archived_at", "is", null)
+          .orderBy("name")
+          .execute()
+      ).map(savedTextJson),
+    })),
+  );
+
+  app.post<{ Params: { slug: string } }>("/api/ws/:slug/saved-texts", async (req, reply) => {
+    const b = savedTextBody.parse(req.body);
+    const t = await savedTexts(req, req.params.slug, ({ tx, org, id }) =>
+      tx
+        .insertInto("templates")
+        .values({
+          org_id: org.id,
+          channel: "sms",
+          name: b.name,
+          sms_body: b.body,
+          created_by: id.userId,
+        })
+        .returning(["id", "name", "sms_body", "updated_at"])
+        .executeTakeFirstOrThrow(),
+    );
+    return reply.status(201).send({ text: savedTextJson(t) });
+  });
+
+  app.put<{ Params: { slug: string; id: string } }>(
+    "/api/ws/:slug/saved-texts/:id",
+    async (req) => {
+      const b = savedTextBody.parse(req.body);
+      return savedTexts(req, req.params.slug, async ({ tx }) => {
+        const t = await tx
+          .updateTable("templates")
+          .set({ name: b.name, sms_body: b.body })
+          .where("id", "=", uuid(req.params.id))
+          .where("channel", "=", "sms")
+          .returning(["id", "name", "sms_body", "updated_at"])
+          .executeTakeFirst();
+        if (!t) throw new ApiError(404, "not_found");
+        return { text: savedTextJson(t) };
+      });
+    },
+  );
+
+  app.delete<{ Params: { slug: string; id: string } }>(
+    "/api/ws/:slug/saved-texts/:id",
+    async (req) =>
+      savedTexts(req, req.params.slug, async ({ tx }) => {
+        const t = await tx
+          .updateTable("templates")
+          .set({ archived_at: new Date() })
+          .where("id", "=", uuid(req.params.id))
+          .where("channel", "=", "sms")
+          .returning("id")
+          .executeTakeFirst();
+        if (!t) throw new ApiError(404, "not_found");
+        return { archived: true };
+      }),
   );
 
   // --- Portal ----------------------------------------------------------------

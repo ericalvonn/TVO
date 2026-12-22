@@ -537,6 +537,8 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
   app.post("/api/studio/billing/run", async (req) => {
     await requireStudioAdmin(s, req);
     const r = await system((tx) => one(tx, sql`SELECT app.run_billing() AS r`));
+    // Last month's texting, at cost plus 20%, once an organization's reaches $1.
+    await system((tx) => sql`SELECT app.bill_texting()`.execute(tx));
     s.kickJobs?.();
     return r;
   });

@@ -24,6 +24,7 @@ import { communicationRoutes } from "./routes/communication.js";
 import { roadmapRoutes } from "./routes/roadmap.js";
 import { proofRoutes } from "./routes/proof.js";
 import { moneyRoutes } from "./routes/money.js";
+import { textingRoutes } from "./routes/texting.js";
 import { JobWorker } from "./jobs/worker.js";
 
 export interface AppDeps {
@@ -66,6 +67,7 @@ export function buildApp(deps: AppDeps): App {
   const worker = new JobWorker({
     db,
     email: deps.providers.email,
+    sms: deps.providers.sms,
     calendars: deps.providers.calendars,
     encryptor,
     config,
@@ -80,6 +82,7 @@ export function buildApp(deps: AppDeps): App {
     twoFactor,
     email: deps.providers.email,
     payments: deps.providers.payments,
+    sms: deps.providers.sms,
     storage: deps.providers.storage,
     config,
     encryptor,
@@ -149,6 +152,7 @@ export function buildApp(deps: AppDeps): App {
   roadmapRoutes(server, services);
   proofRoutes(server, services);
   moneyRoutes(server, services);
+  textingRoutes(server, services);
 
   if (deps.runWorker) {
     server.addHook("onReady", async () => worker.start());

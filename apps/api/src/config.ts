@@ -40,6 +40,9 @@ const schema = z.object({
   EMAIL_SEND_INTERVAL_MS: z.coerce.number().int().min(0).max(10_000).default(0),
   /** The studio's own organization: its widget origins may embed the public diagnostic. */
   STUDIO_SLUG: z.string().default("proof-and-batter"),
+  // The API's own public address, e.g. https://api.example.com: texting delivery
+  // reports go to ${API_PUBLIC_URL}/api/webhooks/sms, and Twilio signs that URL.
+  API_PUBLIC_URL: z.string().url().optional(),
   /** Most roadmap drafts a day; past it the studio drafts by hand. Caps the AI bill. */
   ROADMAP_DAILY_LIMIT: z.coerce.number().int().min(0).max(10_000).default(50),
   /** Trust X-Forwarded-For from Railway's proxy. */

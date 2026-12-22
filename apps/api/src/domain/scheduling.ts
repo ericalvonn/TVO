@@ -348,7 +348,7 @@ export type RegistrationMail = "registered" | "promoted" | "cancelled";
 export function registrationEmail(
   kind: RegistrationMail,
   r: RegistrationJson,
-  o: { from: string; manage: string },
+  o: { from: string; manage: string; note?: string | null },
 ): EmailMessage | null {
   if (!r.registrant.email) return null;
   const when = localWhen(r.event.startsAt, r.event.timezone, true);
@@ -414,6 +414,8 @@ export function registrationEmail(
       `You're registered${people}.`,
       `${r.event.title} · ${when} · ${r.event.location}`,
       ...fee,
+      // The organization's own note, set in the registration confirmation recipe.
+      ...(o.note ? [o.note] : []),
     ],
     links: [...add, manage],
     signoff: r.org.name,

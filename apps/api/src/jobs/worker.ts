@@ -12,7 +12,9 @@ import {
   type ResponseDraftInput,
   type ResponseDrafter,
   type RoadmapDrafter,
+  type SmsProvider,
 } from "@pb/providers";
+import { registrationText, reminderText, reportEmail, type ReportData } from "../domain/texting.js";
 import { buildDraftInput, type RoadmapInputs } from "../domain/roadmap.js";
 import type { EmailBlock } from "@pb/db";
 import {
@@ -46,6 +48,8 @@ import {
 export interface WorkerDeps {
   db: Db;
   email: EmailProvider;
+  /** Texting; without one, texts are never queued for sending here. */
+  sms?: SmsProvider;
   calendars: CalendarProvider[];
   encryptor: Encryptor;
   config: Config;
@@ -131,7 +135,11 @@ export class JobWorker {
       await sql`SELECT app.enqueue_calendar_syncs(${this.opts.syncEveryMinutes})`.execute(tx);
       await sql`SELECT app.enqueue_proof_room_daily()`.execute(tx);
       await sql`SELECT app.enqueue_billing_daily()`.execute(tx);
+      await sql`SELECT app.enqueue_reports_monthly()`.execute(tx);
     });
+    await this.priceTexts().catch((e) =>
+      this.d.log?.("pricing texts failed", { error: String(e) }),
+    );
     let done = 0;
     while (done < max) {
       const jobs = await this.tx(
@@ -183,7 +191,18 @@ export class JobWorker {
         return this.proofDaily(String(job.payload.orgId));
       case "billing.run":
         await this.tx((tx) => sql`SELECT app.run_billing()`.execute(tx));
+        await this.tx((tx) => sql`SELECT app.bill_texting()`.execute(tx));
         return;
+      case "sms.send":
+        return this.sendText(String(job.payload.smsId));
+      case "automation.inquiry":
+        return this.emailRecipe("inquiry_follow_up", String(job.payload.submissionId));
+      case "automation.feedback":
+        return this.emailRecipe("case_feedback", String(job.payload.itemId));
+      case "automation.registration":
+        return this.registrationText(String(job.payload.registrationId));
+      case "report.build":
+        return this.report(String(job.payload.orgId), String(job.payload.month));
       case "billing.issued":
         return this.billingIssued(String(job.payload.invoiceId));
       case "receipt.send":
@@ -476,6 +495,160 @@ export class JobWorker {
       minutesBefore: Number(job.payload.minutesBefore),
     });
     if (msg) await this.d.email.send({ ...msg, from: this.d.config.EMAIL_FROM });
+    // And by text, for people who agreed to texts, when the recipe sends them.
+    const minutes = Number(job.payload.minutesBefore);
+    const on = await this.tx(
+      async (tx) =>
+        (
+          await sql<{ on: boolean }>`SELECT app.reminder_texts_on(${a.org.id}::uuid) AS on`.execute(
+            tx,
+          )
+        ).rows[0]!.on,
+    );
+    if (!on) return;
+    const startsAt = new Date(a.startsAt);
+    await this.tx((tx) =>
+      sql`SELECT app.queue_sms(${a.org.id}::uuid, ${a.contact.id}::uuid, 'reminder',
+            ${reminderText(a, minutes, manageUrl(this.d.config.PORTAL_URL, a.org.slug, "appointment", token))},
+            now(), ${new Date(startsAt.getTime() - 15 * 60_000)}::timestamptz,
+            ${`reminder-text:${a.id}:${minutes}:${Math.floor(startsAt.getTime() / 1000)}`})`.execute(
+        tx,
+      ),
+    );
+  }
+
+  // --- Texting ------------------------------------------------------------------
+
+  /** Sends one queued text, checking consent and quiet hours again first. */
+  private async sendText(id: string) {
+    const j = await this.tx(
+      async (tx) =>
+        (
+          await sql<{
+            r: {
+              action: "send" | "wait" | "drop";
+              at?: string;
+              to?: string;
+              from?: string;
+              body?: string;
+              messagingServiceRef?: string | null;
+            };
+          }>`SELECT app.sms_for_job(${id}::uuid) AS r`.execute(tx)
+        ).rows[0]!.r,
+    );
+    if (j.action === "drop") throw new Skip();
+    if (j.action === "wait") {
+      await this.tx((tx) =>
+        sql`SELECT app.enqueue_job('sms.send', NULL, ${JSON.stringify({ smsId: id })}::jsonb,
+              ${j.at!}::timestamptz, ${`sms:${id}:${j.at}`})`.execute(tx),
+      );
+      throw new Skip();
+    }
+    if (!this.d.sms) throw new Error("Texting is not configured.");
+    let ref: string | null = null;
+    let segments = 1;
+    let error: string | null = null;
+    try {
+      const sent = await this.d.sms.send({
+        to: j.to!,
+        from: j.from!,
+        body: j.body!,
+        messagingServiceRef: j.messagingServiceRef ?? null,
+        ...(this.d.config.API_PUBLIC_URL
+          ? {
+              statusCallback: `${this.d.config.API_PUBLIC_URL.replace(/\/$/, "")}/api/webhooks/sms`,
+            }
+          : {}),
+      });
+      ref = sent.id;
+      segments = sent.segments;
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    }
+    await this.tx((tx) =>
+      sql`SELECT app.record_sms_send(${id}::uuid, ${ref}, ${segments}, ${error})`.execute(tx),
+    );
+  }
+
+  /** Asks the provider what recent texts cost, for billing at cost plus 20%. */
+  private async priceTexts() {
+    if (!this.d.sms) return;
+    const rows = await this.tx(
+      async (tx) =>
+        (
+          await sql<{
+            id: string;
+            provider_ref: string;
+          }>`SELECT * FROM app.unpriced_sms(25)`.execute(tx)
+        ).rows,
+    );
+    for (const r of rows) {
+      const cents = await this.d.sms.price(r.provider_ref);
+      if (cents === null) continue;
+      await this.tx((tx) => sql`SELECT app.record_sms_price(${r.id}::uuid, ${cents})`.execute(tx));
+    }
+  }
+
+  // --- Automation recipes -------------------------------------------------------
+
+  private async emailRecipe(key: "inquiry_follow_up" | "case_feedback", ref: string) {
+    const r = await this.tx(
+      async (tx) =>
+        (
+          await sql<{
+            r: { sent: boolean; reason?: string };
+          }>`SELECT app.run_email_recipe(${key}, ${ref}::uuid) AS r`.execute(tx)
+        ).rows[0]!.r,
+    );
+    if (!r.sent) throw new Skip();
+  }
+
+  private async registrationText(id: string) {
+    const r = await this.tx(
+      async (tx) =>
+        (
+          await sql<{
+            r: {
+              orgId: string;
+              contactId: string;
+              event: { title: string; startsAt: string; timezone: string; orgName: string };
+            } | null;
+          }>`SELECT app.registration_text(${id}::uuid) AS r`.execute(tx)
+        ).rows[0]!.r,
+    );
+    if (!r) throw new Skip();
+    await this.tx((tx) =>
+      sql`SELECT app.queue_sms(${r.orgId}::uuid, ${r.contactId}::uuid, 'confirmation',
+            ${registrationText(r.event)}, now(), ${r.event.startsAt}::timestamptz,
+            ${`registration-text:${id}`})`.execute(tx),
+    );
+  }
+
+  // --- Monthly report -----------------------------------------------------------
+
+  private async report(orgId: string, month: string) {
+    const r = await this.tx(
+      async (tx) =>
+        (
+          await sql<{
+            r: {
+              id: string;
+              emailed: boolean;
+              data: ReportData;
+              orgSlug: string;
+              owners: string[];
+            };
+          }>`SELECT app.build_report(${orgId}::uuid, ${month}::date) AS r`.execute(tx)
+        ).rows[0]!.r,
+    );
+    if (r.emailed) return;
+    const link = `${this.d.config.DASHBOARD_URL}/w/${r.orgSlug}/reports/${r.data.month}`;
+    for (const to of r.owners)
+      await this.d.email.send({
+        ...reportEmail(r.data, to, link, this.d.config.EMAIL_FROM),
+        idempotencyKey: `report:${r.id}:${to}`,
+      });
+    await this.tx((tx) => sql`SELECT app.mark_report_emailed(${r.id}::uuid)`.execute(tx));
   }
 
   private async promoted(id: string) {

@@ -99,6 +99,19 @@ const MESSAGES: Record<string, string> = {
   nonprofits_only: "Gifts are for nonprofit organizations.",
   already_stopped: "This monthly gift is already stopped.",
   bad_signature: "That webhook wasn't signed correctly.",
+  texting_not_ready:
+    "Texting isn't ready yet. The studio is finishing carrier registration for this organization.",
+  no_sms_consent: "This person hasn't agreed to get texts, so we can't text them.",
+  text_too_long: "Keep texts to 640 characters.",
+  brand_not_approved: "The brand has to be approved before the campaign can move on.",
+  invalid_phone: "Enter a US mobile number, like (713) 555-0123.",
+  number_in_use: "Another organization already texts from that number.",
+  minors_are_not_contacted: "We don't text or email children. Contact their parent or guardian.",
+  invalid_recipe: "That isn't one of the built-in automations.",
+  invalid_settings: "Some settings need fixing.",
+  invalid_delay: "Pick a wait from 1 hour to 14 days.",
+  note_too_long: "Keep the note to 500 characters.",
+  invalid_registration: "Some registration details need fixing.",
 };
 
 /** Codes like missing_required:address carry the field that is missing. */
@@ -110,6 +123,10 @@ const PREFIXED: Record<string, (field: string) => string> = {
       pickup: "Please add who will pick up, with a phone number.",
       participant_name: "Each child needs a first name.",
       age_or_grade: "Each child needs an age or grade.",
+      helpContact:
+        "Add how people reach you for help. Carriers require it once the campaign is approved.",
+      message: "Write the message.",
+      subject: "Write a subject.",
     })[f] ?? "Please fill in every required answer.",
 };
 

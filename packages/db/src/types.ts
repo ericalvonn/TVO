@@ -1262,10 +1262,7 @@ export interface PaymentsTable {
 // --- Phase 7: texting, automations, reports ---
 
 export type RecipeKey =
-  | "inquiry_follow_up"
-  | "booking_reminders"
-  | "registration_confirmation"
-  | "case_feedback";
+  "inquiry_follow_up" | "booking_reminders" | "registration_confirmation" | "case_feedback";
 export type RegistrationStatus = "not_started" | "submitted" | "approved" | "rejected";
 
 /** Changed only through app.set_sms_registration. */

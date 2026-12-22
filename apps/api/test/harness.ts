@@ -8,6 +8,7 @@ import {
   LocalDiskStorageProvider,
   MemoryCalendarProvider,
   MemoryPaymentsProvider,
+  MemorySmsProvider,
   MemoryEmailProvider,
   createProviders,
 } from "@pb/providers";
@@ -40,6 +41,8 @@ export interface Harness {
   calendar: MemoryCalendarProvider;
   /** The in-memory payment processor; its helpers stand in for the customer paying. */
   payments: MemoryPaymentsProvider;
+  /** The in-memory texting provider: texts land in its outbox. */
+  sms: MemorySmsProvider;
   admin: pg.Pool;
   clock: { now: number };
   close(): Promise<void>;
@@ -80,6 +83,7 @@ export async function harness(opts: Partial<Pick<AppDeps, "rateLimit">> = {}): P
     email: providers.email as MemoryEmailProvider,
     calendar: providers.calendars.find((c) => c.name === "memory") as MemoryCalendarProvider,
     payments: providers.payments as MemoryPaymentsProvider,
+    sms: providers.sms as MemorySmsProvider,
     async close() {
       await app.server.close();
       await Promise.all([appPool.end(), authPool.end(), admin.end()]);

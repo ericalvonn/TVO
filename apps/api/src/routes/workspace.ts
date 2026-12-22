@@ -158,6 +158,8 @@ export function workspaceRoutes(app: FastifyInstance, s: Deps) {
         });
 
       let studio = null;
+      // Shown after the organization's own next steps: it's for information.
+      let textingStep: (typeof nextSteps)[number] | null = null;
       if (manage) {
         const done = await tx
           .selectFrom("service_requests")
@@ -239,6 +241,50 @@ export function workspaceRoutes(app: FastifyInstance, s: Deps) {
             href: "contacts/duplicates",
           });
         studio = await studioSummary(tx, org.id);
+
+        // Texting: where carrier registration stands, and what went out by text this week.
+        const texting = (
+          await sql<{
+            r: { module: boolean; ready: boolean; stage: string };
+          }>`SELECT app.sms_status(${org.id}::uuid) AS r`.execute(tx)
+        ).rows[0]!.r;
+        if (texting.module && !texting.ready)
+          textingStep = {
+            title:
+              texting.stage === "rejected"
+                ? "Texting registration needs changes"
+                : "Texting is being set up",
+            why:
+              texting.stage === "rejected"
+                ? "A carrier turned down the registration. The studio will fix it and resubmit; you don't need to do anything yet."
+                : "Carriers must approve your business before it can text anyone. The studio is handling it. Reminders go by email until then.",
+            href: "texting",
+          };
+        if (texting.ready) {
+          const texts = await sql<{ n: string }>`
+            SELECT count(*) AS n FROM sms_messages
+            WHERE org_id = ${org.id}::uuid AND direction = 'outbound' AND status IN ('sent', 'delivered')
+              AND purpose IN ('reminder', 'confirmation') AND sent_at > ${weekAgo}`.execute(tx);
+          const nTexts = Number(texts.rows[0]?.n ?? 0);
+          if (nTexts)
+            handled.push({
+              title: `Texted ${nTexts} ${nTexts === 1 ? "reminder or confirmation" : "reminders and confirmations"}`,
+              detail: "Only to people who agreed to texts, and never during quiet hours.",
+              href: "texting",
+            });
+        }
+        const automatic = await sql<{ n: string }>`
+          SELECT count(*) AS n FROM messages
+          WHERE org_id = ${org.id}::uuid AND automation IS NOT NULL AND created_at > ${weekAgo}`.execute(
+          tx,
+        );
+        const nAuto = Number(automatic.rows[0]?.n ?? 0);
+        if (nAuto)
+          handled.push({
+            title: `Sent ${nAuto} automatic ${nAuto === 1 ? "follow-up" : "follow-ups"}`,
+            detail: "New inquiries and resolved requests heard back from you.",
+            href: "automations",
+          });
 
         // The Proof Room: documents about to lapse, and answers waiting for approval.
         const vaultOn = (
@@ -447,7 +493,7 @@ export function workspaceRoutes(app: FastifyInstance, s: Deps) {
       return {
         handled,
         decisions,
-        nextSteps: nextSteps.slice(0, 3),
+        nextSteps: [...nextSteps, ...(textingStep ? [textingStep] : [])].slice(0, 3),
         thisWeek: {
           appointments: [],
           events: [],

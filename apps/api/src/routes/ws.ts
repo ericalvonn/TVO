@@ -4,6 +4,7 @@ import type {
   CalendarProvider,
   EmailProvider,
   PaymentsProvider,
+  SmsProvider,
   ResponseDrafter,
   RoadmapDrafter,
   StorageProvider,
@@ -22,6 +23,7 @@ import { ApiError } from "../lib/http.js";
 export type Deps = Services & {
   email: EmailProvider;
   payments: PaymentsProvider;
+  sms: SmsProvider;
   storage: StorageProvider;
   config: Config;
   encryptor: Encryptor;
