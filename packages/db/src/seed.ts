@@ -6,6 +6,7 @@ import { seedPhase3 } from "./seed-phase3.js";
 import { seedPhase4 } from "./seed-phase4.js";
 import { seedPhase5 } from "./seed-phase5.js";
 import { seedPhase6 } from "./seed-phase6.js";
+import { seedPhase7 } from "./seed-phase7.js";
 
 /**
  * Loads fictional seed data with an administrator connection. Idempotent:
@@ -98,6 +99,7 @@ export async function seed(adminUrl: string): Promise<void> {
     await seedPhase4(client);
     await seedPhase5(client);
     await seedPhase6(client);
+    await seedPhase7(client);
     await client.query("COMMIT");
   } catch (err) {
     await client.query("ROLLBACK");

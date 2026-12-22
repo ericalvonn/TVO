@@ -81,6 +81,16 @@ const B_READS: Record<string, string> = {
   recurring_donations: "SELECT * FROM recurring_donations WHERE org_id = $1",
   coupons: "SELECT * FROM coupons WHERE $1::uuid IS NOT NULL",
   "B's money status": "SELECT app.money_status($1) AS s WHERE app.money_status($1) IS NOT NULL",
+  // Phase 7
+  sms_registrations: "SELECT * FROM sms_registrations WHERE org_id = $1",
+  sms_messages: "SELECT * FROM sms_messages WHERE org_id = $1",
+  automation_recipes: "SELECT * FROM automation_recipes WHERE org_id = $1",
+  report_snapshots: "SELECT * FROM report_snapshots WHERE org_id = $1",
+  "B's texting status": "SELECT app.sms_status($1) AS r",
+  "B's text log": "SELECT app.sms_log($1, 10) AS r",
+  "B's recipes": "SELECT app.recipes($1) AS r",
+  "B's report so far": "SELECT app.report_preview($1) AS r",
+  "the studio dashboard": "SELECT app.studio_dashboard() AS r",
   "B's vault by search": "SELECT * FROM app.match_evidence($1, 'wholesale customer accounts', 5)",
   "B's credit progress": "SELECT app.credit_progress($1) AS r",
   "B's answer inputs": "SELECT app.response_inputs(r.id) AS r FROM responses r WHERE r.org_id = $1",
@@ -232,6 +242,22 @@ const B_WRITES: Record<string, string> = {
     'SELECT app.record_offline_gift($1, \'{"name": "x", "amountCents": 500}\')',
   "change B's plan":
     'SELECT app.update_subscription(x.id, \'{"planCode": "partner"}\') FROM subscriptions x WHERE x.org_id = $1',
+  // Phase 7
+  "register B for texting":
+    'SELECT app.set_sms_registration($1, \'{"brandStatus": "approved", "campaignStatus": "approved", "sendingNumber": "+17135550199", "helpContact": "x@example.com"}\')',
+  "switch on B's recipes": "SELECT app.set_recipe($1, 'inquiry_follow_up', true, '{}')",
+  "insert B's recipe":
+    "INSERT INTO automation_recipes (org_id, recipe, enabled) VALUES ($1, 'case_feedback', true) RETURNING org_id",
+  "text B's contact":
+    "SELECT app.send_message(id, 'sms', NULL, 'hello') FROM contacts WHERE email = 'cam.customer@crumbandcopper.example.com'",
+  "queue a text to B's contact":
+    "SELECT app.queue_sms($1, c.id, 'reminder', 'x', now(), NULL, NULL) FROM contacts c WHERE c.org_id = $1",
+  "insert a text for B":
+    "INSERT INTO sms_messages (org_id, direction, purpose, to_number, from_number, body, status) VALUES ($1, 'outbound', 'message', '+17135550123', '+17135550100', 'x', 'queued') RETURNING id",
+  "fake a text into B's number":
+    "SELECT app.receive_sms('SMfake', '+17135550100', '+17135550142', 'STOP', false)",
+  "build B's report": "SELECT app.build_report($1, '2026-01-01')",
+  "bill B's texting": "SELECT app.bill_texting()",
   "cancel B's plan":
     "SELECT app.cancel_subscription(x.id, app.today(), '') FROM subscriptions x WHERE x.org_id = $1",
 };
@@ -337,6 +363,10 @@ describe("no identity or no organization means no rows", () => {
     "payments",
     "donations",
     "recurring_donations",
+    "sms_registrations",
+    "sms_messages",
+    "automation_recipes",
+    "report_snapshots",
   ];
   for (const table of ALL) {
     it(`anonymous sees nothing in ${table}`, async () => {

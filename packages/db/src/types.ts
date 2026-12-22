@@ -616,10 +616,12 @@ export interface TemplatesTable {
   id: G<string>;
   org_id: string;
   name: string;
-  channel: G<"email">;
+  channel: G<"email" | "sms">;
   subject: G<string>;
   preheader: G<string>;
   blocks: Json<EmailBlock[]>;
+  /** Saved texts only. */
+  sms_body: string | null;
   archived_at: Date | string | null;
   created_by: string | null;
   created_at: Timestamp;
@@ -684,7 +686,7 @@ export interface MessagesTable {
   org_id: string;
   thread_id: string;
   direction: "outbound" | "inbound";
-  channel: "email" | "portal";
+  channel: "email" | "portal" | "sms";
   subject: string | null;
   body_text: string;
   author_user_id: string | null;
@@ -694,6 +696,8 @@ export interface MessagesTable {
   provider_message_id: string | null;
   error: string | null;
   read_at: Date | string | null;
+  /** The built-in recipe that sent it, if one did. */
+  automation: Ro<RecipeKey | null>;
   created_at: Timestamp;
 }
 
@@ -1255,6 +1259,89 @@ export interface PaymentsTable {
   updated_at: Ro<Date>;
 }
 
+// --- Phase 7: texting, automations, reports ---
+
+export type RecipeKey =
+  | "inquiry_follow_up"
+  | "booking_reminders"
+  | "registration_confirmation"
+  | "case_feedback";
+export type RegistrationStatus = "not_started" | "submitted" | "approved" | "rejected";
+
+/** Changed only through app.set_sms_registration. */
+export interface SmsRegistrationsTable {
+  org_id: Ro<string>;
+  provider: Ro<string>;
+  brand_status: Ro<RegistrationStatus>;
+  brand_ref: Ro<string | null>;
+  brand_submitted_on: Ro<string | null>;
+  brand_decided_on: Ro<string | null>;
+  campaign_status: Ro<RegistrationStatus>;
+  campaign_ref: Ro<string | null>;
+  campaign_submitted_on: Ro<string | null>;
+  campaign_decided_on: Ro<string | null>;
+  use_case: Ro<string>;
+  sending_number: Ro<string | null>;
+  messaging_service_ref: Ro<string | null>;
+  help_contact: Ro<string | null>;
+  quiet_start: Ro<string>;
+  quiet_end: Ro<string>;
+  rejection_note: Ro<string | null>;
+  notes: Ro<string | null>;
+  updated_by: Ro<string | null>;
+  created_at: Ro<Date>;
+  updated_at: Ro<Date>;
+}
+
+/** Written by the system only. */
+export interface SmsMessagesTable {
+  id: Ro<string>;
+  org_id: Ro<string>;
+  contact_id: Ro<string | null>;
+  message_id: Ro<string | null>;
+  direction: Ro<"outbound" | "inbound">;
+  purpose: Ro<"reminder" | "confirmation" | "message" | "keyword_reply" | "reply">;
+  to_number: Ro<string>;
+  from_number: Ro<string>;
+  body: Ro<string>;
+  status: Ro<"queued" | "sent" | "delivered" | "failed" | "received" | "skipped">;
+  skip_reason: Ro<"quiet_hours" | "opted_out" | "expired" | "not_ready" | null>;
+  keyword: Ro<"stop" | "start" | "help" | null>;
+  send_after: Ro<Date | null>;
+  send_before: Ro<Date | null>;
+  segments: Ro<number | null>;
+  provider_ref: Ro<string | null>;
+  /** numeric(10,4): read back as a string. */
+  cost_cents: Ro<string | null>;
+  priced_at: Ro<Date | null>;
+  billing_invoice_id: Ro<string | null>;
+  error: Ro<string | null>;
+  dedupe_key: Ro<string | null>;
+  sent_at: Ro<Date | null>;
+  created_at: Ro<Date>;
+  updated_at: Ro<Date>;
+}
+
+/** Changed only through app.set_recipe. */
+export interface AutomationRecipesTable {
+  org_id: Ro<string>;
+  recipe: Ro<RecipeKey>;
+  enabled: Ro<boolean>;
+  settings: Ro<Record<string, unknown>>;
+  updated_by: Ro<string | null>;
+  created_at: Ro<Date>;
+  updated_at: Ro<Date>;
+}
+
+export interface ReportSnapshotsTable {
+  id: Ro<string>;
+  org_id: Ro<string>;
+  month: Ro<string>;
+  data: Ro<Record<string, unknown>>;
+  emailed_at: Ro<Date | null>;
+  created_at: Ro<Date>;
+}
+
 export interface Database {
   plans: PlansTable;
   organizations: OrganizationsTable;
@@ -1323,4 +1410,8 @@ export interface Database {
   recurring_donations: RecurringDonationsTable;
   donations: DonationsTable;
   payments: PaymentsTable;
+  sms_registrations: SmsRegistrationsTable;
+  sms_messages: SmsMessagesTable;
+  automation_recipes: AutomationRecipesTable;
+  report_snapshots: ReportSnapshotsTable;
 }

@@ -21,6 +21,7 @@ const FOUNDATION = [
   "monthly_report",
   "invoices",
   "donations",
+  "sms",
 ];
 const GROWTH = [...FOUNDATION, "seo_check", "proof_room_vault", "credit_tracker", "roadmap_review"];
 const MANAGED = [
