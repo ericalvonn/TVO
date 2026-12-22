@@ -47,6 +47,9 @@ export function WorkspaceHeader({
       ? [{ href: `${base}/donations`, label: "Gifts" }]
       : []),
     ...(has("booking") && bookable ? [{ href: `${base}/booking`, label: "Booking setup" }] : []),
+    ...(has("sms") && manage ? [{ href: `${base}/texting`, label: "Texting" }] : []),
+    ...(manage ? [{ href: `${base}/automations`, label: "Automations" }] : []),
+    ...(has("monthly_report") && manage ? [{ href: `${base}/reports`, label: "Reports" }] : []),
     ...(manage
       ? [
           { href: `${base}/studio-work`, label: "Studio work" },

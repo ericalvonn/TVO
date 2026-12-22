@@ -362,3 +362,31 @@ The auth library keeps its per-IP rate limits in the database, and test files re
 - **Deviation: no offline payments on client invoices yet.** Invoices are paid online through the processor; a check or cash payment against an invoice can't be recorded yet (gifts can). Studio admins can mark a Proof & Batter invoice paid with a note.
 - **Money items join the briefing:** online payments recorded this week, client invoices past due, and the owner's open Proof & Batter invoice.
 - **Test fix outside the phase:** a Phase 2 open-times test counted days from the server's UTC date while the seed counts from the organization's local date, so it failed in the evening in Houston. It now uses the local date.
+
+## Phase 7 — Texting, automations and reporting
+
+### 2026-12-22 — Approved plan and choices
+
+- **Twilio is the texting provider, without its SDK**: REST calls with fetch, webhook signatures checked with Node's crypto (HMAC-SHA1 of the full URL and sorted parameters, compared in constant time). Each organization gets its own Messaging Service and number under the studio's account, so no per-client secrets are stored.
+- **The studio tracks carrier registration** (brand and campaign: not started, submitted, approved, rejected) in `sms_registrations`. Texting stays off until both are approved and a sending number is set. Owners see the stage on their Texting page, the setup checklist and the briefing.
+- **Foundation and up get texting**, billed at cost plus 20%: the provider's price is stored per text and billed monthly.
+- **Data model approved**: `sms_registrations`, `sms_messages`, `automation_recipes`, `report_snapshots`. Text consent reuses `consents` (channel sms); `messages.channel` gains `sms`; templates gain an sms channel for saved texts.
+
+### 2026-12-22 — Decisions made while building
+
+- **Keyword replies: Twilio answers STOP, START and HELP itself on long codes**, and its default replies can't be switched off; Advanced Opt-Out customizes them (https://www.twilio.com/docs/messaging/tutorials/advanced-opt-out, https://support.twilio.com/hc/en-us/articles/223134027-Twilio-Support-for-Opt-Out-Keywords-SMS-STOP-Filtering). The app records every keyword's effect on consent, and sends its own reply only when the provider doesn't answer keywords (the in-memory provider).
+- **STOP applies to the number, not one contact.** It revokes text consent for every contact in the organization with that phone or consent address, and skips texts already queued to it. START grants service texts again; marketing texts need a fresh yes.
+- **Texts go only to the number the person agreed at** (the consent's address), not whatever phone is on the contact now.
+- **Quiet hours are 9 PM to 8 AM in the organization's time zone** unless the studio changes them. Texts written in quiet hours wait. A reminder that would arrive later than 15 minutes before the appointment is skipped and logged, not sent late.
+- **Every text is checked again just before it's sent**: registration, consent, quiet hours and expiry. A text queued before a STOP never goes out.
+- **Texting usage is a separate invoice kind ("usage")**, issued in the monthly billing run for last month's priced texts, only once the total reaches $1; smaller amounts carry over. Prices are asked of Twilio two minutes after sending and for up to 35 days.
+- **`messages.automation`** records which recipe sent an email, so owners see how often each ran and the "already asked" checks work.
+- **Recipe modules.** Inquiry follow-up and the feedback request need the Managed plan's managed automations; appointment reminders by text need reminders; registration confirmation needs events. The studio can set a recipe up before the plan includes it; it runs once the plan does. Recipes skip minors, people without email, people who didn't agree to email, inquiries already answered, and anyone asked for feedback in the last 7 days.
+- **The registration confirmation email always goes.** The recipe adds the organization's note to it and controls the text.
+- **The booking widget's "Text me reminders" box** shows the server's exact wording. After booking, the widget sends the phone with the booking's manage token, which works for 30 minutes; the consent stores the wording, the source and the number. Minors are never texted.
+- **A monthly report's numbers are fixed when it's built; its sentences are written when it's read**, so wording can improve without changing what a month said. Reports hold counts only, never names, notes or message text.
+- **Studio dashboard churn signals**: a past-due invoice or a cancellation makes a client "at risk"; no activity in 30 days, a term ending within 60 days or studio time over the plan makes it "watch".
+- **Production without a texting provider refuses to send** (each text fails and is logged) rather than using the in-memory provider or dropping texts silently.
+- **Seed:** Magnolia's registration is approved (number (713) 555-0100), Bayou's brand is submitted, and Chris and Dana have agreed to texts with last month's reminders priced. The seeded reports for Northside and Crumb & Copper are mostly zeros, because the seed's records are dated today.
+- **Deviation: the general automation engine stays post-launch**, as the document says; only the four built-in recipes exist.
+- **Test fix:** API tests that change shared seed data (a plan, form rate limits) now put it back, because test files share one database and their order varies.

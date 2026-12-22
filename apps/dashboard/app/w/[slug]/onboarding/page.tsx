@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { use, useEffect, useRef, useState } from "react";
+import { STAGE, type SmsStatus } from "@/components/Texting";
 import { WorkspacePage, useWs } from "@/components/Workspace";
 import { Alert, Checkbox, Messages, TextArea, useAction, useApi } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -76,6 +77,49 @@ function Answer({
   );
 }
 
+/** What's set up and what the studio is still doing, including carrier registration for texting. */
+function SetupChecklist({ profileDone }: { profileDone: boolean }) {
+  const ws = useWs();
+  const texting = ws.info.entitlements.modules.includes("sms") && ws.manage;
+  const t = useApi<{ status: SmsStatus }>(texting ? `/api/ws/${ws.slug}/texting` : null);
+  const items: { label: string; done: boolean; detail: string; href?: string }[] = [
+    {
+      label: "Operating Profile",
+      done: profileDone,
+      detail: profileDone ? "Answered." : "A few questions so your workspace uses your words.",
+    },
+  ];
+  if (texting && t.data)
+    items.push({
+      label: "Texting registration",
+      done: t.data.status.ready,
+      detail: STAGE[t.data.status.stage].detail,
+      href: `${ws.base}/texting`,
+    });
+  return (
+    <section className="pb-card pb-stack" aria-labelledby="setup-h" style={{ marginTop: 24 }}>
+      <h2 id="setup-h" style={{ margin: 0 }}>
+        Setup checklist
+      </h2>
+      <ul className="pb-list pb-stack" style={{ padding: 0, margin: 0 }}>
+        {items.map((i) => (
+          <li key={i.label}>
+            <p style={{ margin: 0 }}>
+              <span className={`pb-badge${i.done ? "" : " pb-badge--warn"}`}>
+                {i.done ? "Done" : "In progress"}
+              </span>{" "}
+              <strong>{i.href ? <Link href={i.href}>{i.label}</Link> : i.label}</strong>
+            </p>
+            <p className="pb-muted" style={{ margin: "4px 0 0" }}>
+              {i.detail}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function Onboarding() {
   const ws = useWs();
   const { data: p, reload } = useApi<Profile>(`/api/orgs/${ws.slug}/profile`);
@@ -136,6 +180,7 @@ function Onboarding() {
             );
           })}
         </ul>
+        <SetupChecklist profileDone={Boolean(p.completedAt)} />
         <p style={{ marginTop: 24 }}>
           <Link className="pb-button" href={ws.base}>
             Go to my briefing

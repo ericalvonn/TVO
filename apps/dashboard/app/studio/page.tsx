@@ -44,6 +44,9 @@ function Studio() {
           <h1>Organizations</h1>
         </div>
         <div className="pb-row">
+          <Link className="pb-button pb-button--quiet" href="/studio/dashboard">
+            Dashboard
+          </Link>
           <Link className="pb-button pb-button--quiet" href="/studio/leads">
             Diagnostic leads
           </Link>
@@ -99,8 +102,8 @@ function Studio() {
         </table>
       )}
       <p className="pb-muted" style={{ marginTop: 24, fontSize: "0.875rem" }}>
-        Hours used, overdue tasks, unpaid invoices and sync health appear here as those modules are
-        built.
+        Revenue, hours used, unpaid invoices and clients who may leave are on the{" "}
+        <Link href="/studio/dashboard">studio dashboard</Link>.
       </p>
     </Shell>
   );

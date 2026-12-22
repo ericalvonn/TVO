@@ -10,6 +10,7 @@ import { api, ApiFailure } from "@/lib/api";
 import { SessionGate } from "@/lib/session";
 import { StudioOrgExtras } from "@/components/StudioOrgExtras";
 import { StudioBilling } from "@/components/StudioBilling";
+import { StudioTexting } from "@/components/Texting";
 import type { StudioBilling as BillingData } from "@/lib/money";
 
 interface Detail {
@@ -248,6 +249,8 @@ function OrgDetail({ slug }: { slug: string }) {
           }}
         />
       )}
+
+      <StudioTexting slug={slug} />
 
       <section className="pb-stack" aria-labelledby="modules-h" style={{ marginTop: 32 }}>
         <h2 id="modules-h">Modules</h2>

@@ -642,7 +642,7 @@ export class JobWorker {
         ).rows[0]!.r,
     );
     if (r.emailed) return;
-    const link = `${this.d.config.DASHBOARD_URL}/w/${r.orgSlug}/reports/${r.data.month}`;
+    const link = `${this.d.config.DASHBOARD_URL}/w/${r.orgSlug}/reports/${r.data.month.slice(0, 7)}`;
     for (const to of r.owners)
       await this.d.email.send({
         ...reportEmail(r.data, to, link, this.d.config.EMAIL_FROM),

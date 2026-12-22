@@ -2,7 +2,7 @@
 
 The platform behind Proof & Batter: a studio admin, an organization workspace, a member/customer portal and embeddable website widgets, on one API and one Postgres database with walls between organizations.
 
-Build status: **Phase 6 (Money)** is complete. See `DECISIONS.md` for every decision and why.
+Build status: **Phase 7 (Texting, automations and reporting)** is complete. See `DECISIONS.md` for every decision and why.
 
 ## Layout
 
@@ -99,6 +99,18 @@ On the Managed plan, portfolios download as a branded PDF and Handle it for me s
 **Client invoices and gifts.** Owners connect their own payment account under Billing → taking payments (Stripe Connect Standard), so customers' and donors' money goes straight to them; Proof & Batter never holds it. Owners and managers write invoices and estimates; sending one emails the customer a signed link where they can see it, pay it, or accept the estimate. An accepted estimate becomes an invoice, with an optional deposit invoice. Nonprofits take one-time and monthly gifts through the donation widget or their portal giving page, and record checks and cash; every gift gets a numbered receipt by email. Nothing is marked paid until the processor's signed webhook says so. Members see their invoices, receipts and gift history in the portal.
 
 Set `PAYMENTS_PROVIDER=stripe`, `STRIPE_SECRET_KEY`, and `STRIPE_WEBHOOK_SECRET` (comma-separate the platform endpoint's and the Connect endpoint's secrets). Point both Stripe webhook endpoints at `https://API_HOST/api/webhooks/payments`, with these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `invoice.paid`, `customer.subscription.deleted` and `account.updated`. In development an in-memory processor stands in, with a test checkout page that charges nothing.
+
+## Texting, automations and reports
+
+**Texting.** Twilio sends and receives texts, called directly over its REST API (no SDK). Before an organization texts anyone, carriers must approve its business (brand) and what it texts about (campaign). Studio admins record each step under Studio → organization → Texting registration, with the sending number, the Twilio Messaging Service, the HELP contact and quiet hours (9 PM to 8 AM by default, in the organization's time zone). Texting stays off until both steps are approved and a number is set; owners follow along on their Texting page and setup checklist.
+
+People agree to texts with the exact wording shown, for example with the booking widget's "Text me reminders" box, and texts go only to the number they agreed at. Every text is checked again just before it goes: consent, registration, quiet hours (texts wait; reminders that would arrive too late are skipped). STOP, START and HELP from any phone are recorded against every contact with that number; Twilio answers them itself on long codes, and the app replies only when the provider doesn't. Each text's price comes from Twilio and is billed monthly at cost plus 20%, once an organization's texting for the month reaches $1.
+
+Set `SMS_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `API_PUBLIC_URL` (the API's public address; Twilio signs the URL it calls). In Twilio, point each Messaging Service's incoming messages and the delivery status callback at `https://API_HOST/api/webhooks/sms`, and set the HELP wording under Advanced Opt-Out. Development and tests use an in-memory provider; production without Twilio refuses to send rather than drop texts.
+
+**Automations.** Four built-in recipes, switched on by the studio per organization: follow up on new inquiries (email, Managed plan), appointment reminders by text, event registration confirmation (a note in the email and a text), and a feedback request when a request is resolved (email, Managed plan). Owners see what each one does and how often it ran under Automations.
+
+**Monthly report.** On the first of each month the worker builds last month's report for each organization and emails owners a plain-language summary with a link. Owners see this month so far and past months under Reports. **Studio dashboard** (Studio → Dashboard): monthly recurring revenue, clients by plan, studio hours, texting status, and clients who may leave (past-due invoice, cancelling, no activity in 30 days, term ending within 60 days, over hours).
 
 ## Checks
 

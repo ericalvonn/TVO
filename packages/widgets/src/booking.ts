@@ -22,8 +22,11 @@
   interface Loaded {
     org: { slug: string; name: string; timezone: string; branding: Record<string, string> };
     services: Service[];
+    /** The exact words beside "Text me reminders", when the organization can text. */
+    textWording?: string | null;
   }
   interface Booked {
+    manageToken?: string;
     appointment: { when: string; where: string; service: { name: string } };
     links: { google: string; outlook: string; ics: string };
   }
@@ -91,6 +94,8 @@ button.quiet { background: transparent; color: var(--link); text-decoration: und
 .summary { border: 2px solid #9B1C1C; border-radius: 8px; padding: 12px 16px; margin: 0 0 20px; background: #fff; }
 .picked { background: var(--surface); border-radius: 8px; padding: 12px 16px; margin: 0 0 16px; }
 .done { background: var(--surface); border-radius: 8px; padding: 16px; }
+.consent { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; font-weight: 400; }
+.consent input { width: 22px; height: 22px; margin-top: 2px; flex: none; accent-color: currentColor; }
 .links { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; list-style: none; }
 .links a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
 .trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
@@ -368,6 +373,21 @@ a { color: var(--link); }
         el("input", { id: `${id}-website`, type: "text", tabindex: "-1", autocomplete: "off" }),
       );
       form.appendChild(trap);
+      let textMe: HTMLInputElement | null = null;
+      if (data.textWording) {
+        const tf = el("div", { class: "field" });
+        const tl = el("label", { class: "consent", for: `${id}-textMe` });
+        textMe = el("input", {
+          type: "checkbox",
+          id: `${id}-textMe`,
+          name: "textMe",
+        }) as HTMLInputElement;
+        tl.appendChild(textMe);
+        // The exact wording the person agrees to, kept with their consent.
+        tl.appendChild(el("span", {}, data.textWording));
+        tf.appendChild(tl);
+        form.appendChild(tf);
+      }
       form.appendChild(
         el(
           "p",
@@ -414,6 +434,11 @@ a { color: var(--link); }
             path: "email",
             message: "Please enter an email address like name@example.com.",
           });
+        if (textMe?.checked && val("phone").replace(/\D/g, "").length < 10)
+          issues.push({
+            path: "phone",
+            message: "Enter your mobile number, like (713) 555-0123, to get texts.",
+          });
         if (s.locationType === "travel" && !val("address"))
           issues.push({ path: "address", message: "Please tell us where to meet you." });
         if (issues.length) return show(issues);
@@ -441,7 +466,18 @@ a { color: var(--link); }
               field?: string;
               issues?: { path: string; message: string }[];
             };
-            if (r.ok) return confirmed(data, s, startsAt, body);
+            if (r.ok) {
+              if (textMe?.checked && body.manageToken) {
+                const t = await fetch(`${base}/text-reminders`, {
+                  method: "POST",
+                  credentials: "omit",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ token: body.manageToken, phone: val("phone") }),
+                }).catch(() => null);
+                return confirmed(data, s, startsAt, body, t?.ok ? "yes" : "failed");
+              }
+              return confirmed(data, s, startsAt, body, null);
+            }
             button.disabled = false;
             button.textContent = "Book this time";
             if (body.error === "slot_unavailable") {
@@ -484,7 +520,13 @@ a { color: var(--link); }
       });
     }
 
-    function confirmed(data: Loaded, s: Service, startsAt: string, body: Partial<Booked>) {
+    function confirmed(
+      data: Loaded,
+      s: Service,
+      startsAt: string,
+      body: Partial<Booked>,
+      texts: "yes" | "failed" | null,
+    ) {
       const p = tzParts(startsAt, data.org.timezone);
       wrap.textContent = "";
       const done = el("div", { class: "done", role: "status", tabindex: "-1" });
@@ -498,6 +540,14 @@ a { color: var(--link); }
       done.appendChild(
         el("p", {}, "We've emailed your confirmation, with a link to change or cancel."),
       );
+      if (texts === "yes")
+        done.appendChild(
+          el("p", {}, "We'll text your reminders too. Reply STOP anytime to stop texts."),
+        );
+      if (texts === "failed")
+        done.appendChild(
+          el("p", {}, "We couldn't set up text reminders, so your reminders will come by email."),
+        );
       if (body.links) {
         done.appendChild(el("h3", {}, "Add it to your calendar"));
         const ul = el("ul", { class: "links" });

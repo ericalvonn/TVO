@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { api } from "@/lib/api";
+import { clock } from "./Texting";
 import { useWs } from "./Workspace";
 import {
   Alert,
@@ -203,12 +204,17 @@ export function EmailPreview({
 
 interface Thread {
   contact: { id: string; name: string; email: string | null; isMinor: boolean; hasPortal: boolean };
-  channels: { email: boolean; portal: boolean };
+  channels: {
+    email: boolean;
+    portal: boolean;
+    /** Null without texting in the plan; `to` is null until they agree to texts. */
+    sms: { ready: boolean; to: string | null; quietStart: string; quietEnd: string } | null;
+  };
   suppressed: string | null;
   messages: {
     id: string;
     direction: "inbound" | "outbound";
-    channel: "email" | "portal";
+    channel: "email" | "portal" | "sms";
     subject: string | null;
     body: string;
     status: string;
@@ -242,7 +248,12 @@ export function ContactMessages({
     `/api/ws/${ws.slug}/contacts/${contactId}/messages`,
   );
   const act = useAction();
-  const [channel, setChannel] = useState<"email" | "portal" | "">("");
+  const [channel, setChannel] = useState<"email" | "portal" | "sms" | "">("");
+  const saved = useApi<{ texts: { id: string; name: string; body: string }[] }>(
+    ws.manage && ws.info.entitlements.modules.includes("sms")
+      ? `/api/ws/${ws.slug}/saved-texts`
+      : null,
+  );
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   if (error)
@@ -254,7 +265,11 @@ export function ContactMessages({
       </Alert>
     );
   if (!data) return <p role="status">Loading messages…</p>;
-  const choice = channel || (data.channels.email ? "email" : data.channels.portal ? "portal" : "");
+  const canText = Boolean(data.channels.sms?.ready && data.channels.sms.to);
+  const choice =
+    channel ||
+    (data.channels.email ? "email" : data.channels.portal ? "portal" : canText ? "sms" : "");
+  const options = [data.channels.email, data.channels.portal, canText].filter(Boolean).length;
   const first = data.contact.name.split(" ")[0];
   return (
     <div className="pb-stack">
@@ -281,7 +296,8 @@ export function ContactMessages({
             >
               <p className="pb-muted" style={{ margin: "0 0 6px", fontSize: "0.875rem" }}>
                 {m.direction === "inbound" ? data.contact.name : (m.author ?? "Your team")} ·{" "}
-                {m.channel === "email" ? "Email" : "Portal"} · {formatDate(m.createdAt)}
+                {m.channel === "email" ? "Email" : m.channel === "sms" ? "Text" : "Portal"} ·{" "}
+                {formatDate(m.createdAt)}
                 {m.direction === "outbound" &&
                   STATUS_WORDS[m.status] &&
                   ` · ${STATUS_WORDS[m.status]}`}
@@ -330,19 +346,55 @@ export function ContactMessages({
               },
               choice === "email"
                 ? "Sent. Their reply will show up here."
-                : "Posted to their portal.",
+                : choice === "sms"
+                  ? "Text on its way. Their reply will show up here."
+                  : "Posted to their portal.",
             );
           }}
         >
-          {data.channels.email && data.channels.portal && (
+          {options > 1 && (
             <Select
               label="Send by"
               value={choice}
-              onChange={(e) => setChannel(e.target.value as "email" | "portal")}
+              onChange={(e) => setChannel(e.target.value as "email" | "portal" | "sms")}
             >
-              <option value="email">Email to {data.contact.email}</option>
-              <option value="portal">Their portal only</option>
+              {data.channels.email && <option value="email">Email to {data.contact.email}</option>}
+              {canText && <option value="sms">Text to {data.channels.sms!.to}</option>}
+              {data.channels.portal && <option value="portal">Their portal only</option>}
             </Select>
+          )}
+          {data.channels.sms && !canText && (
+            <p className="pb-muted" style={{ margin: 0, fontSize: "0.875rem" }}>
+              {data.channels.sms.ready
+                ? `${first} hasn't said yes to texts, so texting isn't offered.`
+                : "Texting turns on once carrier registration is approved."}
+            </p>
+          )}
+          {choice === "sms" && (
+            <>
+              <p className="pb-muted" style={{ margin: 0, fontSize: "0.875rem" }}>
+                Texts written during quiet hours ({clock(data.channels.sms!.quietStart)} to{" "}
+                {clock(data.channels.sms!.quietEnd)}) wait until quiet hours end. Up to 640
+                characters.
+              </p>
+              {saved.data && saved.data.texts.length > 0 && (
+                <Select
+                  label="Start from a saved text (optional)"
+                  value=""
+                  onChange={(e) => {
+                    const t = saved.data!.texts.find((x) => x.id === e.target.value);
+                    if (t) setBody(t.body);
+                  }}
+                >
+                  <option value="">Choose a saved text</option>
+                  {saved.data.texts.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </>
           )}
           {choice === "email" && (
             <Field
@@ -357,7 +409,7 @@ export function ContactMessages({
             rows={4}
             required
             value={body}
-            maxLength={20000}
+            maxLength={choice === "sms" ? 640 : 20000}
             onChange={(e) => setBody(e.target.value)}
           />
           <Messages error={act.error} done={act.done} />
@@ -367,7 +419,11 @@ export function ContactMessages({
               className="pb-button pb-button--accent"
               disabled={act.busy || !body.trim()}
             >
-              {choice === "email" ? `Email ${first}` : `Post to ${first}'s portal`}
+              {choice === "email"
+                ? `Email ${first}`
+                : choice === "sms"
+                  ? `Text ${first}`
+                  : `Post to ${first}'s portal`}
             </button>
           </div>
         </form>
