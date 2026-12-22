@@ -1,0 +1,80 @@
+# Running Proof & Batter
+
+What to set up before the first client goes live, and what to do each month and when something breaks. For first-time deployment see `railway.md`.
+
+## Backups
+
+**Daily backups.** Railway backs up Postgres volumes on a schedule. In the Railway project, open the Postgres service → Backups, and turn on **daily** backups (Railway's Pro plan) with at least 7 days kept. Uploaded files live in the S3-compatible bucket, not the database: turn on the bucket's versioning (R2: object versioning or a lifecycle rule that keeps deleted objects for 30 days; S3 and B2: versioning).
+
+**Restore drill, monthly and before the first client.** Two ways, both record the result on the studio's System health page:
+
+1. **Quick drill** (a fresh backup, restored on the same server):
+
+   ```bash
+   DATABASE_URL=<admin URL> pnpm --filter @pb/db restore-drill
+   ```
+
+   It runs `pg_dump`, restores the copy into a scratch database, and checks it against the live one: the same migrations and database functions, every table present with at least as many rows, row security still on and forced with the same policies on every table, and, as `app_user`, a member of one organization seeing nothing of another's. Then it drops the copy. Add `--keep` to look at the copy afterwards. Run it from a machine with the Postgres client tools of the **same major version as the database** (a newer `pg_dump` writes settings an older server refuses); it finds `/usr/lib/postgresql/<version>/bin` itself, or set `PG_BIN` to their folder.
+
+2. **Full drill** (Railway's own backup, which is what you'd use after a real loss): in Railway, restore the latest backup into a **new** Postgres service (never over the live one), then run
+
+   ```bash
+   DATABASE_URL=<live admin URL> pnpm --filter @pb/db verify-restore <restored admin URL>
+   ```
+
+   Rows added to the live database since the backup are expected; anything missing, or any change to row security, fails the check. Delete the restored service when done.
+
+The monitor emails the studio when no restore test has passed in 35 days.
+
+**After a real loss:** restore Railway's latest backup into a new Postgres service, run `verify-restore` against it, point `DATABASE_URL`, `APP_DATABASE_URL` and `AUTH_DATABASE_URL` at it, and redeploy the API. Run `pnpm db:bootstrap` if the restored server lost the role passwords. Files are unaffected (they're in the bucket).
+
+## Monitoring and alerts
+
+**Health checks.**
+
+| Address                 | What it says                                                                                                                     | Use                           |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `GET /api/health`       | The API is up and reaches the database.                                                                                          | Railway's deploy health check |
+| `GET /api/health/ready` | Also: a background worker checked in within 10 minutes and no job is stuck for 30. Answers 503 with the failing parts otherwise. | An outside uptime checker     |
+
+**Uptime checker.** Point any outside checker (UptimeRobot, Better Stack, Cronitor; the free tiers are enough) at `https://<api host>/api/health/ready` every 5 minutes, alerting the studio by email or text on two failures in a row. Add `https://<dashboard host>/sign-in` and `https://<portal host>/` too. This is the only check that catches the whole API being down, since the built-in monitor runs inside it.
+
+**Built-in alerts.** Every 5 minutes the API checks for problems and emails each studio admin (or `ALERT_EMAILS`, comma-separated), at most once an hour per problem:
+
+- the background worker stopped checking in (reminders, emails, texts and billing stop);
+- jobs overdue by more than 15 minutes, or jobs that gave up after every retry;
+- 5 or more webhooks from one provider rejected in an hour (wrong signing secret, or forged events);
+- 5 or more server errors in an hour;
+- in production: no passed restore test in 35 days, or the legal links not set (daily).
+
+**System health** (Studio → System health) shows the same in one place: worker check-ins, jobs waiting, overdue, retrying and failed (kinds and errors only, never their content), rejected webhooks, server errors by route, alerts sent, the last restore test, which providers are connected, and the legal links.
+
+Logs are Railway's: JSON lines from the API, with cookies and authorization headers removed.
+
+## When something breaks
+
+| Alert                        | First steps                                                                                                                                                                                                                             |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Background jobs have stopped | Check the API service is running and its logs for "job worker tick failed". Restarting the API restarts the worker. If you run extra API instances with `WORKER=off`, make sure one still has the worker on.                            |
+| Jobs running late            | Usually a provider slow or down (email, texting, calendar). Check the provider's status page; jobs retry on their own.                                                                                                                  |
+| Jobs gave up                 | System health lists the kind and the last error. Fix the cause (an expired calendar connection, a bounced address, a provider key), then the next scheduled run picks it up. Nothing is resent automatically, so check what was missed. |
+| Webhooks rejected            | Compare the provider's signing secret with the API's variable (`RESEND_WEBHOOK_SECRET`, `STRIPE_WEBHOOK_SECRET`, `TWILIO_AUTH_TOKEN` and `API_PUBLIC_URL`). If they match, someone may be sending fake events: they're refused anyway.  |
+| Server errors                | The API logs have the stack trace for each one. System health shows which route.                                                                                                                                                        |
+
+**A suspected breach** (someone seeing another organization's records, a leaked key, a lost studio laptop): rotate the affected keys first (the variables in Railway; `ENCRYPTION_KEYS` takes a new first key and keeps the old one so stored tokens still decrypt), end sessions by rotating `AUTH_SECRET`, then use the audit log (Studio → Audit) to see what was viewed or changed, by whom, and when. Tell affected clients promptly; their written information security plans and Texas law (Business and Commerce Code §521.053) set notice duties for some data. Get legal advice on notice.
+
+## Keys and rotation
+
+Every secret lives in Railway variables, never in the repository. Rotate yearly, and at once when someone with access leaves:
+
+- `AUTH_SECRET` (signs sessions; rotating signs everyone out),
+- `ENCRYPTION_KEYS` (add a new key first in the list; keep old ones until nothing uses them),
+- provider keys: email, Stripe, Twilio, storage, and the database role passwords (`APP_DB_PASSWORD`, `AUTH_DB_PASSWORD`, then redeploy so `db:bootstrap` sets them).
+
+## Checks before each release
+
+```bash
+pnpm lint && pnpm typecheck && pnpm test && pnpm build
+```
+
+CI runs the same on every push. Before launch and after big changes, also run the accessibility audit (`scripts/a11y-audit.cjs`) and the performance check (`scripts/perf-check.cjs`) against a development stack with seed data.

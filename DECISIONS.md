@@ -1,0 +1,427 @@
+# Decisions
+
+Every decision made during the build, newest last. Each entry has a date, what was decided, and why.
+
+## Phase 0 — Foundation
+
+### 2026-12-20 — Approved plan
+
+The Phase 0 plan was approved as proposed: Better Auth (self-hosted), passwordless sign-in for everyone, the four data-model additions (`plans` now, `support_sessions`, `users.platform_role`, the `auth` schema), and the dependency list.
+
+### 2026-12-20 — This repository is the monorepo; ACTS moves to `sites/acts`
+
+The existing ACTS website was moved with `git mv` so its history is kept. It stays an independent npm project (own `package-lock.json`) outside the pnpm workspace, because it deploys separately to Hostinger.
+**Follow-up:** `sites/acts` uses a Next.js server redirect (`/youth`), which a static Hostinger site can't run. Fix when the sites are worked on.
+
+### 2026-12-20 — Tooling
+
+pnpm 10 workspaces + Turborepo; TypeScript pinned to 5.9 because typescript-eslint doesn't support TypeScript 7 yet. TypeScript runs with `tsx` (development and the API in production) rather than a compile step, to keep the build simple. Revisit if start-up time matters.
+
+### 2026-12-20 — Sign-in: Better Auth for magic links and sessions; our own two-factor step-up
+
+Better Auth's two-factor plugin only challenges password sign-ins, so it would never ask for a code after a magic link. Better Auth handles magic links (single use, 15 minutes, stored hashed), sessions, origin checks and sign-in rate limits. Two-factor is our own small implementation: RFC 6238 codes (tested against the RFC vectors), no added dependency. Secrets are encrypted with AES-256-GCM; recovery codes are stored hashed; codes can't be reused; five wrong codes lock for 15 minutes. A session is marked verified in `auth.sessions.mfa_verified_at`.
+
+### 2026-12-20 — Two-factor applies to the person, not the screen
+
+Anyone who is a studio admin, or an owner or manager in any organization, must pass two-factor before the API does anything else for that session. This is simpler and stricter than checking per action.
+
+### 2026-12-20 — Sign-up is off; accounts come only from invitations
+
+The magic-link form never creates accounts and gives the same reply whether or not an email has one, so it can't be used to find out who's a client. Disabled accounts get no link, and lose access to existing sessions at once (sessions are read from the database on every request, with no cookie cache).
+
+### 2026-12-20 — Better Auth origin checks pinned on
+
+Better Auth turns off its origin and CSRF checks when it detects a test runner. They're set on explicitly so tests exercise production behaviour.
+
+### 2026-12-20 — Three database roles plus a definer role
+
+`app_user` (API), `app_auth` (sign-in, the only role that can reach the `auth` schema), and `app_definer` (no login, can bypass RLS, owns the permission functions). Migrations run as the administrator connection Railway provides. `pnpm db:bootstrap` creates the roles and sets the two login passwords from environment variables on every deploy.
+
+### 2026-12-20 — Permission rules live in the database
+
+Memberships, support sessions and the audit log have no write grants for `app_user` at all. They change only through permission-checked functions (`app.invite_member`, `app.change_member_role`, `app.remove_member`, `app.start_support_session`, `app.end_support_session`, `app.write_audit`) that write their audit entry in the same transaction. The API's own checks are for clearer messages; the database is the wall.
+
+### 2026-12-20 — Roles are never read from the request
+
+The API sets only `app.user_id` and `app.org_id` per transaction. Policies look roles up in `memberships`. With no organization set, client records return nothing.
+
+### 2026-12-20 — Standard policy for client-record tables
+
+`app.enable_org_rls(table)` installs the standard rule: the row's organization must be the request's, and the user must work there (owner, manager, staff, volunteer) or hold active support access. Phase 1 tables call it, then add narrower rules where the permission table requires them (for example staff seeing assigned items only). Portal members are deliberately not covered by the standard rule; each portal-visible table gets its own member policy.
+
+### 2026-12-20 — Studio admins see organization metadata without support access
+
+Studio admins can always see organizations, plans, memberships and the audit log, which they need for platform administration. Client records (contacts, cases and so on, from Phase 1) need an active support session with a reason. Each session lasts 5 to 480 minutes (60 by default), and the org's owner can see that it happened.
+
+### 2026-12-20 — Only studio admins edit an organization's record in Phase 0
+
+Owners will edit their own profile details through the Operating Profile in Phase 1. Plan, modules and status stay studio-only.
+
+### 2026-12-20 — Nobody grants platform roles through the API
+
+A trigger blocks `app_user` and `app_auth` from changing `platform_role` or `email`. Studio admins are made by an operator with database access.
+
+### 2026-12-20 — Last-owner protection
+
+An organization can't lose its last owner by role change or removal. Membership changes lock the organization row so two owners can't demote each other at the same moment.
+
+### 2026-12-20 — Audit log is append-only for everyone
+
+A trigger blocks update, delete and truncate, including for the table owner.
+
+### 2026-12-20 — Entitlements: plan modules plus per-org overrides
+
+Effective modules = plan modules, plus overrides set to on, minus overrides set to off. The module list is code; which plan includes which module is data in `plans`.
+
+### 2026-12-20 — Placeholder plan values (need confirmation)
+
+The build document doesn't give these, so these values are placeholders, editable as data:
+
+- Email campaigns per month: Growth 4, Managed 8, Partner 12 (the document says "more").
+- **Events** is included from Foundation up. The document lists it only as a Phase 2 module, not under a plan.
+- **Invoices, donations and texting** aren't in any plan yet; they're switched on per organization by override until Phase 6 pricing settles them.
+
+### 2026-12-20 — Brand tokens are validated for contrast
+
+Organization brand colours are checked before saving: 4.5:1 for text and links on the page and on cards, 3:1 for the accent, and 4.5:1 for button text on the accent. The check rejected two seed brands, so they were adjusted (Bayou Youth accent `#FCA311` → `#B45309`, Crumb & Copper accent `#B5651D` → `#9C5418`).
+
+### 2026-12-20 — Base styles are framework-free CSS
+
+`packages/ui` ships tokens, a contrast checker, brand validation and a plain CSS file, so the dashboard, the portal and the future website widgets (which may not use React) share one look. React components live in each app for now.
+
+### 2026-12-20 — Same-origin API through Next.js rewrites
+
+The dashboard and portal forward `/api/*` to the API service, so sign-in cookies are first-party on each host, including client portal subdomains later. Magic links are sent back to the origin that asked for them, if that origin is trusted.
+
+### 2026-12-20 — Providers: interfaces and fakes only
+
+Email, SMS, payments, storage and calendar each have an interface, a fake adapter and a contract test. Storage keys must start with `orgs/<orgId>/`, and URLs are signed and expiring. In production the API refuses to start with a fake email provider. Real providers will be chosen later.
+
+### 2026-12-20 — Migrations are plain SQL with checksums
+
+A small runner applies `packages/db/migrations/*.sql` in order, one transaction each, under an advisory lock, and refuses to run if an applied file has changed. Migrations 0001–0004 were edited during Phase 0 before any deploy; from the first deploy on, changes go in new files only.
+
+## Phase 1 — CRM, requests and portal
+
+### 2026-12-20 — Approved data-model additions
+
+Approved before building: a `saved_segments` table (saved contact lists), `organizations.launched_at` (anchors the monthly studio allowance), `contacts.assigned_to` (staff and volunteers see only what's assigned to them), and consent wording plus timestamp stored on each form submission until Phase 3 adds a consents table, at which point existing records are copied over.
+
+### 2026-12-20 — Public forms never create portal accounts
+
+Requesters get a confirmation email with a reference number only. A staff owner or manager invites someone to the portal from their contact record. Minors and contacts without an email can't be invited. **Why:** chosen by the client; it keeps the portal to people the organization has actually checked.
+
+### 2026-12-20 — Phase 1 tables have their own row-level policies
+
+The Phase 0 helper `enable_org_rls` gives every org member the same access, which doesn't fit Phase 1's roles. Each Phase 1 table has narrower policies: owners and managers (and the studio under support access) manage everything; staff read and edit only what's assigned to them; volunteers read their assigned cases and add team-only notes; members read only their own records (or their dependents', through a guardian relationship), and only shared, non-sensitive updates and files. Columns that only functions or triggers may set (portal access, merges, case numbers, approval fields) are closed to the API by column grants. Every rule has a database test.
+
+### 2026-12-20 — Sensitive notes can never be shared
+
+A database check forbids a sensitive activity from being shared. Viewing a record with sensitive notes is written to the audit log (`contact.sensitive_viewed`, `item.sensitive_viewed`). Notes default to team only.
+
+### 2026-12-20 — Least data, enforced twice
+
+Form and custom-field labels that ask for Social Security, bank routing or card numbers are refused by a database check. Free-text answers and CSV imports are checked in the API for SSN-shaped numbers and card numbers (Luhn check), and the person is told why. "Account number" alone is allowed, so utility account numbers still work.
+
+### 2026-12-20 — Forms are built by the studio, under support access
+
+Only a studio admin with an open support session can create or change a form. Client owners see their forms and responses but don't edit them. **Why:** the spec makes the studio responsible for client sites; this keeps form wording, consent text and least-data rules under review.
+
+### 2026-12-20 — Public form submissions
+
+Accepted only from the organization's listed website origins (CORS) plus our own apps; a hidden honeypot field drops bots silently; 10 submissions per hour per visitor per organization (keyed on a hash of the IP, not the IP itself). A submission links to an existing contact by portal account or email but never overwrites their details.
+
+### 2026-12-20 — Status emails say the status only
+
+Until Phase 3 brings message templates, moving a case to a stage marked "email them" sends a short email with the portal label of the new status and, if they have portal access, a link. It never includes notes or anything the person wrote. No email goes to minors.
+
+### 2026-12-20 — Studio allowance
+
+Monthly periods are anchored to the launch date in the organization's time zone; unused time doesn't roll over. Work before launch is logged as onboarding and doesn't count. A request whose estimate fits the remaining allowance is approved automatically; otherwise the client must approve the extra time in writing, by typing their name, against stored wording that names the minutes, rate and maximum cost. The rate comes from the plan's `overage_cents_per_hour` limit, default $100 an hour. Time entries are never deleted; a studio admin can void one with a reason.
+
+### 2026-12-20 — Files go through the API; local-disk storage for development
+
+The API receives the upload (up to 10 MB; PDF, images, text, CSV), records it under row-level security, then stores it, so a file's permissions are checked before the bytes are kept. Downloads use five-minute signed links. A local-disk adapter serves development and tests; production refuses both the memory and local-disk adapters until a real storage provider is chosen.
+
+### 2026-12-20 — CSV, zip and widget built in-house
+
+The CSV reader/writer and the zip writer are small modules in the API rather than new dependencies (exports guard against spreadsheet formula injection). The request widget is an internal package, `@pb/widgets`: plain TypeScript compiled to one file, rendered inside a Shadow DOM so the client's site styles can't break it, and served by the API at `/widgets/request.js`.
+
+### 2026-12-20 — Imports and exports
+
+Owners and managers import contacts and cases from CSV, with a dry run first; people already on file (same email) are skipped, never overwritten, and problem rows are listed. The full export (JSON, a CSV per table, and every file, as a zip) is limited to the owner, or the studio under support access, and is audited. **Why:** it contains everything, including sensitive notes.
+
+### 2026-12-20 — Every next step offers Guide me / Assist me / Handle it for me
+
+On the briefing, "Guide me" explains the step in place, "Assist me" opens the page where it's done, and "Handle it for me" sends it to the studio as a work request, which is then scoped against the allowance like any other.
+
+### 2026-12-20 — Cases board uses a "Move to" menu, not drag and drop
+
+Each card has a labeled stage menu, so moving a case works by keyboard and screen reader and on a phone.
+
+### 2026-12-20 — The API survives dropped database connections
+
+A Postgres restart closed idle pooled connections, and the API crashed on the unhandled error. Pools now log the error and reconnect on the next query, with a regression test. Found during the Phase 1 browser walkthrough.
+
+## Phase 2 — Booking and events
+
+### 2026-12-20 — Approved plan and data-model additions
+
+Approved before building: `event_participants` (one row per child under a guardian's registration), `calendar_busy_blocks` (busy times cached from synced calendars), `jobs` (background queue for reminders and calendar sync) and `service_staff` (who offers each service), alongside the tables the build document lists.
+
+### 2026-12-20 — Calendar sync: build now, connect real accounts later
+
+Google and Microsoft adapters are built behind `CalendarProvider` and tested against recorded API responses. "Bookings land on a connected calendar" is shown with a test calendar provider until the client creates a Google Cloud OAuth client and a Microsoft Entra app registration. **Why:** chosen by the client; this cloud session can't reach Microsoft's servers and no app registrations exist yet.
+
+### 2026-12-20 — Background jobs: an in-house Postgres queue
+
+A `jobs` table, claimed with `FOR UPDATE SKIP LOCKED` by a worker that runs inside the API service. **Why:** chosen by the client; no new dependency, and jobs run under the same database rules as everything else.
+
+### 2026-12-20 — No double booking, enforced by the database
+
+Appointments carry the time they block (including breaks and travel), and a Postgres exclusion constraint (`btree_gist` extension) refuses two booked appointments for the same person that overlap. Two people racing for the last slot: one gets it, the other is told to pick another time. **Why:** an application check alone can't stop a race between two requests.
+
+### 2026-12-20 — Calendar tokens and change-or-cancel links are encrypted by the API
+
+Calendar access tokens are encrypted with the existing AES-256-GCM keys, tied to the org and person. Change-or-cancel links carry a random token; the database keeps only its SHA-256 hash (to look it up) and the encrypted token (so reminder emails can repeat the link). Seeded demo bookings have no stored token, so their emails link to the portal instead. **Why:** a database leak alone doesn't give access to anyone's calendar or booking.
+
+### 2026-12-20 — Change-or-cancel tokens ride in the URL fragment
+
+Links look like `/{org}/manage/appointment#token=…`. The browser never sends the fragment to a server, so tokens stay out of server and proxy logs.
+
+### 2026-12-20 — Calendar sync reads busy times; it doesn't import events
+
+Every 15 minutes (and right after connecting) the worker asks the calendar for busy times over the booking window and stores times only, no titles. Busy times that exactly match an appointment we put on the calendar are ignored so a booking doesn't block itself. Bookings are pushed to the calendar as events without inviting the client as an attendee (least data, and no surprise invitations from Google or Microsoft). A `sync_cursor` column is reserved for incremental sync later. If a calendar refuses its tokens, the connection is marked for reconnecting instead of retrying forever.
+
+### 2026-12-20 — The worker flag guards against mistakes, not attackers
+
+Job functions (`claim_jobs`, `job_appointment` and others) refuse to run unless the transaction set `app.job_worker`. This stops request handlers calling them by mistake. It isn't a security boundary: the API role could set the flag, so every job function still only returns what the job needs.
+
+### 2026-12-20 — Families wait together
+
+When a guardian registers several children and there aren't enough spots for all of them, the whole registration goes on the waitlist, and moves up together when enough spots open (first come, first served). **Why:** families rarely want one sibling at camp and the other at home.
+
+### 2026-12-20 — Event fees are shown, not yet collected
+
+A priced event marks registrations "fee due" and tells the family the amount. Taking payment waits for Phase 6. Adult and all-ages events register the person filling in the form; only youth events register children, and only by a guardian.
+
+### 2026-12-20 — Smaller additions to the data model
+
+New contact sources `booking` and `event`; staff can now see contacts they have appointments with (`assignee_sees_contact` extended); reminder times are set per organization (`settings.booking.reminder_minutes`, default 24 hours and 2 hours before, up to four, audited); and errors for a missing required field now return `{ error, field, message }` so forms can point at the field.
+
+### 2026-12-20 — The test calendar connects without a sign-in screen
+
+The built-in test calendar skips the provider's consent screen and returns straight to the callback, so the whole connect flow can be shown and tested without Google or Microsoft accounts. It's refused in production.
+
+### 2026-12-20 — Portal booking and event pages host the same widgets
+
+`/{org}/book` and `/{org}/events` load the same booking and events widgets clients embed on their own sites (through the portal's own origin). Proof & Batter's free consultation is `/proof-and-batter/book`. **Why:** one booking flow to build, test and keep accessible.
+
+### 2026-12-20 — Fix: the workspace event list (migration 0007)
+
+The first version of the event list called an internal function the API isn't allowed to run, so it failed for everyone; no test covered it. Rather than open that function up (it would let anyone read another organization's event by id), migration `0007` adds `app.workspace_events()`, which returns only the current organization's events and only to people who work there. Tests now cover the list for volunteers, staff and managers, and refuse it to members and other organizations. All functions the API calls were rechecked against what it's allowed to run.
+
+### 2026-12-20 — Known gaps left for later phases
+
+An event with the slug `new` can't be opened in the dashboard (that path creates events); slugs are made from titles, so this is unlikely. Widgets use the client's brand colors but fall back to system fonts unless the host site loads its brand fonts. Payment collection waits for Phase 6. Real Google and Microsoft connections wait for the client's app registrations.
+
+## Phase 3 — Communication
+
+### 2026-12-21 — Approved plan and choices
+
+- **Email provider: Resend.** Chosen by the client. Called over its HTTP API with `fetch`, no SDK, so no new dependency. Built and tested against recorded responses now; connected when the client creates a Resend account and verifies a sending domain.
+- **Data model additions approved:** `email_suppressions` (addresses that hard-bounced or complained, per organization, never sent to again) and `email_events` (delivery, bounce and complaint webhooks behind each send's result), alongside the document's `message_threads`, `messages`, `campaigns`, `campaign_sends`, `templates` and `consents`.
+- **Newsletter signups are confirmed by email** (double opt-in): consent starts when they click the link.
+- **Email replies come back into the contact's thread** through Resend's inbound webhook. Each thread has a private reply address; Resend's webhook carries only metadata, so the reply text is fetched with Resend's receiving API.
+
+### 2026-12-21 — Consent is a log, by channel and purpose
+
+`consents` is append-only: each row records granted, revoked or pending for one contact, one channel (email or SMS) and one purpose (`service` for messages about something the person booked or asked for, `marketing` for campaigns and newsletters), with the exact wording they saw, where it came from and who recorded it. The current state is the latest row. Consent checkboxes on forms now say which purpose they cover (`form_fields.consent_purpose`, default `service`), and form, booking and event consents are copied into the log as they arrive. Existing consent answers were backfilled. Guardians can't grant marketing consent for minors; children are never emailed directly. The older `consent` field on contacts stays in the API for compatibility but the log is the record.
+
+### 2026-12-21 — Campaigns need the owner's approval, and any change sends them back
+
+Managers write and submit campaigns; only the owner approves (the spec's "sensitive actions need human approval"). Editing a campaign that's waiting or scheduled puts it back to draft. Approval is refused without a mailing address in the sender settings (required in marketing email by CAN-SPAM). The plan's monthly campaign limit is checked at approval and again when sending starts; if the plan changed in between, the campaign returns to draft with a note.
+
+### 2026-12-21 — Who a campaign reaches
+
+Only contacts whose latest email-marketing consent is granted, who have an email address, aren't minors and aren't suppressed. Each skipped person is recorded with the reason (no consent, suppressed, no email, duplicate address), so results explain the gap.
+
+### 2026-12-21 — Unsubscribing
+
+Every campaign email carries a link to an unsubscribe page in the portal and RFC 8058 one-click headers, so mail apps can unsubscribe without a visit. The token is random, generated in the database and stored only as a hash. Unsubscribing revokes marketing consent; service messages still go. Members can also switch marketing email on and off in the portal.
+
+### 2026-12-21 — Bounces and complaints
+
+A hard bounce or a spam complaint adds the address to `email_suppressions`; a complaint also revokes marketing consent. Soft bounces don't suppress. Managers can lift a bounce (audited) once someone gives a working address; complaints can't be lifted.
+
+### 2026-12-21 — Sending details
+
+- Mail is sent from the platform's verified address with the organization's name: `"Org Name" <EMAIL_FROM address>`. Replies go to the organization's reply-to address, or, for one-to-one messages when `REPLY_DOMAIN` is set, to `reply+<key>@REPLY_DOMAIN`, where the key is random per thread and stored.
+- One background job sends a whole campaign in batches of 50, with Resend idempotency keys so a retry never sends twice, and `EMAIL_SEND_INTERVAL_MS` to stay under Resend's rate limit (about 550 ms for the default 2 requests a second).
+- Inbound replies are matched by reply address only; we record whether the sender's address matches the contact's (`sender_verified`) and strip quoted text from the reply.
+- Webhooks are verified with the Svix signature scheme Resend uses, within a five-minute window, and each event is processed once.
+
+### 2026-12-21 — Messaging is for staff who work with the person
+
+Owners and managers can message anyone; staff can message contacts assigned to them or whose work is assigned to them. Volunteers have no messaging. Members see and write their own thread in the portal (30 messages an hour). Messages to minors are refused; staff write to the guardian.
+
+### 2026-12-21 — Newsletter signups
+
+The newsletter widget creates the contact (source `newsletter`) at signup with a pending consent, and sends a confirmation link good for seven days. It answers "check your email" whatever happened, so it can't be used to learn who's on the list, and it won't email anyone who previously reported spam. Like the other widgets it only runs on the organization's allowed sites, uses a hidden honeypot field and is rate limited.
+
+### 2026-12-21 — Fixes found in the walkthrough
+
+The briefing labelled the campaign approval button "Choose who handles it"; it now says "Read it and decide". The campaign editor kept its form in step with saved data by remounting, which lost the preview after an automatic save; it now updates in place.
+
+### 2026-12-21 — Known gaps left for later phases
+
+SMS consent is recorded but no SMS is sent until an SMS provider is chosen. Opens and clicks are recorded only once Resend tracking is switched on for the domain. Campaign email is built from simple blocks (heading, paragraph, button, divider); images wait for the storage provider decision. A real Resend account, a verified sending domain and an inbound domain are needed before going live.
+
+## Phase 4 — Diagnostic and roadmap
+
+### 2026-12-21 — Approved plan and choices
+
+- **Data model additions approved:** `diagnostic_questions` (the questions are data, so the studio can change wording without a deploy; each diagnostic keeps the question version it answered), `diagnostics`, `leads` (studio-only: name, email, business name and consent from the public diagnostic, kept until the studio converts or closes them), `roadmap_items`, `tasks` and `knowledge_items`, as the document describes.
+- **Roadmap drafts are written by Claude** and reviewed by the studio before the client sees anything. Chosen by the client over a rules library. Drafts use the Anthropic SDK (`@anthropic-ai/sdk`, dependency approved) with the latest Claude model by default (`ROADMAP_MODEL` changes it) and refusal fallback on. Only the diagnostic answers and scores, the Operating Profile, and activity counts are sent; never contact names, notes or files. Until an API key is set, a built-in test drafter stands in, as the console and memory email providers did in earlier phases.
+- **Leads become organizations when the studio converts them:** the studio picks the plan and the lead is invited as owner. Sign-up stays off.
+- **Questions and guidance are drafted by the build** in plain language with nonprofit variants, for the studio's review, and can be changed later as data.
+
+### 2026-12-21 — Questions and guidance, for the studio's review
+
+The build wrote 12 questions (strategy 3, brand 2, systems 3, marketing 2, proof 2), each with four answers scored 0 to 3 from weakest to strongest and a nonprofit wording, plus 12 short guides for Guide me. They're in `packages/db/src/seed-phase4-content.ts` and editable in the studio. Changing a question's wording, answers, area or barrier bumps its version; past diagnostics keep a snapshot of what was asked.
+
+### 2026-12-21 — The roadmap is not behind a plan module
+
+Every organization gets its roadmap and the in-app diagnostic. The existing `roadmap_review` module is the Growth plan's quarterly review _service_ (studio time), not the feature, so it doesn't gate this.
+
+### 2026-12-21 — How drafting stays grounded and safe
+
+- Only the diagnostic answers and scores, Operating Profile answers and activity counts are sent. No names, emails, notes or files. The client's own free-text answers are marked as their words, so instructions in them are ignored.
+- Every drafted step must cite facts we sent, may link only to guides and pages we offered, and is dropped if it repeats an existing step. At most eight steps a draft.
+- Drafts never include legal, tax or accounting advice.
+- Refusal fallback is on: if the model declines, the server retries with a fallback model. If that also declines, the draft is skipped and the studio writes the steps by hand.
+- Drafts are capped at `ROADMAP_DAILY_LIMIT` a day (default 50). Public submissions are rate limited per IP and to five a day per email address.
+- Redrafting replaces machine drafts that haven't been approved; steps the studio wrote stay.
+- api.anthropic.com can't be reached from the build environment, so the Claude drafter is tested with a stubbed response, and the walkthrough used the test drafter.
+
+### 2026-12-21 — Assist me opens existing pages
+
+Assist me links only to pages that exist and that the organization's modules allow: contacts, items, onboarding (for the Operating Profile), diagnostic, people, settings, booking, events, campaigns and inbox. A step with no fitting page offers only Guide me and Handle it for me. Handle it for me creates a studio work request; when the studio finishes or declines it, the step follows.
+
+### 2026-12-21 — Test fix: sign-in rate limits between test files
+
+The auth library keeps its per-IP rate limits in the database, and test files reused the same fake IPs, so tests failed depending on order. The API test harness now clears `auth.rate_limits` when it starts.
+
+## Phase 5 — The Proof Room
+
+### 2026-12-21 — Approved plan and choices
+
+- **Data model approved:** `evidence_items`, `evidence_links`, `portfolios`, `portfolio_items`, `requirements`, `responses`, `credit_profiles` and `tradelines`, as the document describes, plus three additions: a free-text `program` label on evidence (there is no programs table), an `applications` table so one grant's or bid's checklist and questions stay together, and a stored counting rule on auto-figures so each one can show how it was counted. `credit_reports_sent` waits for bureau reporting, which stays off until about 20 paying clients.
+- **Assist me drafts answers with Claude**, from the organization's own vault only, as the roadmap does. Every claim must cite a vault item; drafts citing anything else are rejected before anyone sees them. An owner or manager approves each answer before it leaves draft. A test drafter stands in until an API key is set.
+- **PDF export uses `pdfkit`** (dependency approved), a pure-JavaScript library that runs in the API without a browser and embeds the brand fonts.
+- **Plan gating:** Growth (`proof_room_vault`, `credit_tracker`) gets the vault, credit tracker, requirements and the response builder's Guide me and Assist me. Managed adds portfolios with PDF export (`proof_room_portfolios`), and Handle it for me on responses (`grant_responses`), which counts against one included response a quarter.
+
+### 2026-12-21 — Decisions made while building
+
+- **Studio staff reach the Proof Room through support access**, like every other workspace screen, though the database would also let a studio admin in through the org context. One rule for all screens is easier to audit.
+- **Only owners and managers approve answers.** Studio staff can write and edit drafts with support access, but approval stays with the organization, because the answers go out under its name.
+- **Drafts are checked before anyone sees them.** Beyond requiring a cited vault item, a sentence with a number (two or more digits) that none of its cited items contain is dropped, and the draft note says how many were left out. This catches invented figures without a second model call.
+- **What the model sees:** the question, the application's title, funder and kind, the organization's name and type, and the vault's current (unarchived, unexpired) items. No contacts, cases or files.
+- **Counted figures are recounted daily** by the worker, and on demand. A figure someone typed over keeps their number; "Use our count again" puts the count back. A counted figure with a hand-edited value shows the person's source, not the counting sentence.
+- **Card and account numbers are refused** (13 or more digits in a row) in evidence titles, details and sources, credit notes and tradeline notes, in the database and the API.
+- **Expiry reminders go out once per stage** (30 days before, and on expiry) to owners and managers, only while the vault module is on. Changing the expiry date resets them.
+- **Handle it for me works per application, not per question.** It creates one studio request for all of the application's answers; the first one each calendar quarter is marked as included.
+- **An approved answer returns to draft when its text, sources, question or word limit change**, so what is approved is always what was reviewed.
+- **Edits only change the fields that were sent.** zod's `.partial()` still applies defaults, which would have cleared fields on edit; Proof Room edits use a helper that removes defaults.
+- **The Proof Room joins the briefing:** documents expiring within 30 days, and applications with drafted answers waiting for an owner or manager.
+- **Fonts for PDFs** (Fraunces, Manrope) are bundled in `apps/api/assets/fonts` with their Open Font License files.
+
+## Phase 6 — Money
+
+### 2026-12-21 — Approved plan and choices
+
+- **Stripe is the first payment processor**, through the official `stripe` package (dependency approved), behind the existing `PaymentsProvider` interface. Payment pages are hosted by Stripe, so card numbers never touch our systems. Tests and development use the in-memory provider, because the sandbox can't reach Stripe.
+- **Client money goes straight to the client's own processor account** (Stripe Connect Standard). Proof & Batter never holds or pays out client money; it only creates hosted payment pages on the client's account and records what the processor reports.
+- **Proof & Batter bills organizations from its own ledger.** Subscriptions, founding rates, coupons, terms and cancellation balances live in our database; the worker issues each month's invoice with a hosted pay link (autopay later). Every one of those invoices gets a `payment_records` row (due, paid, days early or late) for future credit reporting.
+- **Data model approved**, beyond the document's tables: `billing_invoices` and `billing_invoice_lines` (Proof & Batter's invoices to organizations), `coupons` as data, and `processor_accounts` (each organization's connected account and its status). Estimates and deposits are kinds of client invoice. Annual billing (pay 10 months, get 12) and extra users at $10 a month are subscription fields.
+
+### 2026-12-22 — Decisions made while building
+
+- **Foundation includes invoices and donations.** The document puts invoices, estimates and donations under Money without tying them to a plan; every plan from Foundation up can bill its customers or take gifts, since the money goes to the client's own account. Donations also require a nonprofit.
+- **A coupon stacks on a founding rate**: the nonprofit 10% comes off whatever monthly price applies that month. Northside's founding $597 becomes $537.30.
+- **Annual billing is offered only on the 12-month term**, where "pay 10 months, get 12" lines up with the term.
+- **The plan follows the subscription.** Once an organization has a live subscription, the studio's old plan picker is locked (the API answers 409) and plan changes go through Billing, so modules and invoices can't disagree. Organizations without a subscription keep the plain picker.
+- **Customers get a signed link, not a checkout link, by email.** Processor checkout pages expire within a day; the signed link (invoice id plus an HMAC) opens a page that always shows the current state and makes a fresh checkout when they choose to pay. It never shows drafts or the customer's email.
+- **Giving an email for a receipt records a service consent** (source "donation"), so receipts and gift records follow the consent rule without signing anyone up for news.
+- **Receipts and billing emails are jobs**, enqueued in the same transaction as the payment they confirm, so a crash can't record a payment without its receipt. Minors are never emailed.
+- **Refunds are recorded only when full**, from the processor's event. Partial refunds stay with the processor's dashboard for now.
+- **The worker flag is checked NULL-safely.** In a fresh database session `current_setting('app.job_worker', true)` is NULL, and `NOT (x OR NULL)` let a manager see a price. Every check now uses `IS NOT DISTINCT FROM 'on'`; a regression test covers it.
+- **A development-only test checkout page** (`/api/dev/pay/:id`) stands in for Stripe's hosted page with the in-memory processor. It goes through the same handler as the webhook and, for monthly gifts, sends the first month's charge as Stripe does. It isn't registered in production or with Stripe.
+- **Studio staff connect a payment account only with support access**, matching the database rule; owners do it themselves.
+- **Seed billing is backdated** so each seeded organization has a realistic record: Northside two paid invoices and one past due, Crumb & Copper one paid and one open, a sent estimate, and gifts with receipts.
+- **Deviation: no offline payments on client invoices yet.** Invoices are paid online through the processor; a check or cash payment against an invoice can't be recorded yet (gifts can). Studio admins can mark a Proof & Batter invoice paid with a note.
+- **Money items join the briefing:** online payments recorded this week, client invoices past due, and the owner's open Proof & Batter invoice.
+- **Test fix outside the phase:** a Phase 2 open-times test counted days from the server's UTC date while the seed counts from the organization's local date, so it failed in the evening in Houston. It now uses the local date.
+
+## Phase 7 — Texting, automations and reporting
+
+### 2026-12-22 — Approved plan and choices
+
+- **Twilio is the texting provider, without its SDK**: REST calls with fetch, webhook signatures checked with Node's crypto (HMAC-SHA1 of the full URL and sorted parameters, compared in constant time). Each organization gets its own Messaging Service and number under the studio's account, so no per-client secrets are stored.
+- **The studio tracks carrier registration** (brand and campaign: not started, submitted, approved, rejected) in `sms_registrations`. Texting stays off until both are approved and a sending number is set. Owners see the stage on their Texting page, the setup checklist and the briefing.
+- **Foundation and up get texting**, billed at cost plus 20%: the provider's price is stored per text and billed monthly.
+- **Data model approved**: `sms_registrations`, `sms_messages`, `automation_recipes`, `report_snapshots`. Text consent reuses `consents` (channel sms); `messages.channel` gains `sms`; templates gain an sms channel for saved texts.
+
+### 2026-12-22 — Decisions made while building
+
+- **Keyword replies: Twilio answers STOP, START and HELP itself on long codes**, and its default replies can't be switched off; Advanced Opt-Out customizes them (https://www.twilio.com/docs/messaging/tutorials/advanced-opt-out, https://support.twilio.com/hc/en-us/articles/223134027-Twilio-Support-for-Opt-Out-Keywords-SMS-STOP-Filtering). The app records every keyword's effect on consent, and sends its own reply only when the provider doesn't answer keywords (the in-memory provider).
+- **STOP applies to the number, not one contact.** It revokes text consent for every contact in the organization with that phone or consent address, and skips texts already queued to it. START grants service texts again; marketing texts need a fresh yes.
+- **Texts go only to the number the person agreed at** (the consent's address), not whatever phone is on the contact now.
+- **Quiet hours are 9 PM to 8 AM in the organization's time zone** unless the studio changes them. Texts written in quiet hours wait. A reminder that would arrive later than 15 minutes before the appointment is skipped and logged, not sent late.
+- **Every text is checked again just before it's sent**: registration, consent, quiet hours and expiry. A text queued before a STOP never goes out.
+- **Texting usage is a separate invoice kind ("usage")**, issued in the monthly billing run for last month's priced texts, only once the total reaches $1; smaller amounts carry over. Prices are asked of Twilio two minutes after sending and for up to 35 days.
+- **`messages.automation`** records which recipe sent an email, so owners see how often each ran and the "already asked" checks work.
+- **Recipe modules.** Inquiry follow-up and the feedback request need the Managed plan's managed automations; appointment reminders by text need reminders; registration confirmation needs events. The studio can set a recipe up before the plan includes it; it runs once the plan does. Recipes skip minors, people without email, people who didn't agree to email, inquiries already answered, and anyone asked for feedback in the last 7 days.
+- **The registration confirmation email always goes.** The recipe adds the organization's note to it and controls the text.
+- **The booking widget's "Text me reminders" box** shows the server's exact wording. After booking, the widget sends the phone with the booking's manage token, which works for 30 minutes; the consent stores the wording, the source and the number. Minors are never texted.
+- **A monthly report's numbers are fixed when it's built; its sentences are written when it's read**, so wording can improve without changing what a month said. Reports hold counts only, never names, notes or message text.
+- **Studio dashboard churn signals**: a past-due invoice or a cancellation makes a client "at risk"; no activity in 30 days, a term ending within 60 days or studio time over the plan makes it "watch".
+- **Production without a texting provider refuses to send** (each text fails and is logged) rather than using the in-memory provider or dropping texts silently.
+- **Seed:** Magnolia's registration is approved (number (713) 555-0100), Bayou's brand is submitted, and Chris and Dana have agreed to texts with last month's reminders priced. The seeded reports for Northside and Crumb & Copper are mostly zeros, because the seed's records are dated today.
+- **Deviation: the general automation engine stays post-launch**, as the document says; only the four built-in recipes exist.
+- **Test fix:** API tests that change shared seed data (a plan, form rate limits) now put it back, because test files share one database and their order varies.
+
+## Phase 8 — Launch readiness
+
+### 2026-12-22 — Approved plan and choices
+
+- **File storage is any S3-compatible bucket, without an SDK** (Cloudflare R2, AWS S3, Backblaze B2): requests are signed with AWS Signature Version 4 using Node's crypto, checked against AWS's published examples. Uploads go straight from the browser with a presigned PUT; downloads are presigned GETs of at most an hour.
+- **Monitoring is built in, plus an outside uptime checker**, with no new dependency: a readiness check (database, worker, stuck jobs), a studio System health page, and alert emails to studio admins.
+- **Accessibility: `@axe-core/playwright` as a development dependency only**, run by `scripts/a11y-audit.cjs` at 390px and desktop, with a manual keyboard and screen-reader pass.
+- **Legal pages: links, plus an outline for the attorney.** `PRIVACY_URL` and `TERMS_URL` are linked from every footer, sign-in screen, the portal and every widget, and launch is blocked (a daily alert in production) until both are set. `docs/data-inventory.md` lists what's collected, where, by whom and for how long; it is not legal text and is never shown to users.
+
+### 2026-12-22 — Decisions made while building
+
+- **Data model: monitoring tables** `system_heartbeats` (one row per worker) and `system_events` (rejected webhooks, server errors, alerts sent, restore tests), part of the approved monitoring choice. They hold no client records. They are walled off from the API's database role entirely; only functions that check the caller (worker or studio admin) read or write them. Events are capped at 500 per source an hour and kept 90 days.
+- **Thresholds**: the worker is "stopped" after 10 minutes without a check-in; jobs are "late" after 15 minutes and "stuck" (readiness fails) after 30; alerts fire for 5 rejected webhooks from one provider, or 5 server errors, in an hour; a restore test is due every 35 days. Each problem is emailed at most once an hour. Readiness ignores the worker for 10 minutes after the API starts.
+- **The restore drill** dumps the live database, restores it into a scratch database on the same server, compares migrations, functions, row counts, row security and policies, and checks the walls as `app_user`. A second command checks a copy restored from Railway's backups. Passing either records a restore test.
+- **Export completeness**: the full export now covers all 64 client tables. A test lists every table with an `org_id` and fails if one is neither exported nor excluded with a reason. Excluded: memberships (exported as people), background jobs, and calendar busy times (copied from the person's own calendar). Token and secret columns are left out of the file.
+- **Every non-public API route refuses visitors with no session before anything else runs**, so validation answers never reveal a route's shape. The public routes are one list, each with its reason, and a test walks every route.
+- **Signed-in changes must carry an `Origin` of the dashboard or portal** (cross-site request forgery), in addition to `SameSite=Lax` cookies. Reading is unaffected.
+- **Least data, API-wide**: every text field in requests to organization, workspace, portal, public, studio and account routes is checked for Social Security, bank and card numbers, and refused with the same plain reason. Fields that are ids, codes, tokens, URLs and the DUNS number are skipped. Form answers report the question's name, as the form shows it.
+- **Organizations can link their own privacy policy** (`privacyUrl` in branding, https only, set by the studio). It appears first under their widgets and in their portal.
+- **Owners' activity log**: owners (and studio admins) can read their organization's audit log in the workspace. It already existed in the API; Phase 8 adds the screen and plain names for every action.
+- **Download links always download** (`response-content-disposition: attachment`), so a file can't be opened as a web page from the storage address.
+- **Performance indexes** (migration 0014): 23 indexes for lookups from a record to its children that had none, found by checking every foreign key. Columns that only record who did something aren't indexed.
+- **Row security checks run once per query** (migration 0015). Policies called role checks such as `app.can_manage(org_id)` for every row; with 5,000 contacts and 20,000 notes, owners' screens took 1 to 2 seconds and staff screens up to 2 seconds per query. Each rewritten check is only true for the current organization, so `f(org_id)` became `org_id = current org AND f(current org)`, which Postgres works out once. Staff checks ("works with this contact", "this case is theirs") became sets computed once per query (`app.assignee_contact_ids()`, `app.my_item_ids()`). Every policy's meaning is unchanged: the 2,000+ permission tests pass unchanged, and a catalog test fails if a new policy is written the slow way. Checks that can be true for other organizations (`has_role`, `has_module`, `has_support_access`, `can_see_studio_work`) were left alone.
+- **Duplicate detection** is three matching joins (same email, phone of 7+ digits, or full name) instead of comparing every pair of contacts; it took 1 second at 5,000 contacts and now takes 65 ms.
+- **Performance budget**: every measured API call under 300 ms at the 95th percentile on an organization with 5,000 contacts, 2,000 cases, 20,000 notes and 3,000 messages; every widget under 40 KB gzipped (the largest is 7 KB). `scripts/perf-check.cjs` checks both.
+- **Sign-in buttons are never disabled before an email is typed**, so keyboard and screen-reader users can find them; pressing one with no email says what's missing.
+- **Deviation: the content security policy has no `script-src`.** Next.js's scripts would need nonces on every page (making each page dynamic) or `'unsafe-inline'`, which adds little. It does stop framing, plugins, other form targets and base-URL changes. React escapes what it shows and no page inserts raw HTML.
+- **Deviation: no outside penetration test** before launch; recommended within the first year.
+
+### 2026-12-22 — Pull request
+
+- **One pull request holds Phases 0 to 8.** No earlier phase was merged, so the pull request into the default branch carries all of them, including Phase 0's move of the ACTS website into `sites/acts`.
+- **Pre-merge checks** are recorded in `docs/launch-checklist.md`: full suite, lint, types, builds, migrations on a new database, dependency audit, a history-wide secret scan, and a review of seed and test data. Two test inputs that used real-looking domains now use example domains.
+- **Known limitation recorded:** the least-data check is a pattern match (see `docs/security-review.md`).

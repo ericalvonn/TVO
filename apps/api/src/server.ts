@@ -1,0 +1,37 @@
+import pg from "pg";
+import { createPool, keepPoolAlive } from "@pb/db";
+import { createProviders } from "@pb/providers";
+import { buildApp } from "./app.js";
+import { loadConfig } from "./config.js";
+
+const config = loadConfig();
+const appPool = createPool(config.APP_DATABASE_URL, 10);
+// The sign-in service's tables live in the auth schema.
+const authPool = keepPoolAlive(
+  new pg.Pool({
+    connectionString: config.AUTH_DATABASE_URL,
+    max: 5,
+    options: "-c search_path=auth,public",
+  }),
+  "auth",
+);
+
+const { server } = buildApp({
+  config,
+  appPool,
+  authPool,
+  providers: createProviders(process.env),
+  logger: true,
+  // Set WORKER=off on extra API instances that should only serve requests.
+  runWorker: process.env.WORKER !== "off",
+});
+
+const shutdown = async () => {
+  await server.close();
+  await Promise.all([appPool.end(), authPool.end()]);
+  process.exit(0);
+};
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);
+
+await server.listen({ port: config.PORT, host: "0.0.0.0" });

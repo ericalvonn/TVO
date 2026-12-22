@@ -1,0 +1,203 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import type { EmailMessage } from "@pb/providers";
+import { render } from "./scheduling.js";
+
+/** $1,234.56 */
+export function money(cents: number): string {
+  const sign = cents < 0 ? "−" : "";
+  return `${sign}$${(Math.abs(cents) / 100).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+/** "December 21, 2026" from a YYYY-MM-DD date. */
+export function day(d: string | null | undefined): string {
+  if (!d) return "";
+  const [y, m, dd] = d.slice(0, 10).split("-").map(Number);
+  return new Date(Date.UTC(y!, m! - 1, dd!)).toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+/**
+ * The customer's link to an invoice or estimate: the id and a signature, so it
+ * can't be guessed. It opens the invoice page, which makes a fresh payment page
+ * each time (the processor's pages expire within a day).
+ */
+export function invoiceToken(secret: string, invoiceId: string): string {
+  const sig = createHmac("sha256", secret).update(`invoice:${invoiceId}`).digest("base64url");
+  return `${invoiceId}.${sig.slice(0, 32)}`;
+}
+
+export function openInvoiceToken(secret: string, token: string): string | null {
+  const [id, sig] = token.split(".");
+  if (!id || !sig || !/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const want = invoiceToken(secret, id).split(".")[1]!;
+  const a = Buffer.from(sig);
+  const b = Buffer.from(want);
+  return a.length === b.length && timingSafeEqual(a, b) ? id : null;
+}
+
+export const invoiceUrl = (portalUrl: string, slug: string, token: string) =>
+  `${portalUrl.replace(/\/$/, "")}/${slug}/invoice/${token}`;
+
+export interface InvoiceMail {
+  to: string;
+  name: string;
+  orgName: string;
+  kind: "invoice" | "estimate" | "deposit";
+  number: string;
+  title: string;
+  totalCents: number;
+  dueOn: string | null;
+  memo: string;
+  link: string;
+  canPayOnline: boolean;
+}
+
+export function invoiceEmail(m: InvoiceMail, from: string): EmailMessage {
+  const what =
+    m.kind === "estimate" ? "estimate" : m.kind === "deposit" ? "deposit invoice" : "invoice";
+  const head = m.title ? `${m.number}: ${m.title}` : m.number;
+  const paragraphs =
+    m.kind === "estimate"
+      ? [
+          `${m.orgName} sent you an estimate for ${money(m.totalCents)}.`,
+          ...(m.dueOn ? [`It's good until ${day(m.dueOn)}.`] : []),
+          "Open it to see the details, then accept or decline.",
+        ]
+      : [
+          `${m.orgName} sent you an ${what} for ${money(m.totalCents)}${m.dueOn ? `, due ${day(m.dueOn)}` : ""}.`,
+          m.canPayOnline
+            ? "You can pay it online by card. Your card details go straight to the payment processor."
+            : `${m.orgName} will tell you how to pay.`,
+        ];
+  if (m.memo) paragraphs.push(m.memo);
+  return {
+    ...render({
+      to: m.to,
+      subject: `${m.kind === "estimate" ? "Estimate" : "Invoice"} ${head} from ${m.orgName}`,
+      hello: m.name ? `Hi ${m.name.split(" ")[0]},` : "Hi,",
+      paragraphs,
+      links: [
+        {
+          label:
+            m.kind === "estimate"
+              ? "Review the estimate"
+              : m.canPayOnline
+                ? `Pay ${money(m.totalCents)}`
+                : "See the invoice",
+          href: m.link,
+        },
+      ],
+      signoff: m.orgName,
+      kind: `${m.kind}_sent`,
+    }),
+    from,
+  };
+}
+
+export interface DonationReceipt {
+  email: string;
+  name: string;
+  amountCents: number;
+  receiptNumber: string;
+  receivedOn: string;
+  fund: string;
+  monthly: boolean;
+  orgName: string;
+  receiptNote: string;
+}
+
+/**
+ * A gift receipt. It states the gift and that no goods or services were given
+ * in return; the organization adds its own wording (and EIN) in its receipt note.
+ * This is not tax advice.
+ */
+export function donationReceipt(d: DonationReceipt, from: string): EmailMessage {
+  return {
+    ...render({
+      to: d.email,
+      subject: `Thank you for your gift to ${d.orgName}`,
+      hello: d.name ? `Dear ${d.name},` : "Hello,",
+      paragraphs: [
+        `Thank you for your ${d.monthly ? "monthly " : ""}gift of ${money(d.amountCents)} to ${d.orgName}${d.fund ? ` for ${d.fund}` : ""}, received ${day(d.receivedOn)}.`,
+        `Receipt number: ${d.receiptNumber}.`,
+        "No goods or services were provided in exchange for this gift.",
+        ...(d.receiptNote ? [d.receiptNote] : []),
+        ...(d.monthly
+          ? [
+              "You'll get a receipt each month. To change or stop your monthly gift, reply to this email.",
+            ]
+          : []),
+      ],
+      links: [],
+      signoff: d.orgName,
+      kind: "donation_receipt",
+    }),
+    from,
+  };
+}
+
+export function invoicePaidReceipt(
+  r: {
+    email: string;
+    name: string;
+    number: string;
+    title: string;
+    totalCents: number;
+    orgName: string;
+  },
+  link: string,
+  from: string,
+): EmailMessage {
+  return {
+    ...render({
+      to: r.email,
+      subject: `Paid: ${r.number} from ${r.orgName}`,
+      hello: r.name ? `Hi ${r.name.split(" ")[0]},` : "Hi,",
+      paragraphs: [
+        `Thank you. We received your payment of ${money(r.totalCents)} for ${r.number}${r.title ? ` (${r.title})` : ""}. It's paid in full.`,
+      ],
+      links: [{ label: "See the invoice", href: link }],
+      signoff: r.orgName,
+      kind: "invoice_paid",
+    }),
+    from,
+  };
+}
+
+export function billingEmail(
+  kind: "issued" | "paid",
+  b: { to: string; number: string; totalCents: number; dueOn: string; orgName: string },
+  link: string,
+  from: string,
+): EmailMessage {
+  return {
+    ...render({
+      to: b.to,
+      subject:
+        kind === "issued"
+          ? `Proof & Batter invoice ${b.number}: ${money(b.totalCents)} due ${day(b.dueOn)}`
+          : `Paid: Proof & Batter invoice ${b.number}`,
+      hello: "Hi,",
+      paragraphs:
+        kind === "issued"
+          ? [
+              `Your Proof & Batter invoice ${b.number} for ${b.orgName} is ready: ${money(b.totalCents)}, due ${day(b.dueOn)}.`,
+              "You can see what it covers and pay it by card from your billing page.",
+            ]
+          : [`Thank you. We received ${money(b.totalCents)} for invoice ${b.number}.`],
+      links: [
+        { label: kind === "issued" ? "See and pay the invoice" : "See your billing", href: link },
+      ],
+      signoff: "Proof & Batter",
+      kind: `billing_${kind}`,
+    }),
+    from,
+  };
+}

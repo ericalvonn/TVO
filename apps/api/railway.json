@@ -1,0 +1,20 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "buildCommand": "pnpm install --frozen-lockfile && pnpm --filter @pb/widgets build",
+    "watchPatterns": [
+      "apps/api/**",
+      "packages/db/**",
+      "packages/providers/**",
+      "packages/ui/**",
+      "packages/widgets/**",
+      "pnpm-lock.yaml"
+    ]
+  },
+  "deploy": {
+    "preDeployCommand": ["pnpm db:bootstrap && pnpm db:migrate"],
+    "startCommand": "pnpm --filter @pb/api start",
+    "healthcheckPath": "/api/health",
+    "restartPolicyType": "ON_FAILURE"
+  }
+}

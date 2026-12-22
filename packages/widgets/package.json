@@ -1,0 +1,17 @@
+{
+  "name": "@pb/widgets",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    "./request.js": "./dist/request.js",
+    "./booking.js": "./dist/booking.js",
+    "./events.js": "./dist/events.js",
+    "./newsletter.js": "./dist/newsletter.js",
+    "./diagnostic.js": "./dist/diagnostic.js",
+    "./donate.js": "./dist/donate.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}
