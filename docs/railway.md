@@ -1,5 +1,7 @@
 # Railway setup
 
+For the launch in order, with a check after each step, see `docs/launch-runbook.md`.
+
 Phase 0 ships configuration only. Nothing has been created on Railway yet.
 
 ## 1. Project and database

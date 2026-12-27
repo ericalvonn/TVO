@@ -1,0 +1,230 @@
+# Proof & Batter launch runbook
+
+A step-by-step guide to launching the Proof & Batter Business Suite (API, dashboard and portal) on Railway. It does not cover the ACTS website in `sites/acts`, which is a separate site hosted on Hostinger.
+
+The details live in `docs/railway.md`, `docs/operations.md` and `docs/launch-checklist.md`. This page puts them in order, and marks where you stop and check.
+
+**Who does this:** you, signed in to Railway, Stripe, Resend, Cloudflare (or another S3-compatible store) and, if you use them, Twilio, Google Cloud and Microsoft Entra. Claude can't sign in to these from a cloud session.
+
+**Time:** about 2 hours for steps 1 to 8. Live payments (step 10) come later, on a separate decision.
+
+Each step ends with **Check:** something you can see. Don't go on until it's true.
+
+---
+
+## 0. Before you start
+
+Have these ready:
+
+- [ ] The domains: `app.` (dashboard) and `portal.` (portal) on the Proof & Batter domain, and optionally `api.` (needed for webhooks; see step 3).
+- [ ] The privacy policy and terms of use from your attorney, hosted at two https addresses. If they aren't ready yet you can still deploy, but don't let any client in until they are; the studio gets a daily reminder until both are set.
+- [ ] A password manager entry to hold the secrets you generate. Never paste them into chat, email, a commit or a document.
+
+Generate the four secrets now, on your own computer:
+
+```bash
+openssl rand -base64 48
+```
+
+Run that once for `AUTH_SECRET`.
+
+```bash
+openssl rand -hex 24
+```
+
+Run that twice, for `APP_DB_PASSWORD` and `AUTH_DB_PASSWORD` (they must differ). Hex avoids characters that would need escaping in a database URL.
+
+```bash
+openssl rand -base64 32
+```
+
+Run that once, and put `k1:` in front of it for `ENCRYPTION_KEYS`.
+
+---
+
+## 1. Railway project and database
+
+1. Create a new Railway project. Add **PostgreSQL** (version 16 or later).
+2. Open the Postgres service → **Backups** → turn on **daily backups**. Do this before anything else touches the database.
+3. Connect the GitHub repository `ericalvonn/TVO`, branch `claude/website-development-ad9ip8` (the default branch, where Phases 0–8 now live).
+
+**Check:** the Postgres service is running, and the Backups tab shows a daily schedule.
+
+---
+
+## 2. Services
+
+Create three services from the repository. For each: **Settings → Config as code** → the file below. Leave the root directory as the repository root.
+
+| Service   | Config file                   | Public domain                        |
+| --------- | ----------------------------- | ------------------------------------ |
+| api       | `apps/api/railway.json`       | `api.` (needed for webhooks; step 3) |
+| dashboard | `apps/dashboard/railway.json` | `app.`                               |
+| portal    | `apps/portal/railway.json`    | `portal.`                            |
+
+Don't deploy yet. Set the variables first.
+
+---
+
+## 3. Outside services (test mode first)
+
+Set these up now, so their keys are ready for step 4.
+
+**Email: Resend (required; the API won't start without it)**
+
+1. Add and verify the sending domain (the DNS records Resend gives you).
+2. Create an API key with sending access → `RESEND_API_KEY`.
+3. Add a webhook to `https://api.<your domain>/api/webhooks/resend` with every `email.*` event → its signing secret is `RESEND_WEBHOOK_SECRET`.
+4. Optional, for replies to land in the inbox: set up an inbound reply domain → `REPLY_DOMAIN`.
+
+**File storage: Cloudflare R2 or similar (required)**
+
+1. Create a **private** bucket. Turn on versioning or a 30-day delete rule.
+2. Create an access key limited to that bucket → `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`. Note the endpoint (`S3_ENDPOINT`), region (`S3_REGION`, `auto` on R2) and bucket name (`S3_BUCKET`).
+3. CORS: allow `PUT` from `https://app.<domain>` and `https://portal.<domain>`, with the `content-type` header.
+
+**Payments: Stripe, in TEST mode (required; the API won't start without a Stripe key)**
+
+1. In the Stripe dashboard, make sure **Test mode** is on.
+2. Turn on Connect (Standard accounts).
+3. Copy the **test** secret key (it starts `sk_test_`) → `STRIPE_SECRET_KEY`.
+4. Add two webhook endpoints, both to `https://api.<your domain>/api/webhooks/payments`:
+   - **Your account:** `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `invoice.paid`, `customer.subscription.deleted`, `charge.refunded`.
+   - **Connected accounts:** the same events, plus `account.updated`.
+5. `STRIPE_WEBHOOK_SECRET` is the two signing secrets, platform first, joined by a comma.
+
+**Optional: only if you'll use them now**
+
+- **Texting (Twilio):** this needs carrier registration (brand and campaign), which can take days. Leave `SMS_PROVIDER` unset until it's approved; texting stays off. When it's ready, see `apps/api/.env.example`.
+- **Calendars:** a Google Cloud OAuth client and/or a Microsoft Entra app, with redirect URI `https://app.<domain>/api/calendar/callback`.
+- **AI drafting (roadmaps and Proof Room answers):** an Anthropic API key → `ANTHROPIC_API_KEY`. Without it, drafting is off and staff write from scratch.
+
+---
+
+## 4. Variables
+
+**api** (Variables tab; use the Raw editor to paste them all at once)
+
+| Variable                                                                            | Value                                                                             |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `NODE_ENV`                                                                          | `production`                                                                      |
+| `DATABASE_URL`                                                                      | `${{Postgres.DATABASE_URL}}`                                                      |
+| `APP_DB_PASSWORD`, `AUTH_DB_PASSWORD`                                               | From step 0                                                                       |
+| `APP_DATABASE_URL`                                                                  | The Postgres **private** URL, with user `app_user` and password `APP_DB_PASSWORD` |
+| `AUTH_DATABASE_URL`                                                                 | The same, with user `app_auth` and password `AUTH_DB_PASSWORD`                    |
+| `AUTH_SECRET`, `ENCRYPTION_KEYS`                                                    | From step 0                                                                       |
+| `DASHBOARD_URL`, `PORTAL_URL`                                                       | `https://app.<domain>`, `https://portal.<domain>`                                 |
+| `API_PUBLIC_URL`                                                                    | `https://api.<domain>`                                                            |
+| `TRUST_PROXY`                                                                       | `true`                                                                            |
+| `EMAIL_PROVIDER`, `EMAIL_FROM`                                                      | `resend`, and e.g. `Proof & Batter <hello@<domain>>` on the verified domain       |
+| `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`                                           | From step 3                                                                       |
+| `STORAGE_PROVIDER`                                                                  | `s3`                                                                              |
+| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | From step 3                                                                       |
+| `PAYMENTS_PROVIDER`                                                                 | `stripe`                                                                          |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`                                        | The **test-mode** values from step 3                                              |
+| `PRIVACY_URL`, `TERMS_URL`                                                          | Your attorney's hosted pages, when ready                                          |
+| `ALERT_EMAILS`                                                                      | Optional; default is every studio admin                                           |
+
+**dashboard** and **portal**
+
+| Variable  | Value                                                          |
+| --------- | -------------------------------------------------------------- |
+| `API_URL` | The api's private URL, e.g. `http://api.railway.internal:4000` |
+
+**Check:** no variable holds a placeholder, and the Stripe key starts `sk_test_`.
+
+---
+
+## 5. First deploy (this runs the production migrations)
+
+1. Deploy **api**. Its pre-deploy step creates the database roles and applies all 15 migrations, each in its own transaction. Seed data is never loaded in production.
+2. Watch the deploy log. You should see `applied 0001_…` through `applied 0015_…`, then `Applied 15 migration(s).`
+3. Deploy **dashboard** and **portal**.
+
+**Check:** `https://api.<domain>/api/health` answers, and `https://api.<domain>/api/health/ready` answers OK (if it names a problem, fix that before going on).
+
+If a migration fails, the deploy stops and nothing is half-applied. Read the error, fix it, and deploy again.
+
+---
+
+## 6. First studio admin
+
+Studio admin rights can't be granted through the app. In the Postgres service → **Data** → **Query**, run (with your own email and name):
+
+```sql
+INSERT INTO users (email, name, platform_role, email_verified)
+VALUES ('you@<domain>', 'Your Name', 'studio_admin', true);
+```
+
+Then sign in at `https://app.<domain>` with that email, and set up two-factor when asked.
+
+**Check:** you're signed in, two-factor is on, and **Studio → System health** shows the background worker checking in.
+
+---
+
+## 7. Prove each service works (test mode)
+
+Do each of these yourself, with test data only:
+
+- [ ] **Email:** you received the sign-in link (step 6). Then in Resend, the webhook shows deliveries.
+- [ ] **Storage:** upload a file to a test organization's vault, download it, delete it.
+- [ ] **Payments:** connect a test Stripe account to a test organization. Pay a test invoice with card `4242 4242 4242 4242`, then refund it. Both show in the dashboard, and the Stripe webhook page shows the events succeeding.
+- [ ] **Calendars** (if set up): connect one calendar and book a test appointment.
+- [ ] **Texting** (if set up): send one text to your own phone, then reply STOP.
+
+**Check:** System health shows no rejected webhooks and no server errors.
+
+---
+
+## 8. Backups, monitoring, legal
+
+1. **Restore drill:** wait for the first daily backup. Restore it into a **new** Postgres service, then from your computer (with Postgres 16 client tools installed) run:
+
+   ```bash
+   DATABASE_URL=<live admin URL> pnpm --filter @pb/db verify-restore <restored admin URL>
+   ```
+
+   Then delete the restored service. See `docs/operations.md` for the full steps.
+
+2. **Uptime check:** in an outside uptime service (UptimeRobot, Better Stack, or similar), add `https://api.<domain>/api/health/ready`, checked every minute or so, alerting you.
+3. **Legal:** once `PRIVACY_URL` and `TERMS_URL` are set, open a widget and the portal and see both links.
+
+**Check:** System health shows a passed restore test, and the uptime service shows the check up.
+
+---
+
+## 9. Before the first real client
+
+Work through `docs/launch-checklist.md`. The items that are yours:
+
+- [ ] Daily backups on, and a restore drill passed (step 8).
+- [ ] Privacy policy and terms live.
+- [ ] Every service you use proved in step 7.
+- [ ] Screen-reader pass with a person (VoiceOver on iPhone or Mac, NVDA on Windows).
+- [ ] For tax and financial clients: `docs/information-security.md` walked through and recorded in their written security plan.
+- [ ] Recommended: an outside penetration test within the first year.
+
+Until all of these are done, use test organizations and test data only.
+
+---
+
+## 10. Turning on live payments (a separate decision)
+
+Do this only after step 9, and only when you decide to.
+
+1. In Stripe, finish account activation (business details, bank account) and turn off **Test mode**.
+2. Recreate both webhook endpoints from step 3 in live mode.
+3. In the api's variables, replace `STRIPE_SECRET_KEY` with the live key (`sk_live_`) and `STRIPE_WEBHOOK_SECRET` with the two live signing secrets. Redeploy the api.
+4. Connected client accounts made in test mode don't carry over: each client organization connects its live Stripe account again from its dashboard.
+5. Make one small real payment (for example $1 to a studio invoice) and refund it.
+
+**Check:** the payment and refund appear in the dashboard and in Stripe, and System health shows no rejected webhooks.
+
+---
+
+## If something goes wrong
+
+- **A deploy breaks the app:** in Railway, redeploy the service's previous deployment. The migrations are additive, so earlier code still runs.
+- **The database needs to go back:** there are no down migrations. Restore the backup from before the deploy into a new Postgres service, check it with `verify-restore`, then point `DATABASE_URL`, `APP_DATABASE_URL` and `AUTH_DATABASE_URL` at it and redeploy the api. Anything written after that backup is lost, so take a manual backup right before each production deploy.
+- **A key may have leaked:** rotate it as in `docs/operations.md` → Keys and rotation.
+- **Payments misbehave after going live:** put the test-mode Stripe values back and redeploy the api. Checkout then stops taking real money; existing payments are untouched in Stripe.
