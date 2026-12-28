@@ -2,16 +2,59 @@
 
 Statuses: Not Started, Awaiting Approval, In Progress, Implemented, Tested, Blocked, Approved, Merged, Deployed. Code written is not done; code complete, staging-ready and production-ready are separate.
 
-## Where work stopped (2026-12-28)
+## Where work stopped (2026-12-28, end of Phase 9 build)
 
-- **Done:** the first assignment of the expansion brief:
-  - repository and branch status;
-  - a fresh baseline of every check;
-  - the capability audit for 5.1–5.20 (`AUDIT.md`);
-  - risks and integration evaluations (`RISKS_AND_INTEGRATIONS.md`);
-  - this roadmap and the Phase 9 plan.
-- **Not done:** no application code, migrations or packages were added.
-- **Next task:** wait for Erica's approval of the Phase 9 plan below, and for her answers to the questions in "Decisions needed". Nothing in Phase 9 starts before that.
+- **Approved:** the Phase 9 plan ("Approve Phase 9 plan", 2026-12-28).
+- **Done, on `claude/inspiring-mayer-328hsl`:**
+  - end-to-end tests of the 8 flows, with a CI job on pull requests;
+  - the local setup fixes;
+  - the security, accessibility and performance re-runs;
+  - the provider readiness table in the runbook;
+  - the launch blockers list below.
+- **Found, not fixed:** two accessibility bugs (see "Bugs found in Phase 9"). Each needs its own approved change.
+- **Not done:** branch cleanup (decision 2 is unanswered); the keyboard check wasn't re-run.
+- **Next task:** Erica reviews the Phase 9 pull request (not merged without her approval). She decides on the two bug fixes and answers "Decisions needed". Phase 10 waits for her approval and her accounts.
+
+## Phase 9 status
+
+| Item                                                               | Status                                                                     |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| End-to-end harness and 8 flows (13 tests incl. 390px)              | Tested (local, 3 runs from fresh data); CI run pending on the pull request |
+| `.env.example` and README run steps                                | Tested (clean copy, fresh database, API ready with no errors)              |
+| Row-security check in the CI summary                               | Tested locally (80/80); CI run pending                                     |
+| Security suites re-run (RLS matrix, route sweep, CSRF, least-data) | Tested: 2,507 tests pass                                                   |
+| Accessibility audit re-run                                         | Tested: 350 screens, 0 axe violations, 4 problems on 3 screens (below)     |
+| Performance check re-run                                           | Tested: all within budget                                                  |
+| Provider readiness list (`docs/launch-runbook.md` step 3)          | Implemented                                                                |
+| Launch blockers list                                               | Implemented (below)                                                        |
+| Branch cleanup                                                     | Awaiting Approval (decision 2)                                             |
+| Keyboard check re-run                                              | Not Started                                                                |
+
+## Bugs found in Phase 9 (not fixed; awaiting approval)
+
+1. **The portal's giving page has no main heading** (`apps/portal/app/[org]/give/page.tsx`), at both widths. Screen-reader users land on a page without an h1. Booking and events pages have a visually hidden h1. **Proposed fix:** the same visually hidden heading, "Give to {organization}".
+2. **The studio's organization page scrolls sideways on phones** when the organization has assistants or extras (`apps/dashboard/components/StudioProducts.tsx`, added in the pricing update). Its table lacks the `pb-table--stack` class and cell labels that every other table uses. **Proposed fix:** add both.
+
+Neither touches data or permissions. A third observation is not a bug: receipts show dates in the reader's own time zone, so the tests now run in Central Time.
+
+## Launch blockers (platform)
+
+Kept current; nothing here is done until it is checked off.
+
+| #   | Blocker                                                                           | Who                         | Status                       |
+| --- | --------------------------------------------------------------------------------- | --------------------------- | ---------------------------- |
+| 1   | Railway staging: project, database, three services, variables (runbook steps 1–5) | Erica, then Claude verifies | Not Started                  |
+| 2   | Resend domain verified and a sign-in link received in staging                     | Erica                       | Not Started                  |
+| 3   | Storage bucket: one upload and download in staging                                | Erica                       | Not Started                  |
+| 4   | Stripe test mode: one payment, refund and both webhooks in staging                | Erica                       | Not Started                  |
+| 5   | Stripe Connect disputes and partial refunds handled (5.18)                        | Claude, Phase 10            | Not Started                  |
+| 6   | Restore drill on staging                                                          | Claude, Phase 10            | Not Started                  |
+| 7   | Privacy policy and terms URLs set (the monitor alerts daily until then)           | Erica                       | Not Started                  |
+| 8   | First studio admin with two-factor (runbook step 6)                               | Erica                       | Not Started                  |
+| 9   | Screen reader pass with a person (launch checklist)                               | Erica                       | Not Started                  |
+| 10  | The two Phase 9 accessibility bugs fixed                                          | Claude, on approval         | Awaiting Approval            |
+| 11  | Every expansion phase (10–19) that the brief makes a launch requirement           | —                           | Not Started (see decision 6) |
+| 12  | Live payments turned on (a separate approval)                                     | Erica                       | Not Started                  |
 
 ## Repository and branch status
 
@@ -86,7 +129,7 @@ Estimates are working days of build time for one developer (me). They exclude re
 
 | Phase | Work                                                                                                                                                                                                                                                                                  | Depends on                  | Estimate   | Status                               |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | ---------- | ------------------------------------ |
-| 9     | Audit follow-through and regression base: end-to-end harness for existing flows, setup fixes, security and accessibility re-runs, provider readiness list                                                                                                                             | —                           | 4–6 days   | Awaiting Approval                    |
+| 9     | Audit follow-through and regression base: end-to-end harness for existing flows, setup fixes, security and accessibility re-runs, provider readiness list                                                                                                                             | —                           | 4–6 days   | Tested (awaiting review and merge)   |
 | 10    | Staging on Railway; live test-mode checks of email, storage, Stripe, texting, calendars, Claude; restore drill on staging; Sentry and uptime; Stripe Connect completion (5.18: disputes, partial refunds, offboarding); branded domains (5.17); **start bureau applications (Erica)** | 9; Erica's accounts and DNS | 7–10 days  | Not Started                          |
 | 11    | Pricing support: price effective dates, plan mapping data, replacement-value analysis, Tool Savings (5.10), cost tracking and profitability (5.11), package builder widget (5.14, proposal step waits for 16), recommendations from existing signals (5.15), offboarding (5.16)       | 9                           | 10–14 days | Not Started                          |
 | 12    | Studio assistant role and assignments; Operating Profile fill-everywhere (5.2); usage ledger and metering; DVA/DEA features (5.3); human assistant work queue (5.3a); usage-based recommendations (5.15 finish)                                                                       | 11                          | 20–28 days | Not Started                          |
@@ -102,7 +145,7 @@ Estimates are working days of build time for one developer (me). They exclude re
 
 Phases 14 and 18 can run alongside 12–13 if Erica can review two pull requests at once.
 
-## Phase 9 plan (for approval)
+## Phase 9 plan (approved 2026-12-28)
 
 **Goal:** a verified, repeatable baseline, so every later phase can prove it broke nothing. It adds no new features.
 

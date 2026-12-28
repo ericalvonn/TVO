@@ -93,7 +93,7 @@ Development and tests use stand-ins for every outside service. Each real adapter
 | Calendars                              | Built-in test calendar                                  | Google Calendar, Microsoft 365                                                                              | No                                           |
 | Drafting (roadmap, Proof Room answers) | Test drafter                                            | Claude API                                                                                                  | No                                           |
 
-The widgets, dashboard and portal have no unit tests of their own; they are covered by the API tests, the accessibility audit and the keyboard checks, not by end-to-end tests of every flow.
+The widgets, dashboard and portal have few unit tests of their own. Since 2026-12-28, end-to-end tests (`pnpm e2e`) cover eight main flows in a real browser against the development stand-ins; other screens are covered by the API tests, the accessibility audit and the keyboard checks.
 
 ## Pre-merge verification (2026-12-22)
 
@@ -103,3 +103,15 @@ The widgets, dashboard and portal have no unit tests of their own; they are cove
 - Dependencies: `pnpm audit` finds no known vulnerabilities (production and development).
 - Secrets: a scan of the full git history finds no keys, tokens or private keys; the only match is AWS's documented example key in the signing test.
 - Seed and test data: fictional names, reserved example domains and 555-01xx phone numbers only.
+
+## Phase 9 re-run (2026-12-28, `main` at `6e113fc` plus the Phase 9 branch)
+
+- Full test suite: 2,507 tests, all passing (database 2,215, API 212, providers 75, UI 5). Lint, formatting and typecheck pass.
+- End-to-end: 13 tests, all passing, three runs in a row from a fresh database (about 30 seconds each). The eight flows, plus the three with public screens repeated at 390px.
+- Row security: enabled and forced on all 80 application tables. CI now prints this in its summary and fails if a table lacks it.
+- Accessibility audit: 350 screens on production builds, no axe (WCAG 2.2 AA) violations. 4 problems on 3 screens, **not yet fixed** (each needs its own approved change):
+  - the portal's giving page (`/[org]/give`) has no main heading, at both widths;
+  - the studio's organization page scrolls sideways at 390px when the organization has assistants or extras: that table doesn't stack on phones like the others.
+- Keyboard check (`scripts/keyboard-check.cjs`): not re-run.
+- Performance: every API call within budget at a busy client's size (briefing 104 ms at p95, slowest); largest widget 7.1 KB gzipped.
+- The `site/` folder of widget test pages named in earlier instructions isn't in the repository; the audit now checks the portal's public pages, which embed the booking, events and donation widgets. The diagnostic, newsletter and request widgets are only checked through a site folder.

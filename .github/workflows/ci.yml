@@ -49,14 +49,71 @@ jobs:
       - name: Format
         run: pnpm format:check
       - name: Typecheck
-        run: pnpm typecheck
+        run: pnpm typecheck && pnpm e2e:typecheck
       - name: Fresh database from migrations and seed
         run: pnpm --filter @pb/db run setup
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/pb_ci_dev
           APP_DB_PASSWORD: ci-app-password-0001
           AUTH_DB_PASSWORD: ci-auth-password-0001
+      - name: Row security on every table
+        env:
+          PGPASSWORD: postgres
+        run: |
+          q="SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname = 'public' AND c.relkind = 'r'
+               AND NOT (c.relrowsecurity AND c.relforcerowsecurity) ORDER BY 1"
+          total=$(psql -h localhost -U postgres -d pb_ci_dev -Atc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind = 'r'")
+          missing=$(psql -h localhost -U postgres -d pb_ci_dev -Atc "$q")
+          {
+            echo "### Row security"
+            echo ""
+            if [ -z "$missing" ]; then
+              echo "Enabled and forced on all $total tables."
+            else
+              echo "Missing on: $missing"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          test -z "$missing"
       - name: Tests (including cross-organization walls)
         run: pnpm test
       - name: Build apps
         run: pnpm --filter @pb/dashboard --filter @pb/portal build
+
+  # The main flows in a real browser, against fresh fictional seed data and the
+  # development stand-ins for every outside service. Pull requests only, to keep
+  # Actions minutes down.
+  e2e:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      E2E_DATABASE_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Browser for the tests
+        run: pnpm exec playwright install --with-deps chromium
+      - name: End-to-end tests
+        run: pnpm e2e
+      - name: Keep the test output when something fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-output
+          path: e2e/.out/
+          retention-days: 7
