@@ -59,13 +59,20 @@ const invoiceBy = async (s: Scenario, number: string) =>
       [B, number],
     )
   )[0]!;
-const billingBy = async (s: Scenario, number: string) =>
-  (
-    await s.admin<{ id: string; total_cents: number; due_on: string }>(
-      "SELECT id, total_cents, to_char(due_on, 'YYYY-MM-DD') AS due_on FROM billing_invoices WHERE number = $1",
-      [number],
-    )
-  )[0]!;
+/**
+ * A seeded Proof & Batter invoice by its sequence number ("0003" for PB-YYYY-0003). Numbers
+ * carry the year the seed's billing run issued them in, so the year is not fixed; the sequence
+ * never restarts, so the sequence alone names one invoice.
+ */
+const billingBy = async (s: Scenario, seq: string) => {
+  const found = await s.admin<{ id: string; total_cents: number; due_on: string }>(
+    `SELECT id, total_cents, to_char(due_on, 'YYYY-MM-DD') AS due_on FROM billing_invoices
+     WHERE number ~ ('^PB-[0-9]{4}-' || $1 || '$')`,
+    [seq],
+  );
+  expect(found).toHaveLength(1);
+  return found[0]!;
+};
 const camContact = async (s: Scenario) =>
   (
     await s.admin<{ id: string }>(
@@ -472,7 +479,7 @@ describe("payment records", () => {
 
   it("the owner pays through a payment page; only the worker records it", async () => {
     await scenario(async (s) => {
-      const inv = await billingBy(s, "PB-2026-0003");
+      const inv = await billingBy(s, "0003");
       const add =
         "SELECT app.add_payment('billing', $1, 'memory', 'pay_test_pb', $2, 'https://pay.example/x') AS id";
       for (const who of [manager, staff, bea, { user: P.studio, org: B }]) {
@@ -503,7 +510,7 @@ describe("payment records", () => {
 
   it("a studio admin marks a check paid or voids an invoice, and it is audited", async () => {
     await scenario(async (s) => {
-      const inv = await billingBy(s, "PB-2026-0003");
+      const inv = await billingBy(s, "0003");
       expect(
         code(
           await s.as(owner, "SELECT app.mark_billing_invoice_paid($1, app.today(), 'check')", [
