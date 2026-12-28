@@ -2,33 +2,28 @@
 
 Statuses: Not Started, Awaiting Approval, In Progress, Implemented, Tested, Blocked, Approved, Merged, Deployed. Code written is not done; code complete, staging-ready and production-ready are separate.
 
-## Where work stopped (2026-12-28, end of Phase 9 build)
+## Where work stopped (2026-12-28, Phase 9 merged)
 
-- **Approved:** the Phase 9 plan ("Approve Phase 9 plan", 2026-12-28).
-- **Done, on `claude/inspiring-mayer-328hsl`:**
-  - end-to-end tests of the 8 flows, with a CI job on pull requests;
-  - the local setup fixes;
-  - the security, accessibility and performance re-runs;
-  - the provider readiness table in the runbook;
-  - the launch blockers list below.
-- **Found and fixed separately:** two accessibility bugs (see "Bugs found in Phase 9"), approved and fixed in pull request #7 (merged). A third came to light during that fix: hidden labels in the same table were visible.
-- **Not done:** branch cleanup (decision 2 is unanswered); the keyboard check wasn't re-run.
-- **Next task:** Erica reviews the Phase 9 pull request (not merged without her approval). She decides on the two bug fixes and answers "Decisions needed". Phase 10 waits for her approval and her accounts.
+- **Merged:** Phase 9 (pull request #6) and its accessibility fixes (#7). Railway did not deploy them; production has none of #4 to #7.
+- **Decided today:** see `DECISIONS.md`, "Answers to the audit's decisions": ACTS is separate, branded domains are Foundation and up, plan moves are Phase 11 work, and launch is after Phase 10.
+- **Not done:** the keyboard check wasn't re-run.
+- **On hold:** Phase 10 (staging). Erica is setting up the accounts for staging on Railway; nothing is staged until she says they're ready.
+- **Next task:** when Erica is ready, write the Phase 10 plan for her approval.
 
 ## Phase 9 status
 
-| Item                                                               | Status                                                                     |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| End-to-end harness and 8 flows (13 tests incl. 390px)              | Tested (local, 3 runs from fresh data); CI run pending on the pull request |
-| `.env.example` and README run steps                                | Tested (clean copy, fresh database, API ready with no errors)              |
-| Row-security check in the CI summary                               | Tested locally (80/80); CI run pending                                     |
-| Security suites re-run (RLS matrix, route sweep, CSRF, least-data) | Tested: 2,507 tests pass                                                   |
-| Accessibility audit re-run                                         | Tested: 350 screens, 0 axe violations, 4 problems on 3 screens (below)     |
-| Performance check re-run                                           | Tested: all within budget                                                  |
-| Provider readiness list (`docs/launch-runbook.md` step 3)          | Implemented                                                                |
-| Launch blockers list                                               | Implemented (below)                                                        |
-| Branch cleanup                                                     | Awaiting Approval (decision 2)                                             |
-| Keyboard check re-run                                              | Not Started                                                                |
+| Item                                                               | Status                                                                 |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| End-to-end harness and 8 flows (13 tests incl. 390px)              | Merged (#6); 13 pass in CI                                             |
+| `.env.example` and README run steps                                | Tested (clean copy, fresh database, API ready with no errors)          |
+| Row-security check in the CI summary                               | Merged (#6); passes in CI                                              |
+| Security suites re-run (RLS matrix, route sweep, CSRF, least-data) | Tested: 2,507 tests pass                                               |
+| Accessibility audit re-run                                         | Tested: 350 screens, 0 axe violations, 4 problems on 3 screens (below) |
+| Performance check re-run                                           | Tested: all within budget                                              |
+| Provider readiness list (`docs/launch-runbook.md` step 3)          | Implemented                                                            |
+| Launch blockers list                                               | Implemented (below)                                                    |
+| Branch cleanup                                                     | Done as decided (see `DECISIONS.md`)                                   |
+| Keyboard check re-run                                              | Not Started                                                            |
 
 ## Bugs found in Phase 9 (fixed in pull request #7, merged 2026-12-28)
 
@@ -53,7 +48,7 @@ Kept current; nothing here is done until it is checked off.
 | 8   | First studio admin with two-factor (runbook step 6)                               | Erica                       | Not Started                    |
 | 9   | Screen reader pass with a person (launch checklist)                               | Erica                       | Not Started                    |
 | 10  | The two Phase 9 accessibility bugs fixed                                          | Claude                      | Done (pull request #7, merged) |
-| 11  | Every expansion phase (10–19) that the brief makes a launch requirement           | —                           | Not Started (see decision 6)   |
+| 11  | Phase 10 complete (launch is after Phase 10; 11–19 ship as updates)               | Claude, then Erica approves | On hold (Erica's accounts)     |
 | 12  | Live payments turned on (a separate approval)                                     | Erica                       | Not Started                    |
 
 ## Repository and branch status
@@ -109,12 +104,12 @@ Section 1's starting facts have changed:
 
 ## Decisions needed from Erica
 
-1. Approve the Phase 9 plan (below).
-2. Branch cleanup: delete `claude/eager-einstein-w9acx3`, `claude/website-development-ad9ip8` and `claude/pricing-2026-12`? And what should happen to `ericalvonn-patch-1` and `ericalvonn-stunning-telegram`?
-3. Which ACTS site is live: the Next.js site in `sites/acts`, or WordPress on Hostinger?
-4. Plan mapping questions in `AUDIT.md` (Launch roadmap, new module codes, which plans get branded domains).
-5. Credit reporting: Experian business reporting is full-file (all accounts), which conflicts with opt-in only. Erica to ask D&B and Experian whether consenting-only reporting is accepted.
-6. Launch timing: the brief makes all phases launch blockers. Confirm, or choose a smaller first launch.
+Answered on 2026-12-28 (recorded in `DECISIONS.md`): the Phase 9 plan, branch cleanup, ACTS, branded domains, plan moves (Phase 11) and launch timing (after Phase 10).
+
+Still open:
+
+1. Credit reporting: Experian business reporting is full-file (all accounts), which conflicts with opt-in only. Erica to ask D&B and Experian whether consenting-only reporting is accepted.
+2. Phase 11 plan: what happens to a client's plan when a feature moves to another plan after launch.
 
 ## Revised roadmap
 
@@ -129,13 +124,13 @@ Estimates are working days of build time for one developer (me). They exclude re
 
 | Phase | Work                                                                                                                                                                                                                                                                                  | Depends on                  | Estimate   | Status                               |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | ---------- | ------------------------------------ |
-| 9     | Audit follow-through and regression base: end-to-end harness for existing flows, setup fixes, security and accessibility re-runs, provider readiness list                                                                                                                             | —                           | 4–6 days   | Tested (awaiting review and merge)   |
+| 9     | Audit follow-through and regression base: end-to-end harness for existing flows, setup fixes, security and accessibility re-runs, provider readiness list                                                                                                                             | —                           | 4–6 days   | Merged (#6)                          |
 | 10    | Staging on Railway; live test-mode checks of email, storage, Stripe, texting, calendars, Claude; restore drill on staging; Sentry and uptime; Stripe Connect completion (5.18: disputes, partial refunds, offboarding); branded domains (5.17); **start bureau applications (Erica)** | 9; Erica's accounts and DNS | 7–10 days  | Not Started                          |
 | 11    | Pricing support: price effective dates, plan mapping data, replacement-value analysis, Tool Savings (5.10), cost tracking and profitability (5.11), package builder widget (5.14, proposal step waits for 16), recommendations from existing signals (5.15), offboarding (5.16)       | 9                           | 10–14 days | Not Started                          |
 | 12    | Studio assistant role and assignments; Operating Profile fill-everywhere (5.2); usage ledger and metering; DVA/DEA features (5.3); human assistant work queue (5.3a); usage-based recommendations (5.15 finish)                                                                       | 11                          | 20–28 days | Not Started                          |
 | 13    | Shared metric functions; Proof Room complete (5.1: evidence kinds, readiness score, opportunities, obligations and results)                                                                                                                                                           | 12                          | 10–14 days | Not Started                          |
 | 14    | Brand Vault and proofing (5.4); merchandise as a pipeline (5.8)                                                                                                                                                                                                                       | 9                           | 6–9 days   | Not Started                          |
-| 15    | Website Management Center (5.5)                                                                                                                                                                                                                                                       | 10, 14; ACTS answer         | 8–12 days  | Not Started                          |
+| 15    | Website Management Center (5.5)                                                                                                                                                                                                                                                       | 10, 14                      | 8–12 days  | Not Started                          |
 | 16    | Projects (on items and tasks), SOPs, documents and e-signature (5.6); KPIs and compliance (5.7); proposals for 5.14                                                                                                                                                                   | 13                          | 12–16 days | Not Started                          |
 | 17    | Nonprofit operations (5.9)                                                                                                                                                                                                                                                            | 13, 16                      | 8–12 days  | Not Started                          |
 | 18    | Financial visibility and QuickBooks (5.13); referrals (5.12)                                                                                                                                                                                                                          | 11                          | 7–10 days  | Not Started                          |
@@ -171,7 +166,7 @@ Phases 14 and 18 can run alongside 12–13 if Erica can review two pull requests
 4. **Re-run accessibility and performance:** the existing `a11y-audit.cjs` and `perf-check.cjs` scripts, with results recorded in `docs/launch-checklist.md`.
 5. **Live-provider readiness list:** for each of Resend, storage, Stripe, Twilio, Google, Microsoft and Claude, exactly what Erica must create (account, keys, DNS records, webhook URLs) before Phase 10. This extends the runbook rather than making a new document.
 6. **Platform launch blockers:** a list in this file, kept current.
-7. **Branch cleanup:** whatever Erica approves in decision 2.
+7. **Branch cleanup:** as Erica decided (see `DECISIONS.md`, 2026-12-28).
 
 ### Approach and limits
 

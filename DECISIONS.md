@@ -445,3 +445,25 @@ Approved by Erica on 2026-12-27, with answers to four questions: blocks of human
 - **Unchanged:** five staff users, extra users $10 a month, texting at cost plus 20%, studio hours don't roll over.
 - **Limitation: digital usage isn't metered.** Allowances for the digital assistants (AI requests, documents, analyses, summaries, workflows, transcription) are stored and shown, but nothing counts them yet and no usage alerts are sent; the studio tracks usage by hand until the assistants are built.
 - **Limitation: no catalog editor screen.** Prices are changed by a migration or by a studio admin in the database (column grants allow price and availability changes only).
+
+## Platform expansion
+
+### 2026-12-28 — Expansion audit and Phase 9
+
+- **Phase 9 plan approved** ("Approve Phase 9 plan"). Built and merged in pull request #6: end-to-end tests of eight existing flows (in CI on pull requests), local setup fixes, re-run security, accessibility and performance checks, the provider readiness table and the launch blockers list.
+- **Accessibility fixes approved** separately and merged in pull request #7: the giving page's missing heading, the studio products table scrolling sideways on phones, and that table's screen-reader-only labels showing on screen.
+- **Branches:**
+  - `claude/eager-einstein-w9acx3` is kept, with no pull request. Its booking-test fix is already in `main` (commit `1826f6d`, from the pricing update); what's left on it is a tidy-up.
+  - Deleting `ericalvonn-patch-1` was approved. This session can't delete branches on GitHub, so Erica deletes it there.
+  - Every other branch is kept: deleting the merged ones was not approved, and pull request #1 (`ericalvonn-stunning-telegram`) is Erica's to decide.
+
+### 2026-12-28 — Answers to the audit's decisions
+
+- **ACTS is separate from this build.** The ACTS site is live and isn't part of the platform work: no phase changes `sites/acts` or the live site, and the Website Management Center (Phase 15) doesn't depend on it. If ACTS becomes a client after the meeting with Erica, it joins as a client organization like any other, by its own decision.
+- **Railway did not deploy** the merges to `main` (pull requests #4 to #7). Production has none of them, including migration 0016. Staging comes first, in Phase 10.
+- **Branded portal domains:** Foundation and up. Launch has no portal.
+- **Moves between plans are Phase 11 work.** Phase 11 is the expansion that adds new features and moves features from one plan to another. That includes whether Launch gets the startup roadmap and where the new module codes (`projects`, `sops`, `documents`, `kpis`) go. The Phase 11 plan lists each move for approval before any entitlement changes.
+- **Launch is after Phase 10,** not after Phase 19 as the brief had it. Phase 10 (staging, live test-mode checks of every provider, restore drill, monitoring, Stripe Connect completion, branded domains) and the other launch blockers in `docs/expansion/ROADMAP_AND_STATUS.md` must pass first. Phases 11 to 19 ship as updates after launch.
+  - **Follow-up:** Phase 11 then lands after clients are on their plans. Its plan must say what happens to a client when a feature leaves their plan, for example keeping it until they change plans, or advance notice.
+- **On hold:** no staging or Phase 10 work until Erica says her accounts for staging on Railway are ready.
+- **Still open:** credit reporting (whether D&B and Experian accept reporting only for organizations that consent).
