@@ -36,10 +36,13 @@ const token = () => {
   return { t, hash: createHash("sha256").update(t).digest("hex") };
 };
 
+/** Today on the organizations' (Houston) calendar, as SQL. Never `current_date`: the session runs in UTC. */
+const LOCAL_TODAY = "(now() AT TIME ZONE 'America/Chicago')::date";
+
 async function openSlots(s: Scenario, org: string, service: string, fromDays = 0, toDays = 14) {
   const r = await s.as<{ r: { slots: string[] } }>(
     { user: null },
-    `SELECT app.public_slots($1, $2, (now() AT TIME ZONE 'America/Chicago')::date + $3::integer, (now() AT TIME ZONE 'America/Chicago')::date + $4::integer) AS r`,
+    `SELECT app.public_slots($1, $2, ${LOCAL_TODAY} + $3::integer, ${LOCAL_TODAY} + $4::integer) AS r`,
     [org, service, fromDays, toDays],
   );
   return first<{ r: { slots: string[] } }>(r).r.slots;
@@ -185,9 +188,9 @@ describe("open times", () => {
         expect(new Date(t).getTime()).toBeGreaterThanOrEqual(now + 120 * 60_000 - 1000);
       // The seeded continuing-education day (12 days out) has nothing.
       expect(await openSlots(s, MAG, "mobile-notary", 12, 12)).toEqual([]);
-      // Sundays have no hours.
+      // Sundays have no hours. Count days to Sunday from the same local date openSlots offsets from.
       const sunday = await s.admin<{ d: number }>(
-        "SELECT ((7 - extract(dow FROM current_date)::integer) % 7) + 7 AS d",
+        `SELECT ((7 - extract(dow FROM ${LOCAL_TODAY})::integer) % 7) + 7 AS d`,
       );
       expect(await openSlots(s, MAG, "mobile-notary", sunday[0]!.d, sunday[0]!.d)).toEqual([]);
       // At most 42 days per request.
@@ -195,7 +198,7 @@ describe("open times", () => {
         code(
           await s.as(
             { user: null },
-            "SELECT app.public_slots($1, $2, current_date, current_date + 60)",
+            `SELECT app.public_slots($1, $2, ${LOCAL_TODAY}, ${LOCAL_TODAY} + 60)`,
             [MAG, "mobile-notary"],
           ),
         ),
