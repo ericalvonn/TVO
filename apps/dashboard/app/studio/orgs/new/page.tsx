@@ -12,6 +12,7 @@ interface Plan {
   name: string;
   monthly_price_cents: number;
   price_is_minimum: boolean;
+  price_is_quote: boolean;
 }
 
 const toSlug = (s: string) =>
@@ -117,8 +118,10 @@ function NewOrg() {
           <option value="">No plan yet</option>
           {plans.map((p) => (
             <option key={p.code} value={p.code}>
-              {p.name} — {p.price_is_minimum ? "from " : ""}$
-              {(p.monthly_price_cents / 100).toLocaleString()}/mo
+              {p.name} —{" "}
+              {p.price_is_quote
+                ? "custom quote"
+                : `${p.price_is_minimum ? "from " : ""}$${(p.monthly_price_cents / 100).toLocaleString("en-US")}/mo`}
             </option>
           ))}
         </Select>

@@ -5,16 +5,26 @@ import { api } from "@/lib/api";
 import {
   BILLING_KINDS,
   TERMS,
+  annualText,
   dollars,
+  planPrice,
   toCents,
   today,
+  type Plan,
   type StudioBilling as Data,
   type Subscription,
 } from "@/lib/money";
 import { Alert, Checkbox, Field, Messages, Select, formatDay, formatMoney, useAction } from "./ui";
 import { BillingInvoices } from "./BillingInvoices";
+import { StudioProducts } from "./StudioProducts";
 
-const pagesValue = (pages: number | null) => ((pages ?? 5) >= 10 ? 600000 : 300000);
+/** The price to fill in for a plan: none for a quote, which the studio sets. */
+const startPrice = (p: Plan | undefined) =>
+  p && !p.priceIsQuote ? dollars(p.monthlyPriceCents) : "";
+const quoteHint = (p: Plan | undefined) =>
+  p?.priceIsQuote
+    ? `Custom quote${p.quoteFloorCents ? `, at least ${formatMoney(p.quoteFloorCents)} a month (studio only)` : ""}.`
+    : undefined;
 
 /** Proof & Batter's billing for one organization: plan, price, term, invoices. Studio admins only. */
 export function StudioBilling({
@@ -27,6 +37,7 @@ export function StudioBilling({
   reload: () => Promise<void>;
 }) {
   const sub = data.subscription && data.subscription.status !== "ended" ? data.subscription : null;
+  const rate = data.plans.find((p) => p.code === sub?.planCode)?.overageCentsPerHour ?? null;
   return (
     <section className="pb-stack" aria-labelledby="billing-h" style={{ marginTop: 32 }}>
       <h2 id="billing-h">Billing</h2>
@@ -42,9 +53,10 @@ export function StudioBilling({
         heading="Their invoices"
       />
       <div className="pb-grid">
-        <ChargeForm slug={slug} reload={reload} />
+        <ChargeForm slug={slug} rate={rate} reload={reload} />
         <RunBilling reload={reload} />
       </div>
+      <StudioProducts slug={slug} data={data} reload={reload} />
     </section>
   );
 }
@@ -65,33 +77,33 @@ function StartForm({
     term: "12_month" as Subscription["term"],
     billing: "monthly" as Subscription["billing"],
     startsOn: today(),
-    listPrice: first ? dollars(first.monthlyPriceCents) : "",
+    listPrice: startPrice(first),
     foundingPrice: "",
     foundingUntil: "",
     couponCode: "",
     setupFee: "0",
-    websiteValue: dollars(pagesValue(first?.websitePages ?? null)),
+    websiteValue: dollars(first?.websiteValueCents ?? 0),
     websitePaidUpfront: false,
     extraUsers: "0",
   });
+  const plan = data.plans.find((x) => x.code === f.planCode);
+  const termFor = (p: Plan | undefined, term: Subscription["term"]) =>
+    p && !p.allowedTerms.includes(term) ? (p.allowedTerms[0] ?? term) : term;
+  const withTerm = (x: typeof f, p: Plan | undefined, term: Subscription["term"]) => ({
+    ...x,
+    term,
+    setupFee: term === "6_month" ? dollars(p?.setupFeeCents ?? 0) : "0",
+    websitePaidUpfront: term === "month_to_month",
+    websiteValue: term === "3_month_min" ? "0" : dollars(p?.websiteValueCents ?? 0),
+    billing: term === "12_month" ? x.billing : ("monthly" as const),
+  });
   const choosePlan = (code: string) => {
     const p = data.plans.find((x) => x.code === code);
-    setF((x) => ({
-      ...x,
-      planCode: code,
-      listPrice: p ? dollars(p.monthlyPriceCents) : x.listPrice,
-      websiteValue: dollars(pagesValue(p?.websitePages ?? null)),
-    }));
+    setF((x) =>
+      withTerm({ ...x, planCode: code, listPrice: startPrice(p) }, p, termFor(p, x.term)),
+    );
   };
-  const chooseTerm = (term: Subscription["term"]) =>
-    setF((x) => ({
-      ...x,
-      term,
-      setupFee: term === "6_month" ? "500.00" : "0",
-      websitePaidUpfront: term === "month_to_month",
-      websiteValue: term === "3_month_min" ? "0" : x.websiteValue,
-      billing: term === "12_month" ? x.billing : "monthly",
-    }));
+  const chooseTerm = (term: Subscription["term"]) => setF((x) => withTerm(x, plan, term));
   const submit = (e: FormEvent) => {
     e.preventDefault();
     void act.run(async () => {
@@ -101,7 +113,7 @@ function StartForm({
           term: f.term,
           billing: f.billing,
           startsOn: f.startsOn,
-          listPriceCents: toCents(f.listPrice) ?? 0,
+          ...(f.listPrice ? { listPriceCents: toCents(f.listPrice) ?? 0 } : {}),
           foundingPriceCents: f.foundingPrice ? toCents(f.foundingPrice) : null,
           foundingUntil: f.foundingPrice ? f.foundingUntil || null : null,
           couponCode: f.couponCode || null,
@@ -126,26 +138,32 @@ function StartForm({
         <Select label="Plan" value={f.planCode} onChange={(e) => choosePlan(e.target.value)}>
           {data.plans.map((p) => (
             <option key={p.code} value={p.code}>
-              {p.name} ({p.priceIsMinimum ? "from " : ""}
-              {formatMoney(p.monthlyPriceCents)}/mo)
+              {p.name} ({planPrice(p)})
             </option>
           ))}
         </Select>
         <Select
           label="Term"
           value={f.term}
+          hint={
+            plan?.allowedTerms.length === 1
+              ? `${plan.name} is a 12-month agreement only.`
+              : undefined
+          }
           onChange={(e) => chooseTerm(e.target.value as Subscription["term"])}
         >
-          {Object.entries(TERMS).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
+          {Object.entries(TERMS)
+            .filter(([k]) => !plan || plan.allowedTerms.includes(k as Subscription["term"]))
+            .map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
         </Select>
         <Select
           label="Billing"
           value={f.billing}
-          hint="Annual: pay 10 months, get 12 (12-month term only)."
+          hint={`Annual: ${plan?.annualDiscountPercent ?? 10}% off 12 months, paid upfront (12-month term only).`}
           onChange={(e) => setF({ ...f, billing: e.target.value as Subscription["billing"] })}
         >
           <option value="monthly">Monthly</option>
@@ -164,6 +182,7 @@ function StartForm({
         <Field
           label="Monthly price ($)"
           inputMode="decimal"
+          hint={quoteHint(plan)}
           value={f.listPrice}
           onChange={(e) => setF({ ...f, listPrice: e.target.value })}
         />
@@ -211,7 +230,7 @@ function StartForm({
         <Field
           label="Included website value ($)"
           inputMode="decimal"
-          hint="$3,000 for 5 pages, $6,000 for 10. Sets the early-cancellation balance."
+          hint="$1,500 for 3 pages, $3,000 for 5, $6,000 for 10. Sets the early-cancellation balance."
           value={f.websiteValue}
           onChange={(e) => setF({ ...f, websiteValue: e.target.value })}
         />
@@ -328,7 +347,7 @@ function SubscriptionCard({
             {sub.termEndsOn && `, through ${formatDay(sub.termEndsOn)}`}
           </dd>
           <dt>Billing</dt>
-          <dd>{sub.billing === "annual" ? "Annual (10 months for 12)" : "Monthly"}</dd>
+          <dd>{annualText(sub)}</dd>
           {p && (
             <>
               <dt>Today&apos;s price</dt>
@@ -369,20 +388,23 @@ function SubscriptionCard({
               setF({
                 ...f,
                 planCode: e.target.value,
-                listPrice: pl ? dollars(pl.monthlyPriceCents) : f.listPrice,
+                listPrice: pl ? startPrice(pl) : f.listPrice,
               });
             }}
           >
-            {data.plans.map((pl) => (
-              <option key={pl.code} value={pl.code}>
-                {pl.name}
-              </option>
-            ))}
+            {data.plans
+              .filter((pl) => pl.code === sub.planCode || pl.allowedTerms.includes(sub.term))
+              .map((pl) => (
+                <option key={pl.code} value={pl.code}>
+                  {pl.name} ({planPrice(pl)})
+                </option>
+              ))}
           </Select>
           <div className="pb-grid">
             <Field
               label="Monthly price ($)"
               inputMode="decimal"
+              hint={quoteHint(data.plans.find((x) => x.code === f.planCode))}
               value={f.listPrice}
               onChange={(e) => setF({ ...f, listPrice: e.target.value })}
             />
@@ -399,6 +421,11 @@ function SubscriptionCard({
             onChange={(e) => setF({ ...f, couponCode: e.target.value })}
           >
             <option value="">None</option>
+            {sub.couponCode && !data.coupons.some((cp) => cp.code === sub.couponCode) && (
+              <option value={sub.couponCode}>
+                {sub.couponCode} (retired, kept on this subscription)
+              </option>
+            )}
             {data.coupons.map((cp) => (
               <option key={cp.code} value={cp.code}>
                 {cp.name} ({cp.percentOff}% off)
@@ -474,11 +501,20 @@ function SubscriptionCard({
   );
 }
 
-function ChargeForm({ slug, reload }: { slug: string; reload: () => Promise<void> }) {
+function ChargeForm({
+  slug,
+  rate,
+  reload,
+}: {
+  slug: string;
+  /** Their plan's overage rate, in cents an hour. */
+  rate: number | null;
+  reload: () => Promise<void>;
+}) {
   const act = useAction();
   const [f, setF] = useState({
-    kind: "overage" as "overage" | "setup" | "other",
-    description: "Extra studio time",
+    kind: (rate === null ? "other" : "overage") as "overage" | "setup" | "other",
+    description: rate === null ? "" : "Extra studio time",
     hours: "1",
     amount: "",
     dueOn: today(),
@@ -489,7 +525,7 @@ function ChargeForm({ slug, reload }: { slug: string; reload: () => Promise<void
     void act.run(async () => {
       const line =
         f.kind === "overage"
-          ? { description: f.description, quantity: Number(f.hours || 0), unitCents: 10000 }
+          ? { description: f.description, quantity: Number(f.hours || 0), unitCents: rate ?? 0 }
           : { description: f.description, quantity: 1, unitCents: toCents(f.amount) ?? 0 };
       await api(`/api/studio/orgs/${slug}/billing-invoices`, {
         body: { kind: f.kind, dueOn: f.dueOn, lines: [line], approvedInWriting: f.approved },
@@ -514,7 +550,9 @@ function ChargeForm({ slug, reload }: { slug: string; reload: () => Promise<void
           });
         }}
       >
-        <option value="overage">Extra studio time ($100 an hour)</option>
+        {rate !== null && (
+          <option value="overage">Extra studio time ({formatMoney(rate)} an hour)</option>
+        )}
         <option value="setup">Setup fee</option>
         <option value="other">Something else</option>
       </Select>

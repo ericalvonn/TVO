@@ -1,8 +1,10 @@
-import { resolveEntitlements, type Tx } from "@pb/db";
+import { resolveEntitlements, sql, type Tx } from "@pb/db";
 
+/** What the organization's plan and active tool add-ons switch on. Never studio-only rates. */
 export async function orgEntitlements(
   tx: Tx,
   org: {
+    id: string;
     plan_code: string | null;
     module_overrides: Record<string, boolean>;
     limit_overrides: Record<string, number>;
@@ -19,10 +21,14 @@ export async function orgEntitlements(
           "studio_minutes",
           "monthly_price_cents",
           "price_is_minimum",
+          "price_is_quote",
         ])
         .where("code", "=", org.plan_code)
         .executeTakeFirst()
     : undefined;
+  const addons = (
+    await sql<{ m: string[] }>`SELECT app.product_modules(${org.id}::uuid) AS m`.execute(tx)
+  ).rows[0]!.m;
   return {
     plan: plan
       ? {
@@ -31,9 +37,15 @@ export async function orgEntitlements(
           studioMinutes: plan.studio_minutes,
           monthlyPriceCents: plan.monthly_price_cents,
           priceIsMinimum: plan.price_is_minimum,
+          priceIsQuote: plan.price_is_quote,
         }
       : null,
-    entitlements: resolveEntitlements(plan ?? null, org.module_overrides, org.limit_overrides),
+    entitlements: resolveEntitlements(
+      plan ?? null,
+      org.module_overrides,
+      org.limit_overrides,
+      addons,
+    ),
   };
 }
 

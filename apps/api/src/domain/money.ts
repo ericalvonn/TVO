@@ -201,3 +201,42 @@ export function billingEmail(
     from,
   };
 }
+
+/** Hours of a prepaid block or a retainer's month: 75%, 90% and 100% used. */
+export function hoursAlertEmail(
+  a: {
+    to: string;
+    name: string;
+    percent: number;
+    usedMinutes: number;
+    totalMinutes: number;
+    orgName: string;
+  },
+  link: string,
+  from: string,
+): EmailMessage {
+  const hours = (m: number) => `${Math.round((m / 60) * 10) / 10} hours`;
+  const left = Math.max(a.totalMinutes - a.usedMinutes, 0);
+  return {
+    ...render({
+      to: a.to,
+      subject:
+        a.percent >= 100
+          ? `${a.name}: all hours used`
+          : `${a.name}: ${a.percent}% of your hours used`,
+      hello: "Hi,",
+      paragraphs: [
+        `${a.orgName} has used ${hours(a.usedMinutes)} of ${hours(a.totalMinutes)} of ${a.name}${
+          left > 0 ? `, with ${hours(left)} left` : ""
+        }.`,
+        a.percent >= 100
+          ? "Nothing more is done or charged until you approve more hours."
+          : "Nothing more is charged unless you approve it.",
+      ],
+      links: [{ label: "See your hours", href: link }],
+      signoff: "Proof & Batter",
+      kind: "hours_alert",
+    }),
+    from,
+  };
+}
