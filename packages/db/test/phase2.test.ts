@@ -68,6 +68,46 @@ async function slotsOnWorkday(s: Scenario, n: number) {
   return openSlots(s, MAG, "mobile-notary", d, d);
 }
 
+/** Minutes `zone` is ahead of UTC at `instant`, from Node's zone data (not Postgres's). */
+function utcOffsetMinutes(zone: string, instant: number): number {
+  const name = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "longOffset" })
+    .formatToParts(instant)
+    .find((p) => p.type === "timeZoneName")!.value; // "GMT-05:00", or "GMT" at UTC
+  const m = /GMT([+-])(\d{2}):(\d{2})/.exec(name);
+  return m ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : 0;
+}
+
+/** `zone`'s offset on local date `day` (YYYY-MM-DD), after any 2-3am change that day. */
+function dayOffset(zone: string, day: string): number {
+  return utcOffsetMinutes(zone, Date.parse(`${day}T12:00:00Z`));
+}
+
+/** 9am local on `day` in `zone`, as an ISO instant. */
+function nineAm(zone: string, day: string): string {
+  return new Date(Date.parse(`${day}T09:00:00Z`) - dayOffset(zone, day) * 60_000).toISOString();
+}
+
+const addDays = (day: string, n: number) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * The next local date on which `zone`'s clocks spring forward or fall back, with the day before
+ * it, when both are at least a day ahead and inside a 365-day booking horizon.
+ */
+async function nextChange(s: Scenario, zone: string, kind: "spring forward" | "fall back") {
+  const [{ today }] = (await s.admin<{ today: string }>(
+    "SELECT to_char((now() AT TIME ZONE $1)::date, 'YYYY-MM-DD') AS today",
+    [zone],
+  )) as [{ today: string }];
+  for (let n = 1; n < 364; n++) {
+    const before = addDays(today, n);
+    const day = addDays(today, n + 1);
+    const shift = dayOffset(zone, day) - dayOffset(zone, before);
+    if (kind === "spring forward" ? shift > 0 : shift < 0) return { before, day };
+  }
+  return null;
+}
+
 async function book(
   s: Scenario,
   opts: { user?: string | null; org?: string | null },
@@ -259,26 +299,43 @@ describe("open times", () => {
         nia,
       ]);
       await s.admin("DELETE FROM availability_rules WHERE org_id = $1", [org]);
-      for (const d of [0, 6])
+      for (const d of [0, 1, 2, 3, 4, 5, 6])
         await s.admin(
           `INSERT INTO availability_rules (org_id, user_id, weekday, start_time, end_time)
            VALUES ($1, $2, $3, '09:00', '10:00')`,
           [org, nia, d],
         );
-      const at = async (day: string) =>
+      const at = async (zone: string, day: string) =>
         (
           await s.admin<{ t: Date }>(
-            `SELECT slot_start AS t FROM app.open_slots($1, ($2::date)::timestamp AT TIME ZONE 'America/Chicago',
-                     ($2::date + 1)::timestamp AT TIME ZONE 'America/Chicago', NULL, NULL)`,
-            [svc[0]!.id, day],
+            `SELECT slot_start AS t FROM app.open_slots($1, ($2::date)::timestamp AT TIME ZONE $3,
+                     ($2::date + 1)::timestamp AT TIME ZONE $3, NULL, NULL)`,
+            [svc[0]!.id, day, zone],
           )
         ).map((r) => r.t.toISOString());
-      // Spring forward on Sunday 14 March 2027: 9am is 15:00 UTC the day before, 14:00 UTC that day.
-      expect(await at("2027-03-13")).toEqual(["2027-03-13T15:00:00.000Z"]);
-      expect(await at("2027-03-14")).toEqual(["2027-03-14T14:00:00.000Z"]);
-      // Fall back on Sunday 7 November 2027.
-      expect(await at("2027-11-06")).toEqual(["2027-11-06T14:00:00.000Z"]);
-      expect(await at("2027-11-07")).toEqual(["2027-11-07T15:00:00.000Z"]);
+      // Check the next spring-forward and fall-back changes, so the test never runs out of dates.
+      // The day before and the day of must both be ahead and inside the 365-day horizon. Twice a
+      // year, for about a week, Houston's next change of a kind is past that; Sydney's changes
+      // (April and October) then stand in. Expected times come from Node's own zone data.
+      for (const kind of ["spring forward", "fall back"] as const) {
+        let checked = false;
+        for (const zone of ["America/Chicago", "Australia/Sydney"]) {
+          const change = await nextChange(s, zone, kind);
+          if (!change) continue;
+          await s.admin("UPDATE organizations SET timezone = $2 WHERE id = $1", [org, zone]);
+          const before = nineAm(zone, change.before);
+          const after = nineAm(zone, change.day);
+          // 9am stays 9am on the wall clock: in UTC, 23 hours apart springing forward, 25 falling back.
+          expect(Date.parse(after) - Date.parse(before)).toBe(
+            (kind === "spring forward" ? 23 : 25) * 3_600_000,
+          );
+          expect(await at(zone, change.before), `${zone} ${change.before}`).toEqual([before]);
+          expect(await at(zone, change.day), `${zone} ${change.day}`).toEqual([after]);
+          checked = true;
+          break;
+        }
+        expect(checked, `a ${kind} change within the booking horizon`).toBe(true);
+      }
     });
   });
 });
