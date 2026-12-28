@@ -136,34 +136,34 @@ function ProductList({
   };
   return (
     <div className="pb-stack">
-      <table className="pb-table">
-        <caption className="pb-sr-only">What they have besides the plan</caption>
+      <table className="pb-table pb-table--stack">
+        <caption className="pb-sr">What they have besides the plan</caption>
         <thead>
           <tr>
             <th scope="col">What</th>
             <th scope="col">Price</th>
             <th scope="col">Status</th>
             <th scope="col">
-              <span className="pb-sr-only">Actions</span>
+              <span className="pb-sr">Actions</span>
             </th>
           </tr>
         </thead>
         <tbody>
           {shown.map((p) => (
             <tr key={p.id}>
-              <td>
+              <td data-label="What">
                 {p.name}
                 {p.hours !== null && p.kind === "hour_block" && `, ${p.hours} hours`}
                 {p.quantity > 1 && ` × ${p.quantity}`}
                 {p.source === "upgrade" && " (plan upgrade)"}
                 {p.source === "included_custom" && " (included, custom allowances)"}
               </td>
-              <td>
+              <td data-label="Price">
                 {formatMoney(p.priceCents * p.quantity)}
                 {p.billing === "monthly" && "/mo"}
                 {p.setupCents > 0 && `, ${formatMoney(p.setupCents)} setup`}
               </td>
-              <td>
+              <td data-label="Status">
                 {PRODUCT_STATUS[p.status]}
                 {p.approvalKind === "written" && " (written approval)"}
               </td>
