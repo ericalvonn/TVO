@@ -46,7 +46,7 @@ Run that once, and put `k1:` in front of it for `ENCRYPTION_KEYS`.
 
 1. Create a new Railway project. Add **PostgreSQL** (version 16 or later).
 2. Open the Postgres service → **Backups** → turn on **daily backups**. Do this before anything else touches the database.
-3. Connect the GitHub repository `ericalvonn/TVO`, branch `claude/website-development-ad9ip8` (the default branch, where Phases 0–8 now live).
+3. Connect the GitHub repository `ericalvonn/TVO`, branch `main` (the default branch, which is protected: changes reach it only through an approved pull request). Merging into `main` deploys if the service deploys automatically, and the API runs any new migrations first (see section 4 of `docs/railway.md`).
 
 **Check:** the Postgres service is running, and the Backups tab shows a daily schedule.
 
