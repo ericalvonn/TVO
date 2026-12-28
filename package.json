@@ -16,11 +16,14 @@
     "db:migrate": "pnpm --filter @pb/db migrate",
     "db:seed": "pnpm --filter @pb/db seed",
     "db:reset": "pnpm --filter @pb/db reset",
-    "dev": "turbo run dev --parallel"
+    "dev": "turbo run dev --parallel",
+    "e2e": "playwright test --config e2e/playwright.config.ts",
+    "e2e:typecheck": "tsc -p e2e"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.63.0",
     "@types/node": "^26.6.12",
     "eslint": "^10.17.0",
     "prettier": "^3.10.3",

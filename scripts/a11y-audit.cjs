@@ -8,7 +8,11 @@
  * Needs the dev stack running against fresh seed data (see README), Playwright
  * with Chromium, and the dev API's console log, where emailed sign-in links land:
  *
- *   MAIL_LOG=api.log SITE_URL=http://localhost:8080 node scripts/a11y-audit.cjs
+ *   MAIL_LOG=api.log node scripts/a11y-audit.cjs
+ *
+ * SITE_URL is optional: a folder of test pages that embed each widget the way a
+ * client's website would. The portal's public pages already embed the booking,
+ * events and donation widgets, and are always checked.
  *
  * Exits non-zero when any screen has a violation.
  */
@@ -249,7 +253,18 @@ const PEOPLE = [
     ]) {
       // Signed out
       const anon = await (await browser.newContext({ viewport: size.viewport })).newPage();
-      for (const u of [`${DASH}/sign-in`, `${PORTAL}/northside-neighbors/sign-in`, `${PORTAL}/`]) {
+      // The portal's public pages, which embed the booking, events and donation widgets.
+      const publicPages = [
+        `${DASH}/sign-in`,
+        `${PORTAL}/northside-neighbors/sign-in`,
+        `${PORTAL}/`,
+        `${PORTAL}/magnolia-notary/book`,
+        `${PORTAL}/bayou-youth/events`,
+        `${PORTAL}/bayou-youth/events/summer-day-camp`,
+        `${PORTAL}/bayou-youth/give`,
+        `${PORTAL}/northside-neighbors/forms/request-help`,
+      ];
+      for (const u of publicPages) {
         await anon.goto(u);
         await audit(anon, `${size.name} signed out ${shape(u)}`);
       }

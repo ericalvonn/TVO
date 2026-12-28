@@ -13,3 +13,6 @@ coverage/
 
 # Local file storage (development)
 .storage/
+
+# End-to-end test output
+e2e/.out/
