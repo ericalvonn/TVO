@@ -11,7 +11,7 @@ Statuses: Not Started, Awaiting Approval, In Progress, Implemented, Tested, Bloc
   - the security, accessibility and performance re-runs;
   - the provider readiness table in the runbook;
   - the launch blockers list below.
-- **Found, not fixed:** two accessibility bugs (see "Bugs found in Phase 9"). Each needs its own approved change.
+- **Found and fixed separately:** two accessibility bugs (see "Bugs found in Phase 9"), approved and fixed in pull request #7. A third came to light during that fix: hidden labels in the same table were visible.
 - **Not done:** branch cleanup (decision 2 is unanswered); the keyboard check wasn't re-run.
 - **Next task:** Erica reviews the Phase 9 pull request (not merged without her approval). She decides on the two bug fixes and answers "Decisions needed". Phase 10 waits for her approval and her accounts.
 
@@ -30,7 +30,7 @@ Statuses: Not Started, Awaiting Approval, In Progress, Implemented, Tested, Bloc
 | Branch cleanup                                                     | Awaiting Approval (decision 2)                                             |
 | Keyboard check re-run                                              | Not Started                                                                |
 
-## Bugs found in Phase 9 (not fixed; awaiting approval)
+## Bugs found in Phase 9 (fixes approved 2026-12-28; in pull request #7, not merged)
 
 1. **The portal's giving page has no main heading** (`apps/portal/app/[org]/give/page.tsx`), at both widths. Screen-reader users land on a page without an h1. Booking and events pages have a visually hidden h1. **Proposed fix:** the same visually hidden heading, "Give to {organization}".
 2. **The studio's organization page scrolls sideways on phones** when the organization has assistants or extras (`apps/dashboard/components/StudioProducts.tsx`, added in the pricing update). Its table lacks the `pb-table--stack` class and cell labels that every other table uses. **Proposed fix:** add both.
