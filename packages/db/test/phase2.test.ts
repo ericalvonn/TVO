@@ -222,43 +222,74 @@ describe("open times", () => {
     });
   });
 
-  it("stay on local wall-clock time across daylight saving changes", async () => {
-    await scenario(async (s) => {
-      const org = await s.orgId(MAG);
-      const nia = await s.userId(NIA);
-      const svc = await s.admin<{ id: string }>(
-        `INSERT INTO services (org_id, slug, name, duration_minutes, max_days_ahead, min_notice_minutes, location_type)
-         VALUES ($1, 'dst-check', 'DST check', 60, 365, 0, 'phone') RETURNING id`,
-        [org],
-      );
-      await s.admin("INSERT INTO service_staff (org_id, service_id, user_id) VALUES ($1, $2, $3)", [
-        org,
-        svc[0]!.id,
-        nia,
-      ]);
-      await s.admin("DELETE FROM availability_rules WHERE org_id = $1", [org]);
-      for (const d of [0, 6])
-        await s.admin(
-          `INSERT INTO availability_rules (org_id, user_id, weekday, start_time, end_time)
-           VALUES ($1, $2, $3, '09:00', '10:00')`,
-          [org, nia, d],
+  // US rule: clocks spring forward on the second Sunday of March and fall back on
+  // the first Sunday of November. Each check uses the next such change whose 9am
+  // slots, on the Saturday before and on the Sunday itself, are both bookable now.
+  const nthSunday = (year: number, month: number, n: number) => {
+    const firstDow = new Date(Date.UTC(year, month, 1)).getUTCDay();
+    return new Date(Date.UTC(year, month, 1 + ((7 - firstDow) % 7) + 7 * (n - 1)));
+  };
+  const plusDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
+  const ymd = (d: Date) => d.toISOString().slice(0, 10);
+  // 9am Chicago is 15:00 UTC on standard time (UTC-6) and 14:00 UTC on daylight time (UTC-5).
+  const nineAm = (day: Date, daylight: boolean) => `${ymd(day)}T${daylight ? "14" : "15"}:00:00.000Z`;
+  const changes = [
+    { name: "spring forward", month: 2, nth: 2, daylightBefore: false },
+    { name: "fall back", month: 10, nth: 1, daylightBefore: true },
+  ] as const;
+
+  for (const change of changes) {
+    it(`stay on local wall-clock time across daylight saving changes (${change.name})`, async (ctx) => {
+      await scenario(async (s) => {
+        // now() is fixed for the scenario's transaction, so this is the instant open_slots sees.
+        const [{ now }] = (await s.admin<{ now: Date }>("SELECT now() AS now")) as [{ now: Date }];
+        const horizon = plusDays(now, 365); // max_days_ahead below
+        let sunday = nthSunday(now.getUTCFullYear(), change.month, change.nth);
+        const days = () => {
+          const saturday = plusDays(sunday, -1);
+          return [
+            { day: ymd(saturday), slot: nineAm(saturday, change.daylightBefore) },
+            { day: ymd(sunday), slot: nineAm(sunday, !change.daylightBefore) },
+          ];
+        };
+        if (new Date(days()[0]!.slot) < now) sunday = nthSunday(now.getUTCFullYear() + 1, change.month, change.nth);
+        const expected = days();
+        // When next year's change falls six days later in the month, it can sit just past
+        // the 365-day horizon for about a week; there is nothing bookable to check then.
+        if (new Date(expected[1]!.slot) >= horizon) ctx.skip();
+
+        const org = await s.orgId(MAG);
+        const nia = await s.userId(NIA);
+        const svc = await s.admin<{ id: string }>(
+          `INSERT INTO services (org_id, slug, name, duration_minutes, max_days_ahead, min_notice_minutes, location_type)
+           VALUES ($1, 'dst-check', 'DST check', 60, 365, 0, 'phone') RETURNING id`,
+          [org],
         );
-      const at = async (day: string) =>
-        (
-          await s.admin<{ t: Date }>(
-            `SELECT slot_start AS t FROM app.open_slots($1, ($2::date)::timestamp AT TIME ZONE 'America/Chicago',
-                     ($2::date + 1)::timestamp AT TIME ZONE 'America/Chicago', NULL, NULL)`,
-            [svc[0]!.id, day],
-          )
-        ).map((r) => r.t.toISOString());
-      // Spring forward on Sunday 14 March 2027: 9am is 15:00 UTC the day before, 14:00 UTC that day.
-      expect(await at("2027-03-13")).toEqual(["2027-03-13T15:00:00.000Z"]);
-      expect(await at("2027-03-14")).toEqual(["2027-03-14T14:00:00.000Z"]);
-      // Fall back on Sunday 7 November 2027.
-      expect(await at("2027-11-06")).toEqual(["2027-11-06T14:00:00.000Z"]);
-      expect(await at("2027-11-07")).toEqual(["2027-11-07T15:00:00.000Z"]);
+        await s.admin("INSERT INTO service_staff (org_id, service_id, user_id) VALUES ($1, $2, $3)", [
+          org,
+          svc[0]!.id,
+          nia,
+        ]);
+        await s.admin("DELETE FROM availability_rules WHERE org_id = $1", [org]);
+        for (const d of [0, 6])
+          await s.admin(
+            `INSERT INTO availability_rules (org_id, user_id, weekday, start_time, end_time)
+             VALUES ($1, $2, $3, '09:00', '10:00')`,
+            [org, nia, d],
+          );
+        const at = async (day: string) =>
+          (
+            await s.admin<{ t: Date }>(
+              `SELECT slot_start AS t FROM app.open_slots($1, ($2::date)::timestamp AT TIME ZONE 'America/Chicago',
+                       ($2::date + 1)::timestamp AT TIME ZONE 'America/Chicago', NULL, NULL)`,
+              [svc[0]!.id, day],
+            )
+          ).map((r) => r.t.toISOString());
+        // 9am local on the Saturday before and on the Sunday of the change, one hour apart in UTC.
+        for (const { day, slot } of expected) expect(await at(day)).toEqual([slot]);
+      });
     });
-  });
+  }
 });
 
 describe("booking", () => {
