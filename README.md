@@ -44,6 +44,12 @@ Create a fresh database with roles, migrations and fictional seed data:
 cd apps/api && set -a && . ./.env && set +a && pnpm --filter @pb/db run setup
 ```
 
+Build the website widgets, which the API serves (run it again after changing `packages/widgets`):
+
+```bash
+pnpm --filter @pb/widgets build
+```
+
 Start the API, dashboard (http://localhost:3000) and portal (http://localhost:3001):
 
 ```bash

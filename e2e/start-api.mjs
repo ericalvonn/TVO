@@ -72,6 +72,14 @@ const setup = spawnSync("pnpm", ["--filter", "@pb/db", "run", "setup"], {
 });
 if (setup.status !== 0) process.exit(setup.status ?? 1);
 
+// The API serves the widget scripts from packages/widgets/dist, which is not
+// committed. Railway builds it (apps/api/railway.json); so must a test run.
+const widgets = spawnSync("pnpm", ["--filter", "@pb/widgets", "build"], {
+  cwd: root,
+  stdio: "inherit",
+});
+if (widgets.status !== 0) process.exit(widgets.status ?? 1);
+
 const log = fs.openSync(path.join(out, "api.log"), "w");
 const api = spawn("npx", ["tsx", "src/server.ts"], {
   cwd: path.join(root, "apps", "api"),
