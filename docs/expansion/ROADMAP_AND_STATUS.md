@@ -41,20 +41,20 @@ Neither touches data or permissions. A third observation is not a bug: receipts 
 
 Kept current; nothing here is done until it is checked off.
 
-| #   | Blocker                                                                           | Who                         | Status                       |
-| --- | --------------------------------------------------------------------------------- | --------------------------- | ---------------------------- |
-| 1   | Railway staging: project, database, three services, variables (runbook steps 1–5) | Erica, then Claude verifies | Not Started                  |
-| 2   | Resend domain verified and a sign-in link received in staging                     | Erica                       | Not Started                  |
-| 3   | Storage bucket: one upload and download in staging                                | Erica                       | Not Started                  |
-| 4   | Stripe test mode: one payment, refund and both webhooks in staging                | Erica                       | Not Started                  |
-| 5   | Stripe Connect disputes and partial refunds handled (5.18)                        | Claude, Phase 10            | Not Started                  |
-| 6   | Restore drill on staging                                                          | Claude, Phase 10            | Not Started                  |
-| 7   | Privacy policy and terms URLs set (the monitor alerts daily until then)           | Erica                       | Not Started                  |
-| 8   | First studio admin with two-factor (runbook step 6)                               | Erica                       | Not Started                  |
-| 9   | Screen reader pass with a person (launch checklist)                               | Erica                       | Not Started                  |
-| 10  | The two Phase 9 accessibility bugs fixed                                          | Claude, on approval         | Awaiting Approval            |
-| 11  | Every expansion phase (10–19) that the brief makes a launch requirement           | —                           | Not Started (see decision 6) |
-| 12  | Live payments turned on (a separate approval)                                     | Erica                       | Not Started                  |
+| #   | Blocker                                                                           | Who                         | Status                                  |
+| --- | --------------------------------------------------------------------------------- | --------------------------- | --------------------------------------- |
+| 1   | Railway staging: project, database, three services, variables (runbook steps 1–5) | Erica, then Claude verifies | Not Started                             |
+| 2   | Resend domain verified and a sign-in link received in staging                     | Erica                       | Not Started                             |
+| 3   | Storage bucket: one upload and download in staging                                | Erica                       | Not Started                             |
+| 4   | Stripe test mode: one payment, refund and both webhooks in staging                | Erica                       | Not Started                             |
+| 5   | Stripe Connect disputes and partial refunds handled (5.18)                        | Claude, Phase 10            | Not Started                             |
+| 6   | Restore drill on staging                                                          | Claude, Phase 10            | Not Started                             |
+| 7   | Privacy policy and terms URLs set (the monitor alerts daily until then)           | Erica                       | Not Started                             |
+| 8   | First studio admin with two-factor (runbook step 6)                               | Erica                       | Not Started                             |
+| 9   | Screen reader pass with a person (launch checklist)                               | Erica                       | Not Started                             |
+| 10  | The two Phase 9 accessibility bugs fixed                                          | Claude                      | Tested, in pull request #7 (not merged) |
+| 11  | Every expansion phase (10–19) that the brief makes a launch requirement           | —                           | Not Started (see decision 6)            |
+| 12  | Live payments turned on (a separate approval)                                     | Erica                       | Not Started                             |
 
 ## Repository and branch status
 
