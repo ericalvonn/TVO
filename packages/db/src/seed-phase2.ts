@@ -20,9 +20,19 @@ const userId = (c: Q, email: string) => id(c, "SELECT id FROM users WHERE email 
 const orgId = (c: Q, slug: string) => id(c, "SELECT id FROM organizations WHERE slug = $1", [slug]);
 const tokenHash = () => createHash("sha256").update(randomBytes(32)).digest("hex");
 
-/** A local wall-clock time `days` from today in the organization's timezone, as SQL. */
-const LOCAL = (days: number, time: string) =>
-  `((date_trunc('day', now() AT TIME ZONE o.timezone) + interval '${days} days' + time '${time}') AT TIME ZONE o.timezone)`;
+/**
+ * How many days from today (in timezone `tz`, a SQL expression) the `n`th working day (Monday to
+ * Friday) after today falls, as SQL. Seeded bookings and days off sit on working days, so
+ * they land inside the business's hours whatever weekday the seed runs on; the tests find the
+ * same days with it.
+ */
+export const WORKDAY = (n: number, tz = "o.timezone") =>
+  `(SELECT d FROM generate_series(1, ${2 * n + 7}) d
+    WHERE extract(isodow FROM (now() AT TIME ZONE ${tz})::date + d) < 6 ORDER BY d OFFSET ${n - 1} LIMIT 1)`;
+
+/** A local wall-clock time `days` (a number or SQL) from today in the organization's timezone, as SQL. */
+const LOCAL = (days: number | string, time: string) =>
+  `((date_trunc('day', now() AT TIME ZONE o.timezone) + make_interval(days => ${days}) + time '${time}') AT TIME ZONE o.timezone)`;
 
 interface ServiceSeed {
   slug: string;
@@ -81,7 +91,14 @@ async function hours(c: Q, org: string, user: string, days: number[], start: str
 
 async function appointment(
   c: Q,
-  s: { org: string; service: string; staff: string; contact: string; days: number; time: string },
+  s: {
+    org: string;
+    service: string;
+    staff: string;
+    contact: string;
+    days: number | string;
+    time: string;
+  },
   extra: { status?: string; location?: string; notes?: string } = {},
 ) {
   return id(
@@ -173,7 +190,7 @@ async function seedMagnolia(c: Q) {
   await c.query(
     `INSERT INTO blackout_dates (org_id, user_id, starts_on, ends_on, reason, created_by)
      SELECT $1, $2, d, d, 'Continuing education class', $2
-     FROM (SELECT (now() AT TIME ZONE timezone)::date + 12 AS d FROM organizations WHERE id = $1) x`,
+     FROM (SELECT (now() AT TIME ZONE o.timezone)::date + ${WORKDAY(9)} AS d FROM organizations o WHERE o.id = $1) x`,
     [org, nia],
   );
   const chrisC = await id(
@@ -192,12 +209,12 @@ async function seedMagnolia(c: Q) {
   );
   await appointment(
     c,
-    { org, service: general, staff: nia, contact: chrisC, days: 3, time: "10:00" },
+    { org, service: general, staff: nia, contact: chrisC, days: WORKDAY(3), time: "10:00" },
     { location: "1200 Example St, Houston, TX", notes: "Power of attorney, two signers." },
   );
   await appointment(
     c,
-    { org, service: loan, staff: nia, contact: dana, days: 5, time: "14:00" },
+    { org, service: loan, staff: nia, contact: dana, days: WORKDAY(5), time: "14:00" },
     { location: "Bayou City Title, 500 Sample Ave" },
   );
   await appointment(

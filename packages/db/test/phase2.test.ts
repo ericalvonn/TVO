@@ -9,6 +9,7 @@ import { createHash, randomBytes } from "node:crypto";
 import pg from "pg";
 import { describe, expect, it } from "vitest";
 import { resolveEntitlements } from "../src/entitlements.js";
+import { WORKDAY } from "../src/seed-phase2.js";
 import { ADMIN_URL } from "./env.js";
 import { A, B, P, scenario, type Scenario } from "./scenario.js";
 
@@ -39,6 +40,19 @@ const token = () => {
 /** Today on the organizations' (Houston) calendar, as SQL. Never `current_date`: the session runs in UTC. */
 const LOCAL_TODAY = "(now() AT TIME ZONE 'America/Chicago')::date";
 
+/**
+ * Magnolia's seeded calendar, in working days (Monday to Friday) after today: its hours are
+ * weekdays 9-5, Saturdays 10-2 and no Sundays, so tests that need a full working day pick
+ * one of these rather than a fixed number of calendar days.
+ */
+const DAY = { visit: 3, free: 4, loanSigning: 5, race: 6, continuingEducation: 9 } as const;
+const workdaySql = (n: number) => WORKDAY(n, "'America/Chicago'");
+
+/** Days from today (Houston) to the `n`th working day after it. */
+async function workday(s: Scenario, n: number): Promise<number> {
+  return (await s.admin<{ d: number }>(`SELECT ${workdaySql(n)} AS d`))[0]!.d;
+}
+
 async function openSlots(s: Scenario, org: string, service: string, fromDays = 0, toDays = 14) {
   const r = await s.as<{ r: { slots: string[] } }>(
     { user: null },
@@ -46,6 +60,12 @@ async function openSlots(s: Scenario, org: string, service: string, fromDays = 0
     [org, service, fromDays, toDays],
   );
   return first<{ r: { slots: string[] } }>(r).r.slots;
+}
+
+/** Magnolia's mobile-notary open times on the `n`th working day after today. */
+async function slotsOnWorkday(s: Scenario, n: number) {
+  const d = await workday(s, n);
+  return openSlots(s, MAG, "mobile-notary", d, d);
 }
 
 async function book(
@@ -165,7 +185,7 @@ describe("open times", () => {
   it("leave room for buffers and travel around existing bookings", async () => {
     await scenario(async (s) => {
       const tz = "America/Chicago";
-      const slots = await openSlots(s, MAG, "mobile-notary", 3, 3);
+      const slots = await slotsOnWorkday(s, DAY.visit);
       const local = await s.admin<{ t: string }>(
         `SELECT to_char(x AT TIME ZONE $1, 'HH24:MI') AS t FROM unnest($2::timestamptz[]) x ORDER BY x`,
         [tz, slots],
@@ -186,8 +206,8 @@ describe("open times", () => {
       const now = Date.now();
       for (const t of all)
         expect(new Date(t).getTime()).toBeGreaterThanOrEqual(now + 120 * 60_000 - 1000);
-      // The seeded continuing-education day (12 days out) has nothing.
-      expect(await openSlots(s, MAG, "mobile-notary", 12, 12)).toEqual([]);
+      // The seeded continuing-education day (a working day, about 12 days out) has nothing.
+      expect(await slotsOnWorkday(s, DAY.continuingEducation)).toEqual([]);
       // Sundays have no hours. Count days to Sunday from the same local date openSlots offsets from.
       const sunday = await s.admin<{ d: number }>(
         `SELECT ((7 - extract(dow FROM ${LOCAL_TODAY})::integer) % 7) + 7 AS d`,
@@ -211,14 +231,14 @@ describe("open times", () => {
          RETURNING id`,
         [org, nia, FAKE_CIPHER],
       );
-      const before = await openSlots(s, MAG, "mobile-notary", 4, 4);
+      const before = await slotsOnWorkday(s, DAY.free);
       expect(before.length).toBeGreaterThan(4);
       await s.admin(
         `INSERT INTO calendar_busy_blocks (org_id, user_id, connection_id, starts_at, ends_at)
          VALUES ($1, $2, $3, $4::timestamptz, $4::timestamptz + interval '1 hour')`,
         [org, nia, conn[0]!.id, before[2]],
       );
-      const after = await openSlots(s, MAG, "mobile-notary", 4, 4);
+      const after = await slotsOnWorkday(s, DAY.free);
       expect(after).not.toContain(before[2]);
       expect(after.length).toBeLessThan(before.length - 2);
     });
@@ -266,7 +286,7 @@ describe("open times", () => {
 describe("booking", () => {
   it("a visitor books an open time; it lands with reminders and a calendar write queued", async () => {
     await scenario(async (s) => {
-      const [slot] = await openSlots(s, MAG, "mobile-notary", 4, 4);
+      const [slot] = await slotsOnWorkday(s, DAY.free);
       const r = await book(s, {}, MAG, "mobile-notary", slot!, {
         first_name: "Ivy",
         last_name: "Tran",
@@ -297,7 +317,7 @@ describe("booking", () => {
       expect(c[0]!.source).toBe("booking");
       expect(c[0]!.consents).toHaveLength(1);
       // The time is gone, and so is the next one (travel and buffer).
-      const left = await openSlots(s, MAG, "mobile-notary", 4, 4);
+      const left = await slotsOnWorkday(s, DAY.free);
       expect(left).not.toContain(slot);
       expect(
         code(
@@ -313,7 +333,7 @@ describe("booking", () => {
 
   it("refuses times that are not offered, and travel visits need an address", async () => {
     await scenario(async (s) => {
-      const [slot] = await openSlots(s, MAG, "mobile-notary", 4, 4);
+      const [slot] = await slotsOnWorkday(s, DAY.free);
       const offGrid = new Date(new Date(slot!).getTime() + 7 * 60_000).toISOString();
       expect(
         code(
@@ -382,7 +402,7 @@ describe("booking", () => {
     await setup.connect();
     const slot = (
       await setup.query<{ r: { slots: string[] } }>(
-        "SELECT app.public_slots('magnolia-notary', 'mobile-notary', current_date + 8, current_date + 8) AS r",
+        `SELECT app.public_slots('magnolia-notary', 'mobile-notary', ${LOCAL_TODAY} + ${workdaySql(DAY.race)}, ${LOCAL_TODAY} + ${workdaySql(DAY.race)}) AS r`,
       )
     ).rows[0]!.r.slots[0]!;
     const clients = [
@@ -433,7 +453,7 @@ describe("booking", () => {
 
   it("the token holder can reschedule and cancel; reminders follow", async () => {
     await scenario(async (s) => {
-      const slots = await openSlots(s, MAG, "mobile-notary", 4, 4);
+      const slots = await slotsOnWorkday(s, DAY.free);
       const tk = token();
       const made = first<{ r: { id: string } }>(
         await s.as(
@@ -502,13 +522,13 @@ describe("booking", () => {
         ),
       ).toBe("PB409");
       // The time is open again.
-      expect(await openSlots(s, MAG, "mobile-notary", 4, 4)).toContain(slots[0]);
+      expect(await slotsOnWorkday(s, DAY.free)).toContain(slots[0]);
     });
   });
 
   it("a portal member books on their own record; a member of another org cannot", async () => {
     await scenario(async (s) => {
-      const slots = await openSlots(s, MAG, "mobile-notary", 4, 4);
+      const slots = await slotsOnWorkday(s, DAY.free);
       const slot = slots[0];
       const r = first<{ r: { contact: { email: string }; source: string } }>(
         await book(s, { user: CHRIS, org: MAG }, MAG, "mobile-notary", slot!, {
