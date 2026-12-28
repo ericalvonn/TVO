@@ -31,6 +31,13 @@ export interface PlansTable {
   limits: Json<Record<string, number>>;
   sort_order: Generated<number>;
   active: Generated<boolean>;
+  /** No public price; the studio quotes it (Partner). */
+  price_is_quote: Generated<boolean>;
+  annual_discount_percent: ColumnType<string, string | undefined, string>;
+  overage_cents_per_hour: Generated<number>;
+  allowed_terms: ColumnType<string[], string[] | undefined, string[]>;
+  website_value_cents: Generated<number>;
+  setup_fee_cents: Generated<number>;
   created_at: Timestamp;
   updated_at: Timestamp;
 }
@@ -362,6 +369,7 @@ export interface ServiceRequestsTable {
   approved_by: ColumnType<string | null, never, never>;
   approved_at: ColumnType<Date | null, never, never>;
   closed_reason: ColumnType<string | null, never, never>;
+  organization_product_id: ColumnType<string | null, never, never>;
   created_at: Timestamp;
   updated_at: Timestamp;
 }
@@ -372,7 +380,7 @@ export interface StudioTimeEntriesTable {
   service_request_id: string | null;
   work_date: ColumnType<string, never, never>;
   minutes: number;
-  category: "onboarding" | "plan";
+  category: "onboarding" | "plan" | "product";
   allowance_minutes: number;
   overage_minutes: number;
   period_start: string | null;
@@ -380,6 +388,7 @@ export interface StudioTimeEntriesTable {
   created_by: string | null;
   voided_at: Date | null;
   void_reason: string | null;
+  organization_product_id: string | null;
   created_at: Timestamp;
 }
 
@@ -1064,7 +1073,8 @@ type Ro<T> = ColumnType<T, never, never>;
 
 export type SubscriptionTerm = "12_month" | "6_month" | "month_to_month" | "3_month_min";
 export type SubscriptionStatus = "active" | "cancelled" | "ended";
-export type BillingInvoiceKind = "subscription" | "setup" | "cancellation" | "overage" | "other";
+export type BillingInvoiceKind =
+  "subscription" | "setup" | "cancellation" | "overage" | "usage" | "addon" | "other";
 export type InvoiceKind = "invoice" | "estimate" | "deposit";
 export type InvoiceStatus = "draft" | "sent" | "accepted" | "declined" | "paid" | "void";
 export type PaymentStatus = "pending" | "succeeded" | "failed" | "refunded";
@@ -1076,6 +1086,8 @@ export interface CouponsTable {
   percent_off: number;
   applies_to: G<"plans" | "projects">;
   active: G<boolean>;
+  /** False once retired: existing subscriptions keep it, new ones can't use it. */
+  available_for_new: G<boolean>;
   created_at: Timestamp;
 }
 
@@ -1103,7 +1115,94 @@ export interface SubscriptionsTable {
   cancellation_balance_cents: Ro<number | null>;
   ended_at: Ro<Date | null>;
   created_by: Ro<string | null>;
+  /** NULL: an annual year costs 10 months (subscriptions before 2026-12-27). */
+  annual_discount_percent: Ro<string | null>;
   created_at: Ro<Date>;
+  updated_at: Ro<Date>;
+}
+
+export type ProductKind =
+  | "digital_assistant"
+  | "hour_block"
+  | "retainer"
+  | "creative_extra"
+  | "tool_addon"
+  | "usage_package";
+export type OrganizationProductStatus = "proposed" | "approved" | "active" | "ended" | "declined";
+
+export interface ProductsTable {
+  code: Ro<string>;
+  name: string;
+  kind: Ro<ProductKind>;
+  billing: Ro<"monthly" | "one_time" | "prepaid">;
+  description: string;
+  price_cents: number | null;
+  price_min_cents: number | null;
+  price_max_cents: number | null;
+  price_is_quote: Ro<boolean>;
+  setup_min_cents: number | null;
+  hourly_rate_cents: number | null;
+  block_hours: ColumnType<number[], never, number[]>;
+  included_minutes: number | null;
+  overage_cents_per_hour: number | null;
+  allowances: Json<Record<string, number>>;
+  usage_category: Ro<string | null>;
+  usage_quantity: Ro<number | null>;
+  modules: Ro<string[]>;
+  annual_discount: Ro<boolean>;
+  available: boolean;
+  sort_order: number;
+  created_at: Ro<Date>;
+  updated_at: Ro<Date>;
+}
+
+export interface PlanProductsTable {
+  plan_code: Ro<string>;
+  product_code: Ro<string>;
+  rule: Ro<"included" | "upgrade">;
+  price_cents: Ro<number>;
+}
+
+/** Changed only through app.propose_product, answer_product and end_product. */
+export interface OrganizationProductsTable {
+  id: Ro<string>;
+  org_id: Ro<string>;
+  product_code: Ro<string>;
+  source: Ro<"purchase" | "upgrade" | "included_custom">;
+  status: Ro<OrganizationProductStatus>;
+  price_cents: Ro<number>;
+  setup_cents: Ro<number>;
+  quantity: Ro<number>;
+  minutes: Ro<number | null>;
+  hourly_rate_cents: Ro<number | null>;
+  overage_cents_per_hour: Ro<number | null>;
+  allowances: Ro<Record<string, number>>;
+  note: Ro<string>;
+  proposed_by: Ro<string | null>;
+  proposed_at: Ro<Date>;
+  approval_kind: Ro<"in_app" | "written" | null>;
+  approval_text: Ro<string | null>;
+  approved_by: Ro<string | null>;
+  approved_at: Ro<Date | null>;
+  invoice_id: Ro<string | null>;
+  setup_invoice_id: Ro<string | null>;
+  starts_on: Ro<string | null>;
+  billed_through: Ro<string | null>;
+  ends_on: Ro<string | null>;
+  ended_reason: Ro<string | null>;
+  created_at: Ro<Date>;
+  updated_at: Ro<Date>;
+}
+
+/** Studio admins only: wages and the Partner quote floor. Never sent to a client. */
+export interface StudioInternalRatesTable {
+  code: Ro<string>;
+  kind: Ro<"wage" | "quote_floor">;
+  product_code: Ro<string | null>;
+  plan_code: Ro<string | null>;
+  cents: number;
+  overhead_percent: ColumnType<string, never, string>;
+  note: string;
   updated_at: Ro<Date>;
 }
 
@@ -1397,6 +1496,10 @@ export interface Database {
   credit_profiles: CreditProfilesTable;
   tradelines: TradelinesTable;
   coupons: CouponsTable;
+  products: ProductsTable;
+  plan_products: PlanProductsTable;
+  organization_products: OrganizationProductsTable;
+  studio_internal_rates: StudioInternalRatesTable;
   subscriptions: SubscriptionsTable;
   billing_invoices: BillingInvoicesTable;
   billing_invoice_lines: BillingInvoiceLinesTable;

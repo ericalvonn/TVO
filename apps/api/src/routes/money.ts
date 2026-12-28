@@ -4,6 +4,7 @@ import { sql, withContext, type Tx } from "@pb/db";
 import type { PaymentEvent, PaymentsProvider } from "@pb/providers";
 import {
   inOrgContext,
+  inUserContext,
   requestMeta,
   requireStudioAdmin,
   requireVerified,
@@ -225,6 +226,62 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
   // Proof & Batter billing: the studio's side
   // ===========================================================================
 
+  /** What the organization has bought or been offered. Prices it agreed to; never wages. */
+  const orgProducts = async (tx: Tx, orgId: string) =>
+    (
+      await tx
+        .selectFrom("organization_products as op")
+        .innerJoin("products as p", "p.code", "op.product_code")
+        .select([
+          "op.id",
+          "op.product_code",
+          "p.name",
+          "p.kind",
+          "p.billing",
+          "op.source",
+          "op.status",
+          "op.price_cents",
+          "op.setup_cents",
+          "op.quantity",
+          "op.minutes",
+          "op.hourly_rate_cents",
+          "op.allowances",
+          "op.note",
+          "op.approval_kind",
+          "op.approved_at",
+          "op.invoice_id",
+          sql<string | null>`to_char(op.starts_on, 'YYYY-MM-DD')`.as("starts_on"),
+          sql<string | null>`to_char(op.ends_on, 'YYYY-MM-DD')`.as("ends_on"),
+          "op.proposed_at",
+        ])
+        .where("op.org_id", "=", orgId)
+        .orderBy(sql`op.status = 'proposed'`, "desc")
+        .orderBy("op.proposed_at", "desc")
+        .limit(200)
+        .execute()
+    ).map((r) => ({
+      id: r.id,
+      productCode: r.product_code,
+      name: r.name,
+      kind: r.kind,
+      billing: r.billing,
+      source: r.source,
+      status: r.status,
+      priceCents: r.price_cents,
+      setupCents: r.setup_cents,
+      quantity: r.quantity,
+      hours: r.minutes === null ? null : r.minutes / 60,
+      hourlyRateCents: r.hourly_rate_cents,
+      allowances: r.allowances,
+      note: r.note,
+      approvalKind: r.approval_kind,
+      approvedAt: r.approved_at,
+      invoiceId: r.invoice_id,
+      startsOn: r.starts_on,
+      endsOn: r.ends_on,
+      proposedAt: r.proposed_at,
+    }));
+
   const billingSummary = async (tx: Tx, orgId: string) => {
     const sub = await tx
       .selectFrom("subscriptions as x")
@@ -251,6 +308,7 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
         sql<string | null>`to_char(x.cancel_effective_on, 'YYYY-MM-DD')`.as("cancel_effective_on"),
         "x.cancel_reason",
         "x.cancellation_balance_cents",
+        "x.annual_discount_percent",
       ])
       .where("x.org_id", "=", orgId)
       .orderBy(sql`x.status IN ('active', 'cancelled')`, "desc")
@@ -301,6 +359,11 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
       : [];
     const today = new Date().toISOString().slice(0, 10);
     const paid = invoices.filter((i) => i.status === "paid" && i.days_late !== null);
+    const products = await orgProducts(tx, orgId);
+    const hours = await one<unknown[]>(
+      tx,
+      sql`SELECT app.product_hours(${orgId}::uuid, app.today()) AS r`,
+    );
     return {
       subscription: sub
         ? {
@@ -324,6 +387,9 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
             cancelEffectiveOn: sub.cancel_effective_on,
             cancelReason: sub.cancel_reason,
             cancellationBalanceCents: sub.cancellation_balance_cents,
+            // null on an annual subscription from before 2026-12-27: 12 months for the price of 10.
+            annualDiscountPercent:
+              sub.annual_discount_percent === null ? null : Number(sub.annual_discount_percent),
             price,
             balanceIfCancelledCents: balance,
           }
@@ -352,6 +418,8 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
             amountCents: l.amount_cents,
           })),
       })),
+      products,
+      hours,
       record: {
         paid: paid.length,
         onTime: paid.filter((i) => (i.days_late ?? 0) <= 0).length,
@@ -366,16 +434,66 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
 
   app.get<{ Params: { slug: string } }>("/api/studio/orgs/:slug/billing", async (req) =>
     studio(req, req.params.slug, async (tx, org) => {
-      const [summary, coupons, plans] = await Promise.all([
+      const [summary, coupons, plans, catalog, planProducts, floors] = await Promise.all([
         billingSummary(tx, org.id),
-        tx.selectFrom("coupons").selectAll().where("active", "=", true).orderBy("code").execute(),
+        // Only coupons a new subscription may use. A retired one stays on the subscriptions that have it.
+        tx
+          .selectFrom("coupons")
+          .selectAll()
+          .where("active", "=", true)
+          .where("available_for_new", "=", true)
+          .orderBy("code")
+          .execute(),
         tx
           .selectFrom("plans")
-          .select(["code", "name", "monthly_price_cents", "website_pages", "price_is_minimum"])
+          .select([
+            "code",
+            "name",
+            "monthly_price_cents",
+            "website_pages",
+            "price_is_minimum",
+            "price_is_quote",
+            "studio_minutes",
+            "allowed_terms",
+            "website_value_cents",
+            "setup_fee_cents",
+            "overage_cents_per_hour",
+            "annual_discount_percent",
+          ])
           .where("active", "=", true)
           .orderBy("sort_order")
           .execute(),
+        tx
+          .selectFrom("products")
+          .select([
+            "code",
+            "name",
+            "kind",
+            "billing",
+            "description",
+            "price_cents",
+            "price_min_cents",
+            "price_max_cents",
+            "price_is_quote",
+            "setup_min_cents",
+            "hourly_rate_cents",
+            "block_hours",
+            "included_minutes",
+            "allowances",
+            "usage_quantity",
+          ])
+          .where("available", "=", true)
+          .orderBy("sort_order")
+          .execute(),
+        tx.selectFrom("plan_products").selectAll().execute(),
+        // Studio-only: the lowest monthly price the studio quotes.
+        tx
+          .selectFrom("studio_internal_rates")
+          .select(["plan_code", "cents"])
+          .where("kind", "=", "quote_floor")
+          .execute(),
       ]);
+      const floor = new Map(floors.map((f) => [f.plan_code, f.cents]));
       return {
         ...summary,
         coupons: coupons.map((c) => ({
@@ -390,6 +508,34 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
           monthlyPriceCents: p.monthly_price_cents,
           websitePages: p.website_pages,
           priceIsMinimum: p.price_is_minimum,
+          priceIsQuote: p.price_is_quote,
+          quoteFloorCents: floor.get(p.code) ?? null,
+          studioMinutes: p.studio_minutes,
+          allowedTerms: p.allowed_terms,
+          websiteValueCents: p.website_value_cents,
+          setupFeeCents: p.setup_fee_cents,
+          overageCentsPerHour: p.overage_cents_per_hour,
+          annualDiscountPercent: Number(p.annual_discount_percent),
+          includes: planProducts
+            .filter((x) => x.plan_code === p.code)
+            .map((x) => ({ productCode: x.product_code, rule: x.rule, priceCents: x.price_cents })),
+        })),
+        catalog: catalog.map((p) => ({
+          code: p.code,
+          name: p.name,
+          kind: p.kind,
+          billing: p.billing,
+          description: p.description,
+          priceCents: p.price_cents,
+          priceMinCents: p.price_min_cents,
+          priceMaxCents: p.price_max_cents,
+          priceIsQuote: p.price_is_quote,
+          setupMinCents: p.setup_min_cents,
+          hourlyRateCents: p.hourly_rate_cents,
+          blockHours: p.block_hours,
+          includedMinutes: p.included_minutes,
+          allowances: p.allowances,
+          usageQuantity: p.usage_quantity,
         })),
       };
     }),
@@ -450,6 +596,94 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
     },
   );
 
+  // ---- Products: the studio proposes, the client's owner approves.
+  const productBody = z
+    .object({
+      productCode: z.string().min(1).max(60),
+      hours: z.coerce.number().int().min(1).max(200).optional(),
+      quantity: z.coerce.number().int().min(1).max(100).optional(),
+      priceCents: cents.min(0).optional(),
+      setupCents: cents.min(0).optional(),
+      allowances: z.record(z.string(), z.number().int().min(0).max(1_000_000)).optional(),
+      note: z.string().trim().max(1000).default(""),
+      // The client's own words, when they approved outside the app (a signed agreement).
+      writtenApproval: z.string().trim().max(2000).optional(),
+    })
+    .strict();
+
+  app.post<{ Params: { slug: string } }>("/api/studio/orgs/:slug/products", async (req, reply) => {
+    const body = productBody.parse(req.body);
+    const id = await studio(req, req.params.slug, (tx, org) =>
+      one<string>(
+        tx,
+        sql`SELECT app.propose_product(${org.id}::uuid, ${JSON.stringify(body)}::jsonb) AS r`,
+      ),
+    );
+    s.kickJobs?.();
+    return reply.status(201).send({ id });
+  });
+
+  app.post<{ Params: { slug: string; id: string } }>(
+    "/api/studio/orgs/:slug/products/:id/end",
+    async (req) => {
+      const productId = uuid(req.params.id);
+      const body = z
+        .object({ endsOn: date, reason: z.string().trim().max(1000).default("") })
+        .parse(req.body);
+      return studio(req, req.params.slug, async (tx) => {
+        await sql`SELECT app.end_product(${productId}::uuid, ${body.endsOn}::date, ${body.reason})`.execute(
+          tx,
+        );
+        return { ended: true };
+      });
+    },
+  );
+
+  // Time on prepaid hours or a retainer: apart from the plan's studio hours.
+  app.post<{ Params: { slug: string } }>(
+    "/api/studio/orgs/:slug/product-time",
+    async (req, reply) => {
+      const body = z
+        .object({
+          productCode: z.string().min(1).max(60),
+          requestId: z.string().uuid().nullable().default(null),
+          minutes: z.number().int().min(1).max(1440),
+          workDate: date,
+          description: z.string().trim().min(1, "Say what the time was for.").max(1000),
+        })
+        .parse(req.body);
+      const r = await studio(req, req.params.slug, (tx, org) =>
+        one<unknown>(
+          tx,
+          sql`SELECT app.log_product_time(${org.id}::uuid, ${body.productCode}, ${body.requestId}::uuid,
+            ${body.minutes}::int, ${body.workDate}::date, ${body.description}) AS r`,
+        ),
+      );
+      s.kickJobs?.();
+      return reply.status(201).send(r);
+    },
+  );
+
+  // Scopes a client request against a retainer's month instead of the plan.
+  app.post<{ Params: { id: string } }>("/api/studio/work/:id/scope-product", async (req) => {
+    const requestId = uuid(req.params.id);
+    const body = z
+      .object({
+        productCode: z.string().min(1).max(60),
+        estimateMinutes: z.number().int().min(1).max(100000),
+        note: z.string().trim().max(2000).default(""),
+      })
+      .parse(req.body);
+    const id = await requireStudioAdmin(s, req);
+    return inUserContext(s, req, id, (tx) =>
+      one<unknown>(
+        tx,
+        sql`SELECT app.scope_product_request(${requestId}::uuid, ${body.productCode},
+          ${body.estimateMinutes}::int, ${body.note}) AS r`,
+      ),
+    );
+  });
+
   const liveSubscription = async (tx: Tx, orgId: string) => {
     const row = await tx
       .selectFrom("subscriptions")
@@ -461,7 +695,7 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
     return row.id;
   };
 
-  // Overage (studio time beyond the plan, at $100 an hour, approved in writing) and other charges.
+  // Overage (studio time beyond the plan, at the plan's rate, approved in writing) and other charges.
   app.post<{ Params: { slug: string } }>(
     "/api/studio/orgs/:slug/billing-invoices",
     async (req, reply) => {
@@ -561,6 +795,25 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
 
   app.get<{ Params: { slug: string } }>("/api/orgs/:slug/billing", async (req) =>
     owner(req, req.params.slug, (tx, org) => billingSummary(tx, org.id)),
+  );
+
+  // The owner's decision on a studio proposal. Approving a prepaid or one-time item issues its invoice.
+  app.post<{ Params: { slug: string; id: string } }>(
+    "/api/orgs/:slug/billing/products/:id/answer",
+    async (req) => {
+      const productId = uuid(req.params.id);
+      const body = z
+        .object({ approve: z.boolean(), reason: z.string().trim().max(1000).default("") })
+        .parse(req.body);
+      const r = await owner(req, req.params.slug, (tx) =>
+        one<{ status: string; invoiceId: string | null }>(
+          tx,
+          sql`SELECT app.answer_product(${productId}::uuid, ${body.approve}, ${body.reason}) AS r`,
+        ),
+      );
+      s.kickJobs?.();
+      return r;
+    },
   );
 
   app.post<{ Params: { slug: string; id: string } }>(

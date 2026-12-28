@@ -47,15 +47,17 @@ export interface Entitlements {
 }
 
 /**
- * Effective modules = the plan's modules, plus overrides set to true, minus
- * overrides set to false. Unknown keys are ignored. Limits merge the same way.
+ * Effective modules = the plan's modules and those of active tool add-ons,
+ * plus overrides set to true, minus overrides set to false. Unknown keys are
+ * ignored. Limits merge the same way. Mirrors app.has_module().
  */
 export function resolveEntitlements(
   plan: PlanEntitlementSource | null,
   moduleOverrides: Record<string, boolean> = {},
   limitOverrides: Record<string, number> = {},
+  addonModules: readonly string[] = [],
 ): Entitlements {
-  const on = new Set<ModuleKey>((plan?.modules ?? []).filter(isModuleKey));
+  const on = new Set<ModuleKey>([...(plan?.modules ?? []), ...addonModules].filter(isModuleKey));
   for (const [key, enabled] of Object.entries(moduleOverrides)) {
     if (!isModuleKey(key)) continue;
     if (enabled === true) on.add(key);

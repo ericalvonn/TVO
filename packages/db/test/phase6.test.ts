@@ -195,7 +195,8 @@ describe("plan changes switch modules", () => {
         [id],
       );
       // The new plan is billed at its own price; the founding rate stays as it was.
-      expect(after).toEqual({ plan_code: "foundation", list_price_cents: 39_700 });
+      // Foundation's price since 2026-12-27 (was $397).
+      expect(after).toEqual({ plan_code: "foundation", list_price_cents: 69_700 });
       const audit = await s.admin<{ action: string; metadata: { plan: string[] } }>(
         "SELECT action, metadata FROM audit_log WHERE target_id = $1 ORDER BY created_at DESC LIMIT 1",
         [id],
@@ -323,7 +324,7 @@ describe("prices", () => {
     });
   });
 
-  it("annual billing charges 10 months for 12, and only on a 12-month term", async () => {
+  it("a new annual subscription is 10% off 12 months, and only on a 12-month term", async () => {
     await scenario(async (s) => {
       const org = await s.orgId("magnolia-notary");
       await s.admin(
@@ -352,7 +353,10 @@ describe("prices", () => {
         "SELECT months, total_cents FROM billing_invoices WHERE subscription_id = $1",
         [id],
       );
-      expect(inv).toEqual({ months: 12, total_cents: 397_000 });
+      // $697 x 12 = $8,364, less 10% for paying the year upfront = $7,527.60.
+      // (Before 2026-12-27 a new annual year cost 10 months: that rule now applies
+      // only to annual subscriptions made before then.)
+      expect(inv).toEqual({ months: 12, total_cents: 752_760 });
       // A 12-month term includes the 5-page website, with no setup fee.
       const [row] = await s.admin<{ website_value_cents: number; setup_fee_cents: number }>(
         "SELECT website_value_cents, setup_fee_cents FROM subscriptions WHERE id = $1",

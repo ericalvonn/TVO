@@ -87,6 +87,11 @@ const B_READS: Record<string, string> = {
   automation_recipes: "SELECT * FROM automation_recipes WHERE org_id = $1",
   report_snapshots: "SELECT * FROM report_snapshots WHERE org_id = $1",
   "B's texting status": "SELECT app.sms_status($1) AS r",
+  // Pricing (2026-12-27)
+  organization_products: "SELECT * FROM organization_products WHERE org_id = $1",
+  studio_internal_rates: "SELECT * FROM studio_internal_rates WHERE $1::uuid IS NOT NULL",
+  "B's product hours": "SELECT app.product_hours($1, app.today()) AS r",
+  "B's add-on modules": "SELECT m FROM unnest(app.product_modules($1)) m",
   "B's text log": "SELECT app.sms_log($1, 10) AS r",
   "B's recipes": "SELECT app.recipes($1) AS r",
   "B's report so far": "SELECT app.report_preview($1) AS r",
@@ -260,6 +265,18 @@ const B_WRITES: Record<string, string> = {
   "bill B's texting": "SELECT app.bill_texting()",
   "cancel B's plan":
     "SELECT app.cancel_subscription(x.id, app.today(), '') FROM subscriptions x WHERE x.org_id = $1",
+  // Pricing (2026-12-27)
+  "propose a product to B": 'SELECT app.propose_product($1, \'{"productCode": "dva"}\')',
+  "approve B's proposal":
+    "SELECT app.answer_product(p.id, true, '') FROM organization_products p WHERE p.org_id = $1",
+  "end B's product":
+    "SELECT app.end_product(p.id, app.today(), 'x') FROM organization_products p WHERE p.org_id = $1",
+  "log time on B's hours":
+    "SELECT app.log_product_time($1, 'va_hours', NULL, 10, app.today(), 'x')",
+  "insert a product for B":
+    "INSERT INTO organization_products (org_id, product_code) VALUES ($1, 'dva') RETURNING id",
+  "edit B's products":
+    "UPDATE organization_products SET price_cents = 0 WHERE org_id = $1 RETURNING id",
 };
 
 /** A write "fails" if it errors or touches no rows. */
@@ -369,6 +386,10 @@ describe("no identity or no organization means no rows", () => {
     "report_snapshots",
     "system_heartbeats",
     "system_events",
+    "products",
+    "plan_products",
+    "organization_products",
+    "studio_internal_rates",
   ];
   for (const table of ALL) {
     it(`anonymous sees nothing in ${table}`, async () => {

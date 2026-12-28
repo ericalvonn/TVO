@@ -46,7 +46,7 @@ Run that once, and put `k1:` in front of it for `ENCRYPTION_KEYS`.
 
 1. Create a new Railway project. Add **PostgreSQL** (version 16 or later).
 2. Open the Postgres service → **Backups** → turn on **daily backups**. Do this before anything else touches the database.
-3. Connect the GitHub repository `ericalvonn/TVO`, branch `claude/website-development-ad9ip8` (the default branch, where Phases 0–8 now live).
+3. Connect the GitHub repository `ericalvonn/TVO`, branch `main` (the default branch, which is protected: changes reach it only through an approved pull request). Merging into `main` deploys if the service deploys automatically, and the API runs any new migrations first (see section 4 of `docs/railway.md`).
 
 **Check:** the Postgres service is running, and the Backups tab shows a daily schedule.
 
@@ -69,6 +69,20 @@ Don't deploy yet. Set the variables first.
 ## 3. Outside services (test mode first)
 
 Set these up now, so their keys are ready for step 4.
+
+**At a glance: what you create for each service before staging**
+
+| Service                      | Needed for staging        | You create                                                                  | Railway variables                                                                                          | DNS records                                                                                        | Webhook address                                                     |
+| ---------------------------- | ------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Email (Resend)               | Yes                       | Account, verified sending domain, sending API key, webhook                  | `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM`, `RESEND_WEBHOOK_SECRET`; optional `REPLY_DOMAIN`  | The SPF, DKIM and return-path records Resend shows for the domain; MX for the reply domain if used | `https://api.<domain>/api/webhooks/resend`                          |
+| Storage (R2, S3 or B2)       | Yes                       | Private bucket, key limited to it, CORS rule                                | `STORAGE_PROVIDER=s3`, `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | None                                                                                               | None                                                                |
+| Payments (Stripe, test mode) | Yes                       | Account, Connect (Standard) on, test secret key, two webhook endpoints      | `PAYMENTS_PROVIDER=stripe`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`                                   | None                                                                                               | `https://api.<domain>/api/webhooks/payments` (platform and Connect) |
+| Texting (Twilio)             | Only for clients who text | Account, Messaging Service, number, carrier brand and campaign registration | `SMS_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `API_PUBLIC_URL`                         | None                                                                                               | `https://api.<domain>/api/webhooks/sms` (incoming and status)       |
+| Google Calendar              | Only if offered           | Google Cloud OAuth client (web), consent screen                             | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                                                 | None                                                                                               | Redirect `https://app.<domain>/api/calendar/callback`               |
+| Microsoft 365 calendar       | Only if offered           | Entra app registration with a client secret                                 | `MS_CLIENT_ID`, `MS_CLIENT_SECRET`                                                                         | None                                                                                               | Same redirect                                                       |
+| AI drafting (Claude)         | Optional                  | Anthropic account, API key, a monthly spend limit                           | `ANTHROPIC_API_KEY`; optional `ROADMAP_DAILY_LIMIT`                                                        | None                                                                                               | None                                                                |
+
+Each service's key goes only into Railway's variables, never into a file or a message. Every service starts in test mode; live payments are step 10, a separate decision.
 
 **Email: Resend (required; the API won't start without it)**
 
@@ -171,6 +185,7 @@ Do each of these yourself, with test data only:
 - [ ] **Payments:** connect a test Stripe account to a test organization. Pay a test invoice with card `4242 4242 4242 4242`, then refund it. Both show in the dashboard, and the Stripe webhook page shows the events succeeding.
 - [ ] **Calendars** (if set up): connect one calendar and book a test appointment.
 - [ ] **Texting** (if set up): send one text to your own phone, then reply STOP.
+- [ ] **AI drafting** (if set up): draft one roadmap for a test lead and one Proof Room answer for a test organization; both wait for approval, and every answer sentence cites a vault item.
 
 **Check:** System health shows no rejected webhooks and no server errors.
 

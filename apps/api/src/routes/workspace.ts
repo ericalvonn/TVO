@@ -185,15 +185,30 @@ export function workspaceRoutes(app: FastifyInstance, s: Deps) {
             decisions.push({
               kind: "approve_studio_work",
               title: `Approve extra studio time for "${a.title}"`,
-              detail: `About ${a.estimated_overage_minutes} minutes beyond your plan, up to ${money(
-                Math.ceil(
-                  (a.estimated_overage_minutes * (a.overage_rate_cents_per_hour ?? 10000)) / 60,
-                ),
-              )}. Nothing starts until you approve.`,
+              detail:
+                a.overage_rate_cents_per_hour === null
+                  ? `About ${a.estimated_overage_minutes} minutes beyond your plan. Nothing starts until you approve.`
+                  : `About ${a.estimated_overage_minutes} minutes beyond your plan, up to ${money(
+                      Math.ceil((a.estimated_overage_minutes * a.overage_rate_cents_per_hour) / 60),
+                    )}. Nothing starts until you approve.`,
               href: "studio-work",
             });
         }
         if (role === "owner") {
+          const offers = await tx
+            .selectFrom("organization_products as op")
+            .innerJoin("products as p", "p.code", "op.product_code")
+            .select(["op.id", "p.name"])
+            .where("op.org_id", "=", org.id)
+            .where("op.status", "=", "proposed")
+            .execute();
+          for (const o of offers)
+            decisions.push({
+              kind: "approve_product",
+              title: `Approve ${o.name}`,
+              detail: "Proposed by Proof & Batter. Nothing is charged until you approve.",
+              href: "billing",
+            });
           const pending = await tx
             .selectFrom("campaigns")
             .select(["id", "name", "subject", "audience", "scheduled_for"])

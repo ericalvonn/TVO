@@ -333,6 +333,7 @@ export const EXPORT_TABLES = [
   "payments",
   "donations",
   "recurring_donations",
+  "organization_products",
   // Access history
   "support_sessions",
   "audit_log",

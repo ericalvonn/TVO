@@ -1,10 +1,10 @@
 import type { MemberRole, OrgType } from "./types.js";
 
 /**
- * Initial plan catalog from the build document. Stored in the plans table so
- * it can change without a deploy; this is only the starting data.
- * Where the document says "more" without a number, the value is a placeholder
- * logged in DECISIONS.md.
+ * The plan catalog, as approved on 2026-12-27. Migration
+ * 0016_pricing_2026_12.sql writes the same rows (production is never seeded),
+ * and a test checks the two agree. Prices live in the plans table so they can
+ * change without a deploy.
  */
 const FOUNDATION = [
   "crm",
@@ -33,62 +33,94 @@ const MANAGED = [
 ];
 const PARTNER = [...MANAGED, "weekly_checkins"];
 
+const ALL_TERMS = ["12_month", "6_month", "month_to_month", "3_month_min"];
+
 export interface SeedPlan {
   code: string;
   name: string;
   monthly_price_cents: number;
   price_is_minimum: boolean;
+  /** No public price: the studio quotes it (Partner). */
+  price_is_quote: boolean;
   studio_minutes: number;
   website_pages: number;
   includes_platform: boolean;
   modules: string[];
   limits: Record<string, number>;
   sort_order: number;
+  allowed_terms: string[];
+  /** Owed in part on early cancellation, unless paid upfront. */
+  website_value_cents: number;
 }
 
 export const SEED_PLANS: SeedPlan[] = [
   {
     code: "site_care",
-    name: "Site Care",
-    monthly_price_cents: 9_500,
+    name: "Site Care + Hosting",
+    monthly_price_cents: 20_000,
     price_is_minimum: false,
+    price_is_quote: false,
     studio_minutes: 30,
     website_pages: 0,
     includes_platform: false,
     modules: ["site_care"],
     limits: {},
+    sort_order: 0,
+    allowed_terms: ALL_TERMS,
+    website_value_cents: 0,
+  },
+  {
+    code: "launch",
+    name: "Launch",
+    monthly_price_cents: 39_700,
+    price_is_minimum: false,
+    price_is_quote: false,
+    studio_minutes: 0,
+    website_pages: 3,
+    includes_platform: true,
+    modules: ["site_care", "crm", "forms"],
+    limits: { staff_users_included: 5, social_graphics_per_month: 4 },
     sort_order: 1,
+    allowed_terms: ["12_month"],
+    website_value_cents: 150_000,
   },
   {
     code: "foundation",
     name: "Foundation",
-    monthly_price_cents: 39_700,
+    monthly_price_cents: 69_700,
     price_is_minimum: false,
+    price_is_quote: false,
     studio_minutes: 120,
     website_pages: 5,
     includes_platform: true,
     modules: ["site_care", ...FOUNDATION],
     limits: { email_campaigns_per_month: 1, staff_users_included: 5 },
     sort_order: 2,
+    allowed_terms: ALL_TERMS,
+    website_value_cents: 300_000,
   },
   {
     code: "growth",
     name: "Growth",
-    monthly_price_cents: 69_700,
+    monthly_price_cents: 99_700,
     price_is_minimum: false,
-    studio_minutes: 180,
+    price_is_quote: false,
+    studio_minutes: 240,
     website_pages: 5,
     includes_platform: true,
     modules: ["site_care", ...GROWTH],
     limits: { email_campaigns_per_month: 4, staff_users_included: 5 },
     sort_order: 3,
+    allowed_terms: ALL_TERMS,
+    website_value_cents: 300_000,
   },
   {
     code: "managed",
     name: "Managed",
-    monthly_price_cents: 119_700,
+    monthly_price_cents: 179_700,
     price_is_minimum: false,
-    studio_minutes: 360,
+    price_is_quote: false,
+    studio_minutes: 480,
     website_pages: 10,
     includes_platform: true,
     modules: ["site_care", ...MANAGED],
@@ -98,12 +130,15 @@ export const SEED_PLANS: SeedPlan[] = [
       grant_responses_per_quarter: 1,
     },
     sort_order: 4,
+    allowed_terms: ALL_TERMS,
+    website_value_cents: 600_000,
   },
   {
     code: "partner",
     name: "Partner",
-    monthly_price_cents: 200_000,
-    price_is_minimum: true,
+    monthly_price_cents: 0,
+    price_is_minimum: false,
+    price_is_quote: true,
     studio_minutes: 720,
     website_pages: 10,
     includes_platform: true,
@@ -114,12 +149,23 @@ export const SEED_PLANS: SeedPlan[] = [
       grant_responses_per_quarter: 1,
     },
     sort_order: 5,
+    allowed_terms: ALL_TERMS,
+    website_value_cents: 600_000,
   },
 ];
 
-/** Coupons, also data. The nonprofit coupon takes 10% off monthly plans. */
+/**
+ * Coupons, also data. NONPROFIT10 (10% off monthly plans) was retired for new
+ * subscriptions on 2026-12-27; subscriptions that already have it keep it.
+ */
 export const SEED_COUPONS = [
-  { code: "NONPROFIT10", name: "Nonprofit discount", percent_off: 10, applies_to: "plans" },
+  {
+    code: "NONPROFIT10",
+    name: "Nonprofit discount",
+    percent_off: 10,
+    applies_to: "plans",
+    available_for_new: false,
+  },
 ] as const;
 
 export const NONPROFIT_LABELS = {

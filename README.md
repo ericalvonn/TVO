@@ -26,10 +26,28 @@ pnpm install
 cp apps/api/.env.example apps/api/.env   # then fill in AUTH_SECRET and ENCRYPTION_KEYS
 ```
 
+Fill in the two secrets (each command edits `apps/api/.env` in place):
+
+```bash
+sed -i "s#^AUTH_SECRET=.*#AUTH_SECRET=$(openssl rand -base64 48 | tr -d '\n')#" apps/api/.env
+```
+
+```bash
+sed -i "s#^ENCRYPTION_KEYS=.*#ENCRYPTION_KEYS=k1:$(openssl rand -base64 32)#" apps/api/.env
+```
+
+Optional settings in that file are commented out: leave them that way unless you need them, because the API refuses a setting that is present but blank. The database name must end in `_dev`, since setup resets it.
+
 Create a fresh database with roles, migrations and fictional seed data:
 
 ```bash
 cd apps/api && set -a && . ./.env && set +a && pnpm --filter @pb/db run setup
+```
+
+Build the website widgets, which the API serves (run it again after changing `packages/widgets`):
+
+```bash
+pnpm --filter @pb/widgets build
 ```
 
 Start the API, dashboard (http://localhost:3000) and portal (http://localhost:3001):
@@ -94,7 +112,7 @@ On the Managed plan, portfolios download as a branded PDF and Handle it for me s
 
 ## Money
 
-**Proof & Batter's billing.** Studio admins start and change each organization's subscription under Studio → organization → Billing: plan, term (12-month, 6-month with a $500 setup fee, month to month with the website paid upfront, or a 3-month minimum), monthly or annual (pay 10 months, get 12), founding rate with an end date, coupon (`NONPROFIT10`: 10% off), and extra users at $10 a month beyond five. The plan switches the organization's modules the moment it changes. A daily billing run issues invoices, emails the owner a pay link, and ends cancelled plans. Cancelling early invoices the unpaid share of the included website ($3,000 for 5 pages, $6,000 for 10), spread evenly over the term. Extra studio time is billed at $100 an hour only when approved in writing. Owners see and pay their invoices under Billing; each one keeps a due, paid and days-early-or-late record.
+**Proof & Batter's billing.** Plans and prices are data (`plans`, `products`), changed by migration. Studio admins start and change each organization's subscription under Studio → organization → Billing: plan (Launch, Foundation, Growth, Managed, Partner by custom quote, or Site Care + Hosting), the terms that plan allows (12-month; 6-month with a $500 setup fee; month to month with the website paid upfront), monthly or annual (10% off 12 months, paid upfront; subscriptions started before 2026-12-27 keep "12 months for the price of 10"), founding rate with an end date, coupon, and extra users at $10 a month beyond five. Retired coupons (`NONPROFIT10`) stay on the subscriptions that have them but can't be added. The plan switches the organization's modules the moment it changes. A daily billing run issues invoices, emails the owner a pay link, and ends cancelled plans. Cancelling early invoices the unpaid share of the included website ($1,500, $3,000 or $6,000), spread evenly over the term. Extra studio time is billed at the plan's rate ($125 an hour) only when approved in writing. The same screen offers digital assistants, prepaid VA and EA hours, retainers, creative extras, usage packages and tool add-ons; the organization's owner approves each on their Billing page before anything is charged, and is emailed at 75%, 90% and 100% of prepaid hours. Owners see and pay their invoices under Billing; each one keeps a due, paid and days-early-or-late record.
 
 **Client invoices and gifts.** Owners connect their own payment account under Billing → taking payments (Stripe Connect Standard), so customers' and donors' money goes straight to them; Proof & Batter never holds it. Owners and managers write invoices and estimates; sending one emails the customer a signed link where they can see it, pay it, or accept the estimate. An accepted estimate becomes an invoice, with an optional deposit invoice. Nonprofits take one-time and monthly gifts through the donation widget or their portal giving page, and record checks and cash; every gift gets a numbered receipt by email. Nothing is marked paid until the processor's signed webhook says so. Members see their invoices, receipts and gift history in the portal.
 
@@ -134,17 +152,25 @@ pnpm lint && pnpm typecheck && pnpm test
 
 Tests create their own databases (`pb_db_test`, `pb_api_test`) on the server in `TEST_DATABASE_ADMIN_URL` (default `postgres://postgres@localhost:5432/postgres`).
 
-With the development stack running (API, dashboard, portal, and `site/` served on port 8080):
+End-to-end tests drive the main flows in a real browser: studio sign-in with two-factor and adding an organization, booking, a guardian registering a child, paying an invoice on the test checkout, approving a studio proposal, drafting and approving a Proof Room answer, a portal message, and the owner's full export. They build their own fresh database (`pb_e2e_dev`), start the API, dashboard and portal on ports 4000, 3000 and 3001, and use the development stand-in for every outside service:
 
 ```bash
-MAIL_LOG=api.log SITE_URL=http://localhost:8080 node scripts/a11y-audit.cjs
+pnpm e2e
+```
+
+They run on every pull request in CI. Flows with public screens also run at 390px.
+
+The accessibility audit and the performance check run against the stack with fresh seed data. Use production builds for the accessibility audit (`pnpm --filter @pb/dashboard --filter @pb/portal build`, then `next start` in each app), because the development servers add a toolbar of their own:
+
+```bash
+MAIL_LOG=api.log node scripts/a11y-audit.cjs
 ```
 
 ```bash
 DATABASE_URL=postgres://postgres@localhost:5432/pb_dev MAIL_LOG=api.log node scripts/perf-check.cjs
 ```
 
-The first signs in as each seed persona and checks every screen at 390px and desktop with axe (WCAG 2.2 AA), plus one main heading, no sideways scrolling and 44px touch targets. The second adds thousands of fictional records to Northside, times the busiest API calls and checks widget sizes; reset with `pnpm --filter @pb/db setup` afterwards.
+The first signs in as each seed persona and checks every screen at 390px and desktop with axe (WCAG 2.2 AA), plus one main heading, no sideways scrolling and 44px touch targets. It also checks the portal's public pages, which embed the booking, events and donation widgets; set `SITE_URL` to also check a folder of test pages that embed each widget the way a client's site would. The second adds thousands of fictional records to Northside, times the busiest API calls and checks widget sizes; reset with `pnpm --filter @pb/db setup` afterwards.
 
 ## Seed data
 

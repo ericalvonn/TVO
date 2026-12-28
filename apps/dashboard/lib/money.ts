@@ -7,6 +7,10 @@ export interface Price {
   discountCents: number;
   extraUsersCents: number;
   monthlyCents: number;
+  /** ten_for_twelve: annual subscriptions from before 2026-12-27. percent: a discount off 12 months. */
+  annualRule: "ten_for_twelve" | "percent" | null;
+  annualDiscountPercent: number | null;
+  annualDiscountCents: number;
   periodCents: number;
   periodMonths: number;
 }
@@ -32,6 +36,7 @@ export interface Subscription {
   cancelEffectiveOn: string | null;
   cancelReason: string | null;
   cancellationBalanceCents: number | null;
+  annualDiscountPercent: number | null;
   price: Price | null;
   balanceIfCancelledCents: number;
 }
@@ -39,7 +44,7 @@ export interface Subscription {
 export interface BillingInvoice {
   id: string;
   number: string;
-  kind: "subscription" | "setup" | "cancellation" | "overage" | "other";
+  kind: "subscription" | "setup" | "cancellation" | "overage" | "usage" | "addon" | "other";
   periodStart: string | null;
   periodEnd: string | null;
   months: number | null;
@@ -54,22 +59,153 @@ export interface BillingInvoice {
   lines: { description: string; quantity: number; unitCents: number; amountCents: number }[];
 }
 
+export type ProductKind =
+  | "digital_assistant"
+  | "hour_block"
+  | "retainer"
+  | "creative_extra"
+  | "tool_addon"
+  | "usage_package";
+
+/** Something an organization bought, or was offered, besides its plan. */
+export interface OrgProduct {
+  id: string;
+  productCode: string;
+  name: string;
+  kind: ProductKind;
+  billing: "monthly" | "one_time" | "prepaid";
+  source: "purchase" | "upgrade" | "included_custom";
+  status: "proposed" | "approved" | "active" | "ended" | "declined";
+  priceCents: number;
+  setupCents: number;
+  quantity: number;
+  hours: number | null;
+  hourlyRateCents: number | null;
+  allowances: Record<string, number>;
+  note: string;
+  approvalKind: "in_app" | "written" | null;
+  approvedAt: string | null;
+  invoiceId: string | null;
+  startsOn: string | null;
+  endsOn: string | null;
+  proposedAt: string;
+}
+
+export type ProductHours =
+  | {
+      kind: "block";
+      productCode: string;
+      name: string;
+      purchasedMinutes: number;
+      usedMinutes: number;
+      pendingMinutes: number;
+    }
+  | {
+      kind: "retainer";
+      productCode: string;
+      name: string;
+      id: string;
+      periodStart: string;
+      includedMinutes: number | null;
+      usedMinutes: number;
+      overageMinutes: number;
+    };
+
 export interface Billing {
   subscription: Subscription | null;
   invoices: BillingInvoice[];
+  products: OrgProduct[];
+  hours: ProductHours[];
   record: { paid: number; onTime: number; open: number; overdue: number; openCents: number };
+}
+
+export interface CatalogProduct {
+  code: string;
+  name: string;
+  kind: ProductKind;
+  billing: "monthly" | "one_time" | "prepaid";
+  description: string;
+  priceCents: number | null;
+  priceMinCents: number | null;
+  priceMaxCents: number | null;
+  priceIsQuote: boolean;
+  setupMinCents: number | null;
+  hourlyRateCents: number | null;
+  blockHours: number[];
+  includedMinutes: number | null;
+  allowances: Record<string, number>;
+  usageQuantity: number | null;
+}
+
+export interface Plan {
+  code: string;
+  name: string;
+  monthlyPriceCents: number;
+  websitePages: number | null;
+  priceIsMinimum: boolean;
+  /** No public price: the studio quotes it. */
+  priceIsQuote: boolean;
+  /** Studio-only. */
+  quoteFloorCents: number | null;
+  studioMinutes: number;
+  allowedTerms: Subscription["term"][];
+  websiteValueCents: number;
+  setupFeeCents: number;
+  overageCentsPerHour: number;
+  annualDiscountPercent: number;
+  includes: { productCode: string; rule: "included" | "upgrade"; priceCents: number }[];
 }
 
 export interface StudioBilling extends Billing {
   coupons: { code: string; name: string; percentOff: number; appliesTo: string }[];
-  plans: {
-    code: string;
-    name: string;
-    monthlyPriceCents: number;
-    websitePages: number | null;
-    priceIsMinimum: boolean;
-  }[];
+  plans: Plan[];
+  catalog: CatalogProduct[];
 }
+
+/** How a plan's price reads in a list. */
+export const planPrice = (
+  p: Pick<Plan, "priceIsQuote" | "priceIsMinimum" | "monthlyPriceCents">,
+) =>
+  p.priceIsQuote
+    ? "custom quote"
+    : `${p.priceIsMinimum ? "from " : ""}$${(p.monthlyPriceCents / 100).toLocaleString("en-US")}/mo`;
+
+/** How an annual subscription is priced. */
+export const annualText = (s: Pick<Subscription, "billing" | "annualDiscountPercent">) =>
+  s.billing !== "annual"
+    ? "Monthly"
+    : s.annualDiscountPercent === null
+      ? "Annual (12 months for the price of 10)"
+      : `Annual (${s.annualDiscountPercent}% off 12 months, paid upfront)`;
+
+export const PRODUCT_KINDS: Record<ProductKind, string> = {
+  digital_assistant: "Digital assistants",
+  hour_block: "Assistant hours",
+  retainer: "Creative retainers",
+  creative_extra: "Creative and marketing extras",
+  tool_addon: "Tool add-ons",
+  usage_package: "Extra digital usage",
+};
+
+export const PRODUCT_STATUS: Record<OrgProduct["status"], string> = {
+  proposed: "Waiting for approval",
+  approved: "Approved, waiting for payment",
+  active: "Active",
+  ended: "Ended",
+  declined: "Declined",
+};
+
+export const ALLOWANCES: Record<string, string> = {
+  ai_requests: "AI requests",
+  document_generations: "Document generations",
+  document_analyses: "Document analyses",
+  meeting_summaries: "Meeting summaries",
+  workflow_executions: "Workflow executions",
+  transcription_minutes: "Transcription minutes",
+  max_meeting_minutes: "Longest meeting (minutes)",
+  max_generated_pages: "Longest generated document (pages)",
+  max_analyzed_pages: "Longest document analyzed (pages)",
+};
 
 export const TERMS: Record<Subscription["term"], string> = {
   "12_month": "12 months, no setup fee",
@@ -83,6 +219,8 @@ export const BILLING_KINDS: Record<BillingInvoice["kind"], string> = {
   setup: "Setup fee",
   cancellation: "Early cancellation balance",
   overage: "Extra studio time",
+  usage: "Texting",
+  addon: "Add-ons and extras",
   other: "Other",
 };
 

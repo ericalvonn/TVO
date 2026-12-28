@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { BillingInvoices } from "@/components/BillingInvoices";
+import { HoursSummary } from "@/components/StudioProducts";
 import { WorkspacePage, useWs } from "@/components/Workspace";
 import { Alert, formatDay, formatMoney, useAction, useApi } from "@/components/ui";
 import { api } from "@/lib/api";
-import { TERMS, type Billing } from "@/lib/money";
+import { PRODUCT_STATUS, TERMS, annualText, type Billing, type OrgProduct } from "@/lib/money";
 
 function BillingPage() {
   const ws = useWs();
@@ -54,7 +55,7 @@ function BillingPage() {
                     : ""}
                 </dd>
                 <dt>Billed</dt>
-                <dd>{sub.billing === "annual" ? "Once a year (10 months for 12)" : "Monthly"}</dd>
+                <dd>{annualText(sub)}</dd>
                 <dt>Term</dt>
                 <dd>
                   {TERMS[sub.term]}
@@ -75,6 +76,13 @@ function BillingPage() {
           ) : (
             <Alert kind="info">You don&apos;t have a plan on file yet.</Alert>
           )}
+          <Products
+            slug={ws.slug}
+            products={b.products}
+            hours={b.hours}
+            canAnswer={ws.role === "owner"}
+            reload={r.reload}
+          />
           {act.error && <Alert kind="error">{act.error}</Alert>}
           <BillingInvoices
             heading="Invoices"
@@ -97,6 +105,110 @@ function BillingPage() {
         </>
       )}
     </div>
+  );
+}
+
+/** Assistants, hours and extras: what the studio proposed and what they have. */
+function Products({
+  slug,
+  products,
+  hours,
+  canAnswer,
+  reload,
+}: {
+  slug: string;
+  products: OrgProduct[];
+  hours: Billing["hours"];
+  canAnswer: boolean;
+  reload: () => Promise<void>;
+}) {
+  const act = useAction();
+  const waiting = products.filter((p) => p.status === "proposed");
+  const current = products.filter((p) => p.status === "active" || p.status === "approved");
+  if (!waiting.length && !current.length && !hours.length) return null;
+  const price = (p: OrgProduct) =>
+    `${formatMoney(p.priceCents * p.quantity)}${p.billing === "monthly" ? " a month" : ""}${
+      p.setupCents > 0 ? `, plus ${formatMoney(p.setupCents)} to set up` : ""
+    }`;
+  const what = (p: OrgProduct) =>
+    `${p.name}${p.kind === "hour_block" && p.hours ? `, ${p.hours} hours` : ""}${
+      p.quantity > 1 ? ` × ${p.quantity}` : ""
+    }${p.source === "upgrade" ? " (upgrade)" : ""}`;
+  const answer = (p: OrgProduct, approve: boolean) => {
+    if (approve && !window.confirm(`Approve ${what(p)} for ${price(p)}?`)) return;
+    void act.run(async () => {
+      const res = await api<{ status: string; invoiceId: string | null }>(
+        `/api/orgs/${slug}/billing/products/${p.id}/answer`,
+        { body: { approve } },
+      );
+      await reload();
+      if (!approve) return "Declined. Nothing was charged.";
+      return res.status === "approved"
+        ? "Approved. Its invoice is below; it starts once paid."
+        : "Approved. It's on from today.";
+    });
+  };
+  return (
+    <section className="pb-card pb-stack" aria-labelledby="extras-h">
+      <h2 id="extras-h" style={{ margin: 0 }}>
+        Assistants, hours and extras
+      </h2>
+      {waiting.length > 0 && (
+        <div className="pb-stack">
+          <h3 style={{ margin: 0 }}>Waiting for your approval</h3>
+          <ul className="pb-list">
+            {waiting.map((p) => (
+              <li key={p.id}>
+                <strong>{what(p)}</strong>: {price(p)}
+                {p.note && <span className="pb-muted">. {p.note}</span>}
+                {canAnswer && (
+                  <span style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+                    <button
+                      type="button"
+                      className="pb-button pb-button--accent"
+                      disabled={act.busy}
+                      onClick={() => answer(p, true)}
+                    >
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      className="pb-button pb-button--quiet"
+                      disabled={act.busy}
+                      onClick={() => answer(p, false)}
+                    >
+                      Decline
+                    </button>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+          {!canAnswer && (
+            <p className="pb-muted" style={{ margin: 0 }}>
+              Your organization&apos;s owner approves these.
+            </p>
+          )}
+        </div>
+      )}
+      {act.error && <Alert kind="error">{act.error}</Alert>}
+      {act.done && <Alert kind="success">{act.done}</Alert>}
+      {current.length > 0 && (
+        <ul className="pb-list" aria-label="What you have">
+          {current.map((p) => (
+            <li key={p.id}>
+              <strong>{what(p)}</strong>: {price(p)}. {PRODUCT_STATUS[p.status]}
+              {p.startsOn && p.status === "active" ? ` since ${formatDay(p.startsOn)}` : ""}.
+            </li>
+          ))}
+        </ul>
+      )}
+      <HoursSummary data={{ hours }} />
+      <p className="pb-muted" style={{ margin: 0 }}>
+        Human assistant hours and extra digital usage are prepaid. Nothing is unlimited, and nothing
+        extra is charged without your approval.
+      </p>
+    </section>
   );
 }
 

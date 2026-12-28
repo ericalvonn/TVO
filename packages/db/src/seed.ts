@@ -7,6 +7,7 @@ import { seedPhase4 } from "./seed-phase4.js";
 import { seedPhase5 } from "./seed-phase5.js";
 import { seedPhase6 } from "./seed-phase6.js";
 import { seedPhase7 } from "./seed-phase7.js";
+import { seedPricing } from "./seed-pricing.js";
 
 /**
  * Loads fictional seed data with an administrator connection. Idempotent:
@@ -22,12 +23,15 @@ export async function seed(adminUrl: string): Promise<void> {
     for (const p of SEED_PLANS) {
       await client.query(
         `INSERT INTO plans (code, name, monthly_price_cents, price_is_minimum, studio_minutes, website_pages,
-                            includes_platform, modules, limits, sort_order)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+                            includes_platform, modules, limits, sort_order, price_is_quote, allowed_terms,
+                            website_value_cents)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
          ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, monthly_price_cents = EXCLUDED.monthly_price_cents,
            price_is_minimum = EXCLUDED.price_is_minimum, studio_minutes = EXCLUDED.studio_minutes,
            website_pages = EXCLUDED.website_pages, includes_platform = EXCLUDED.includes_platform,
-           modules = EXCLUDED.modules, limits = EXCLUDED.limits, sort_order = EXCLUDED.sort_order`,
+           modules = EXCLUDED.modules, limits = EXCLUDED.limits, sort_order = EXCLUDED.sort_order,
+           price_is_quote = EXCLUDED.price_is_quote, allowed_terms = EXCLUDED.allowed_terms,
+           website_value_cents = EXCLUDED.website_value_cents`,
         [
           p.code,
           p.name,
@@ -39,15 +43,18 @@ export async function seed(adminUrl: string): Promise<void> {
           p.modules,
           JSON.stringify(p.limits),
           p.sort_order,
+          p.price_is_quote,
+          p.allowed_terms,
+          p.website_value_cents,
         ],
       );
     }
     for (const c of SEED_COUPONS) {
       await client.query(
-        `INSERT INTO coupons (code, name, percent_off, applies_to) VALUES ($1,$2,$3,$4)
+        `INSERT INTO coupons (code, name, percent_off, applies_to, available_for_new) VALUES ($1,$2,$3,$4,$5)
          ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, percent_off = EXCLUDED.percent_off,
-           applies_to = EXCLUDED.applies_to`,
-        [c.code, c.name, c.percent_off, c.applies_to],
+           applies_to = EXCLUDED.applies_to, available_for_new = EXCLUDED.available_for_new`,
+        [c.code, c.name, c.percent_off, c.applies_to, c.available_for_new],
       );
     }
 
@@ -100,6 +107,7 @@ export async function seed(adminUrl: string): Promise<void> {
     await seedPhase5(client);
     await seedPhase6(client);
     await seedPhase7(client);
+    await seedPricing(client);
     await client.query("COMMIT");
   } catch (err) {
     await client.query("ROLLBACK");

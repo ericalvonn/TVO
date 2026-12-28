@@ -425,3 +425,45 @@ The auth library keeps its per-IP rate limits in the database, and test files re
 - **One pull request holds Phases 0 to 8.** No earlier phase was merged, so the pull request into the default branch carries all of them, including Phase 0's move of the ACTS website into `sites/acts`.
 - **Pre-merge checks** are recorded in `docs/launch-checklist.md`: full suite, lint, types, builds, migrations on a new database, dependency audit, a history-wide secret scan, and a review of seed and test data. Two test inputs that used real-looking domains now use example domains.
 - **Known limitation recorded:** the least-data check is a pattern match (see `docs/security-review.md`).
+
+## Pricing update
+
+### 2026-12-27 — Pricing update
+
+Approved by Erica on 2026-12-27, with answers to four questions: blocks of human assistant hours, then single hours or another block; digital assistants and usage packages are sellable now; add-ons for tools not built yet wait for the expansion; $125 an hour for overage, retainers included. Migration `0016_pricing_2026_12.sql`, additive only.
+
+- **Plans are data.** Launch $397 (new, 3 pages, 12-month only, $1,500 website), Foundation $697 (2 h), Growth $997 (4 h), Managed $1,797 (8 h), Partner by custom quote (12+ h, no public price) and Site Care + Hosting $200. New plan columns: `price_is_quote`, `annual_discount_percent`, `overage_cents_per_hour`, `allowed_terms`, `website_value_cents` ($1,500 / $3,000 / $6,000) and `setup_fee_cents` ($500, 6-month start). A plan priced by quote can't carry a public price (database check).
+- **Partner floor is studio-only.** `studio_internal_rates` holds the Partner floor ($3,500 a month) and assistant wages (VA $20, EA $30 an hour, plus 20% overhead). Only studio admins can read it; no client route, export or portal page returns it, and a test sweeps every client response and the full export for those numbers. Partner can't be started below the floor.
+- **Overage is $125 an hour from the plan**, overridable per organization (`limit_overrides`). The old $100 fallback is gone: with no plan, there is no overage rate, and the studio screen offers no extra-time charge.
+- **Annual is 10% off 12 months** for subscriptions started from now on (`subscriptions.annual_discount_percent`, copied from the plan at start). Subscriptions started before keep "12 months for the price of 10": `NULL` means the old rule, and their invoices read exactly as before.
+- **Existing subscriptions keep their price, term, billing rule and coupon.** Prices are copied onto the subscription at start, as before; nothing in the migration touches a subscription row. NONPROFIT10 is kept (`available_for_new = false`): it stays on the subscriptions that have it, and keeping it on a plan change is allowed, but it can't be added to a new one.
+- **Everything besides the plan is one catalog** (`products`): digital assistants (DVA $99, DEA $199, monthly, no annual discount), VA and EA hours ($35 / $50, prepaid blocks of 5, 10 or 20, then single hours or another block), retainers (Studio on Call, Studio Plus, Fractional Strategist; no rollover), creative extras (fixed prices or the approved ranges, branding by quote), usage packages, and tool add-ons (implementation from $250, monitoring from $99 a month). Add-ons for tools not built yet (projects, SOP library, documents, referrals, memberships) are in the catalog but unavailable.
+- **Plan inclusions** (`plan_products`): Foundation includes the DVA, with the DEA as a $100 a month upgrade; Growth, Managed and Partner include the DEA (Partner with custom allowances). Launch can buy either.
+- **Nothing is charged without the owner's approval.** The studio proposes (`organization_products`); the organization's owner approves or declines on their Billing page, and it shows as a decision on their briefing. The studio can record a written approval it already has instead. Prepaid items (hours, usage, extras) are invoiced on approval and start when paid; monthly items join one "Add-ons and extras" invoice in the billing run.
+- **Human assistant and retainer hours are counted apart from plan hours.** Blocks are used oldest first and can't go below zero; owners are emailed at 75%, 90% and 100%, once per threshold. Retainer overage needs an approved request linked to that retainer, and plan time can't use a retainer's approved overage.
+- **Add-on tool modules turn on with the add-on** and off when it ends (`app.has_module` counts active add-ons).
+- **Unchanged:** five staff users, extra users $10 a month, texting at cost plus 20%, studio hours don't roll over.
+- **Limitation: digital usage isn't metered.** Allowances for the digital assistants (AI requests, documents, analyses, summaries, workflows, transcription) are stored and shown, but nothing counts them yet and no usage alerts are sent; the studio tracks usage by hand until the assistants are built.
+- **Limitation: no catalog editor screen.** Prices are changed by a migration or by a studio admin in the database (column grants allow price and availability changes only).
+
+## Platform expansion
+
+### 2026-12-28 — Expansion audit and Phase 9
+
+- **Phase 9 plan approved** ("Approve Phase 9 plan"). Built and merged in pull request #6: end-to-end tests of eight existing flows (in CI on pull requests), local setup fixes, re-run security, accessibility and performance checks, the provider readiness table and the launch blockers list.
+- **Accessibility fixes approved** separately and merged in pull request #7: the giving page's missing heading, the studio products table scrolling sideways on phones, and that table's screen-reader-only labels showing on screen.
+- **Branches:**
+  - `claude/eager-einstein-w9acx3` is kept, with no pull request. Its booking-test fix is already in `main` (commit `1826f6d`, from the pricing update); what's left on it is a tidy-up.
+  - Deleting `ericalvonn-patch-1` was approved. This session can't delete branches on GitHub, so Erica deletes it there.
+  - Every other branch is kept: deleting the merged ones was not approved, and pull request #1 (`ericalvonn-stunning-telegram`) is Erica's to decide.
+
+### 2026-12-28 — Answers to the audit's decisions
+
+- **ACTS is separate from this build.** The ACTS site is live and isn't part of the platform work: no phase changes `sites/acts` or the live site, and the Website Management Center (Phase 15) doesn't depend on it. If ACTS becomes a client after the meeting with Erica, it joins as a client organization like any other, by its own decision.
+- **Railway did not deploy** the merges to `main` (pull requests #4 to #7). Production has none of them, including migration 0016. Staging comes first, in Phase 10.
+- **Branded portal domains:** Foundation and up. Launch has no portal.
+- **Moves between plans are Phase 11 work.** Phase 11 is the expansion that adds new features and moves features from one plan to another. That includes whether Launch gets the startup roadmap and where the new module codes (`projects`, `sops`, `documents`, `kpis`) go. The Phase 11 plan lists each move for approval before any entitlement changes.
+- **Launch is after Phase 10,** not after Phase 19 as the brief had it. Phase 10 (staging, live test-mode checks of every provider, restore drill, monitoring, Stripe Connect completion, branded domains) and the other launch blockers in `docs/expansion/ROADMAP_AND_STATUS.md` must pass first. Phases 11 to 19 ship as updates after launch.
+  - **Follow-up:** Phase 11 then lands after clients are on their plans. Its plan must say what happens to a client when a feature leaves their plan, for example keeping it until they change plans, or advance notice.
+- **On hold:** no staging or Phase 10 work until Erica says her accounts for staging on Railway are ready.
+- **Still open:** credit reporting (whether D&B and Experian accept reporting only for organizations that consent).

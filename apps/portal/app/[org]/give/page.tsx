@@ -19,7 +19,8 @@ function Give({ name }: { name: string }) {
         </div>
       </div>
     );
-  return null;
+  // The widget's own heading is an h2, as on a client's site; the page needs its h1.
+  return <h1 className="pb-sr">Give to {name}</h1>;
 }
 
 export default function Page({ params }: { params: Promise<{ org: string }> }) {
