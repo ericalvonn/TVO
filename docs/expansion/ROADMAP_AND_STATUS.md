@@ -11,7 +11,7 @@ Statuses: Not Started, Awaiting Approval, In Progress, Implemented, Tested, Bloc
   - the security, accessibility and performance re-runs;
   - the provider readiness table in the runbook;
   - the launch blockers list below.
-- **Found and fixed separately:** two accessibility bugs (see "Bugs found in Phase 9"), approved and fixed in pull request #7. A third came to light during that fix: hidden labels in the same table were visible.
+- **Found and fixed separately:** two accessibility bugs (see "Bugs found in Phase 9"), approved and fixed in pull request #7 (merged). A third came to light during that fix: hidden labels in the same table were visible.
 - **Not done:** branch cleanup (decision 2 is unanswered); the keyboard check wasn't re-run.
 - **Next task:** Erica reviews the Phase 9 pull request (not merged without her approval). She decides on the two bug fixes and answers "Decisions needed". Phase 10 waits for her approval and her accounts.
 
@@ -30,7 +30,7 @@ Statuses: Not Started, Awaiting Approval, In Progress, Implemented, Tested, Bloc
 | Branch cleanup                                                     | Awaiting Approval (decision 2)                                             |
 | Keyboard check re-run                                              | Not Started                                                                |
 
-## Bugs found in Phase 9 (fixes approved 2026-12-28; in pull request #7, not merged)
+## Bugs found in Phase 9 (fixed in pull request #7, merged 2026-12-28)
 
 1. **The portal's giving page has no main heading** (`apps/portal/app/[org]/give/page.tsx`), at both widths. Screen-reader users land on a page without an h1. Booking and events pages have a visually hidden h1. **Proposed fix:** the same visually hidden heading, "Give to {organization}".
 2. **The studio's organization page scrolls sideways on phones** when the organization has assistants or extras (`apps/dashboard/components/StudioProducts.tsx`, added in the pricing update). Its table lacks the `pb-table--stack` class and cell labels that every other table uses. **Proposed fix:** add both.
@@ -41,20 +41,20 @@ Neither touches data or permissions. A third observation is not a bug: receipts 
 
 Kept current; nothing here is done until it is checked off.
 
-| #   | Blocker                                                                           | Who                         | Status                                  |
-| --- | --------------------------------------------------------------------------------- | --------------------------- | --------------------------------------- |
-| 1   | Railway staging: project, database, three services, variables (runbook steps 1–5) | Erica, then Claude verifies | Not Started                             |
-| 2   | Resend domain verified and a sign-in link received in staging                     | Erica                       | Not Started                             |
-| 3   | Storage bucket: one upload and download in staging                                | Erica                       | Not Started                             |
-| 4   | Stripe test mode: one payment, refund and both webhooks in staging                | Erica                       | Not Started                             |
-| 5   | Stripe Connect disputes and partial refunds handled (5.18)                        | Claude, Phase 10            | Not Started                             |
-| 6   | Restore drill on staging                                                          | Claude, Phase 10            | Not Started                             |
-| 7   | Privacy policy and terms URLs set (the monitor alerts daily until then)           | Erica                       | Not Started                             |
-| 8   | First studio admin with two-factor (runbook step 6)                               | Erica                       | Not Started                             |
-| 9   | Screen reader pass with a person (launch checklist)                               | Erica                       | Not Started                             |
-| 10  | The two Phase 9 accessibility bugs fixed                                          | Claude                      | Tested, in pull request #7 (not merged) |
-| 11  | Every expansion phase (10–19) that the brief makes a launch requirement           | —                           | Not Started (see decision 6)            |
-| 12  | Live payments turned on (a separate approval)                                     | Erica                       | Not Started                             |
+| #   | Blocker                                                                           | Who                         | Status                         |
+| --- | --------------------------------------------------------------------------------- | --------------------------- | ------------------------------ |
+| 1   | Railway staging: project, database, three services, variables (runbook steps 1–5) | Erica, then Claude verifies | Not Started                    |
+| 2   | Resend domain verified and a sign-in link received in staging                     | Erica                       | Not Started                    |
+| 3   | Storage bucket: one upload and download in staging                                | Erica                       | Not Started                    |
+| 4   | Stripe test mode: one payment, refund and both webhooks in staging                | Erica                       | Not Started                    |
+| 5   | Stripe Connect disputes and partial refunds handled (5.18)                        | Claude, Phase 10            | Not Started                    |
+| 6   | Restore drill on staging                                                          | Claude, Phase 10            | Not Started                    |
+| 7   | Privacy policy and terms URLs set (the monitor alerts daily until then)           | Erica                       | Not Started                    |
+| 8   | First studio admin with two-factor (runbook step 6)                               | Erica                       | Not Started                    |
+| 9   | Screen reader pass with a person (launch checklist)                               | Erica                       | Not Started                    |
+| 10  | The two Phase 9 accessibility bugs fixed                                          | Claude                      | Done (pull request #7, merged) |
+| 11  | Every expansion phase (10–19) that the brief makes a launch requirement           | —                           | Not Started (see decision 6)   |
+| 12  | Live payments turned on (a separate approval)                                     | Erica                       | Not Started                    |
 
 ## Repository and branch status
 
