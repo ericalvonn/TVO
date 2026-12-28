@@ -406,7 +406,8 @@ describe("operating profile and briefing", () => {
     expect(
       r.json.handled.some((x: { title: string }) => /Confirmed \d+ new request/.test(x.title)),
     ).toBe(true);
-    expect(r.json.studio).toMatchObject({ launched: true, allowanceMinutes: 180 });
+    // Growth includes 240 minutes a month since 2026-12-27 (was 180).
+    expect(r.json.studio).toMatchObject({ launched: true, allowanceMinutes: 240 });
   });
 });
 
@@ -417,7 +418,8 @@ describe("studio work", () => {
       (r: { title: string }) => r.title === "Add a volunteer sign-up page",
     );
     expect(signup.status).toBe("awaiting_approval");
-    expect(signup.overage).toMatchObject({ estimatedMinutes: 105, estimatedCents: 17500 });
+    // 240 minutes estimated, 195 left in Growth's 240: 45 minutes over, at $125 an hour (was 105 at $100).
+    expect(signup.overage).toMatchObject({ estimatedMinutes: 45, estimatedCents: 9375 });
     expect((await staff.get(`${A}/studio-work`)).status).toBe(403);
     // Logging overage before approval is refused.
     const today = new Date().toISOString().slice(0, 10);
@@ -442,7 +444,7 @@ describe("studio work", () => {
       description: "Page build",
     });
     expect(logged.status).toBe(201);
-    expect(logged.json).toMatchObject({ category: "plan", overageMinutes: 65 });
+    expect(logged.json).toMatchObject({ category: "plan", overageMinutes: 5 });
     // Clients can't log time.
     expect(
       (

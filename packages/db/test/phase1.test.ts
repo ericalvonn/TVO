@@ -1088,13 +1088,14 @@ describe("studio work: requests, approvals and the time ledger", () => {
         "SELECT approval_text, approved_overage_minutes FROM service_requests WHERE id = $1",
         [id],
       );
-      expect(r[0]!.approved_overage_minutes).toBe(105);
-      expect(r[0]!.approval_text).toContain("I, Olivia Owner, approve up to 105 minutes");
-      expect(r[0]!.approval_text).toContain("$100.00 per hour (up to $175.00)");
-      // 135 minutes left in the allowance + 105 approved overage = 240.
+      // Growth includes 240 minutes a month (180 before 2026-12-27); overage is $125 an hour (was $100).
+      expect(r[0]!.approved_overage_minutes).toBe(45);
+      expect(r[0]!.approval_text).toContain("I, Olivia Owner, approve up to 45 minutes");
+      expect(r[0]!.approval_text).toContain("$125.00 per hour (up to $93.75)");
+      // 195 minutes left in the allowance + 45 approved overage = 240.
       expect(rows<{ r: Row }>(await log(200))[0]!.r).toMatchObject({
-        allowanceMinutes: 135,
-        overageMinutes: 65,
+        allowanceMinutes: 195,
+        overageMinutes: 5,
       });
       expect(rows<{ r: Row }>(await log(40))[0]!.r).toMatchObject({
         allowanceMinutes: 0,
@@ -1105,10 +1106,10 @@ describe("studio work: requests, approvals and the time ledger", () => {
         await s.as({ user: P.owner, org: A }, "SELECT app.studio_time_summary($1) AS r", [aId]),
       )[0]!.r;
       expect(summary).toMatchObject({
-        allowanceMinutes: 180,
-        usedMinutes: 180,
+        allowanceMinutes: 240,
+        usedMinutes: 240,
         remainingMinutes: 0,
-        overageMinutes: 105,
+        overageMinutes: 45,
       });
     });
   });

@@ -107,7 +107,9 @@ describe("plan changes switch modules", () => {
     });
     expect(r.json.subscription.price.monthlyCents).toBe(53730);
     expect(r.json.subscription.balanceIfCancelledCents).toBeGreaterThan(0);
-    expect(r.json.coupons.map((c: { code: string }) => c.code)).toContain("NONPROFIT10");
+    // NONPROFIT10 was retired for new subscriptions on 2026-12-27: Northside keeps it
+    // (above), but it is no longer offered.
+    expect(r.json.coupons.map((c: { code: string }) => c.code)).not.toContain("NONPROFIT10");
     expect(r.json.invoices.length).toBeGreaterThanOrEqual(3);
   });
 

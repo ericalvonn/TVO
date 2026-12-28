@@ -29,6 +29,7 @@ import type { Config } from "../config.js";
 import {
   billingEmail,
   donationReceipt,
+  hoursAlertEmail,
   invoicePaidReceipt,
   invoiceToken,
   invoiceUrl,
@@ -212,6 +213,8 @@ export class JobWorker {
         return this.report(String(job.payload.orgId), String(job.payload.month));
       case "billing.issued":
         return this.billingIssued(String(job.payload.invoiceId));
+      case "hours.alert":
+        return this.hoursAlert(job);
       case "receipt.send":
         return this.receipt(String(job.payload.purpose), String(job.payload.id));
       default:
@@ -247,6 +250,32 @@ export class JobWorker {
       await this.d.email.send({
         ...billingEmail("issued", { ...b, to }, link, this.d.config.EMAIL_FROM),
         idempotencyKey: `billing-issued:${invoiceId}:${to}`,
+      });
+  }
+
+  /** Tells the owners how much of a prepaid block or a retainer's month is used. */
+  private async hoursAlert(job: Job) {
+    if (!job.org_id) throw new Skip();
+    const o = await this.tx(
+      async (tx) =>
+        (
+          await sql<{
+            r: { orgName: string; orgSlug: string; owners: string[] } | null;
+          }>`SELECT app.org_owner_contacts(${job.org_id}::uuid) AS r`.execute(tx)
+        ).rows[0]!.r,
+    );
+    if (!o) throw new Skip();
+    const p = job.payload as {
+      name: string;
+      percent: number;
+      usedMinutes: number;
+      totalMinutes: number;
+    };
+    const link = `${this.d.config.DASHBOARD_URL}/w/${o.orgSlug}/billing`;
+    for (const to of o.owners)
+      await this.d.email.send({
+        ...hoursAlertEmail({ ...p, to, orgName: o.orgName }, link, this.d.config.EMAIL_FROM),
+        idempotencyKey: `hours-alert:${job.id}:${to}`,
       });
   }
 

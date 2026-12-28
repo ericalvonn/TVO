@@ -187,7 +187,8 @@ describe("open times", () => {
       expect(await openSlots(s, MAG, "mobile-notary", 12, 12)).toEqual([]);
       // Sundays have no hours.
       const sunday = await s.admin<{ d: number }>(
-        "SELECT ((7 - extract(dow FROM current_date)::integer) % 7) + 7 AS d",
+        // Counted from Houston's date, as openSlots is; the server's date is UTC.
+        "SELECT ((7 - extract(dow FROM (now() AT TIME ZONE 'America/Chicago')::date)::integer) % 7) + 7 AS d",
       );
       expect(await openSlots(s, MAG, "mobile-notary", sunday[0]!.d, sunday[0]!.d)).toEqual([]);
       // At most 42 days per request.
