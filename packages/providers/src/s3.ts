@@ -114,6 +114,10 @@ async function signedFetch(
     headers?: Record<string, string>;
   },
 ) {
+  // A key pasted with a space or line break would otherwise fail inside
+  // fetch with an error that quotes the whole Authorization header.
+  if (/\s/.test(c.accessKeyId) || /\s/.test(c.secretAccessKey))
+    throw new Error("The access key ID or secret has a space or line break in it.");
   const payloadHash = sha256(r.body ?? "");
   const headers: Record<string, string> = {
     "x-amz-content-sha256": payloadHash,

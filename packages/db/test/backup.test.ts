@@ -11,8 +11,10 @@ import {
   backupKey,
   decryptBackup,
   encryptBackup,
+  b2From,
   restoreFromB2,
   runBackup,
+  scrub,
   splitPassword,
 } from "../src/index.js";
 import { ADMIN_URL, PASSWORDS, dbUrl } from "./env.js";
@@ -122,6 +124,41 @@ describe("backup encryption", () => {
     const s = splitPassword("postgres://admin:s3cr%40t@db.internal:5432/railway");
     expect(s.url).toBe("postgres://admin@db.internal:5432/railway");
     expect(s.env.PGPASSWORD).toBe("s3cr@t");
+  });
+});
+
+describe("pasted settings", () => {
+  const b2 = {
+    B2_ENDPOINT: "https://s3.us-east-005.backblazeb2.com",
+    B2_REGION: "us-east-005",
+    B2_BUCKET: "pb-staging-backups",
+    B2_KEY_ID: "\n005exampleKeyId\n",
+    B2_APPLICATION_KEY: " exampleApplicationKey \n",
+  };
+
+  it("trims a line break or spaces around a pasted value", async () => {
+    let auth = "";
+    const bucket = b2From(b2, (async (_url: string, init: RequestInit) => {
+      auth = (init.headers as Record<string, string>).authorization ?? "";
+      return new Response(null, { status: 404 });
+    }) as unknown as typeof fetch);
+    expect(await bucket.get("postgres/x.dump.enc")).toBeNull();
+    expect(auth).toMatch(/^AWS4-HMAC-SHA256 Credential=005exampleKeyId\//);
+  });
+
+  it("names the setting when a space or line break sits inside it", () => {
+    expect(() => b2From({ ...b2, B2_KEY_ID: "005example\nKeyId" })).toThrow(
+      "B2_KEY_ID has a space or line break in it.",
+    );
+  });
+
+  it("keeps signatures, credentials and database passwords out of error text", () => {
+    const m = scrub(
+      'Headers.append: "AWS4-HMAC-SHA256 Credential=005exampleKeyId/20261231/us-east-005/s3/aws4_request, Signature=abc123" is an invalid header value. postgres://admin:hunter2@db:5432/railway',
+    );
+    expect(m).not.toMatch(/005exampleKeyId|abc123|hunter2/);
+    expect(m).toContain("[signature removed]");
+    expect(m).toContain("postgres://admin:[removed]@db:5432/railway");
   });
 });
 
