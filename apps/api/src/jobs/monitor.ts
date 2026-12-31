@@ -5,7 +5,8 @@ import type { Config } from "../config.js";
 /**
  * Watches the platform from inside the API and emails the studio when
  * something breaks: the background worker stops, jobs pile up or fail, a
- * webhook keeps being rejected, server errors spike, or the restore test is
+ * webhook keeps being rejected, server errors spike, the nightly B2 backup
+ * hasn't succeeded in 36 hours, or the restore test is
  * overdue. Each alert goes out at most once per window, across every API
  * instance. An outside uptime checker on /api/health/ready covers the API
  * itself being down, which this can't report.
@@ -34,6 +35,8 @@ export interface Health {
   serverErrors: { route: string; at: string; detail: Record<string, unknown> }[];
   alerts: { key: string; at: string; detail: Record<string, unknown> }[];
   lastRestoreTest: { at: string; detail: Record<string, unknown> } | null;
+  lastBackup?: { at: string; detail: Record<string, unknown> } | null;
+  lastBackupFailure?: { at: string; detail: Record<string, unknown> } | null;
   alertTo: string[];
 }
 
@@ -52,6 +55,7 @@ export const THRESHOLDS = {
   webhookRejections: 5,
   serverErrors: 5,
   restoreTestDays: 35,
+  backupHours: 36,
 };
 
 /** What's wrong, in plain words, from one health reading. */
@@ -122,6 +126,20 @@ export function problems(
             ? "No backup has been test-restored yet. Run the restore drill (docs/operations.md) before clients rely on it."
             : `The last backup restore test was ${Math.floor(days)} days ago. Run the restore drill (docs/operations.md).`,
       });
+    const hours = h.lastBackup ? ago(h.lastBackup.at) / 60 : null;
+    if (hours === null || hours > THRESHOLDS.backupHours) {
+      const failed = h.lastBackupFailure?.detail.error;
+      out.push({
+        key: "backup",
+        windowMinutes: 24 * 60,
+        title: "The nightly backup to B2 isn't working",
+        detail:
+          (hours === null
+            ? "No backup has reached Backblaze B2 yet. Set up the backup service (docs/operations.md)."
+            : `The last backup to Backblaze B2 finished ${Math.floor(hours)} hours ago. Check the backup service's logs in Railway.`) +
+          (typeof failed === "string" ? ` The last attempt failed: ${failed}` : ""),
+      });
+    }
     if (!o.config.PRIVACY_URL || !o.config.TERMS_URL)
       out.push({
         key: "legal_links",

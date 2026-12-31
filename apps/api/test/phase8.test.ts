@@ -145,6 +145,9 @@ describe("monitoring", () => {
       serverErrors: [],
       alerts: [],
       lastRestoreTest: { at: new Date(now - 86400_000).toISOString(), detail: {} },
+      // Phase 10: a healthy production reading includes last night's B2 backup.
+      lastBackup: { at: new Date(now - 20 * 3600_000).toISOString(), detail: { ok: true } },
+      lastBackupFailure: null,
       alertTo: [],
     };
     const opts = {
@@ -191,6 +194,62 @@ describe("monitoring", () => {
       "jobs_failed",
       "server_errors",
     ]);
+  });
+
+  it("alerts in production when no B2 backup has succeeded in 36 hours", () => {
+    const now = Date.parse("2026-12-31T18:00:00Z");
+    const healthy: Health = {
+      checkedAt: new Date(now).toISOString(),
+      lastBeatAt: new Date(now - 60_000).toISOString(),
+      workers: [],
+      jobs: {
+        waiting: 0,
+        overdue: 0,
+        oldestOverdueAt: null,
+        failedLastDay: 0,
+        retrying: 0,
+        recentFailures: [],
+      },
+      webhooks: {},
+      serverErrorsLastHour: 0,
+      serverErrors: [],
+      alerts: [],
+      lastRestoreTest: { at: new Date(now - 86400_000).toISOString(), detail: {} },
+      lastBackup: { at: new Date(now - 35 * 3600_000).toISOString(), detail: { ok: true } },
+      lastBackupFailure: null,
+      alertTo: [],
+    };
+    const opts = {
+      now,
+      startedAt: 0,
+      expectWorker: true,
+      production: true,
+      config: { ...config, PRIVACY_URL: "https://p.example", TERMS_URL: "https://t.example" },
+    };
+    expect(problems(healthy, opts)).toEqual([]);
+
+    const stale = problems(
+      {
+        ...healthy,
+        lastBackup: { at: new Date(now - 37 * 3600_000).toISOString(), detail: {} },
+        lastBackupFailure: {
+          at: new Date(now - 3600_000).toISOString(),
+          detail: { error: "B2 refused the upload (403)." },
+        },
+      },
+      opts,
+    );
+    expect(stale.map((p) => p.key)).toEqual(["backup"]);
+    expect(stale[0]!.detail).toBe(
+      "The last backup to Backblaze B2 finished 37 hours ago. Check the backup service's logs in Railway. The last attempt failed: B2 refused the upload (403).",
+    );
+
+    const never = problems({ ...healthy, lastBackup: null }, opts);
+    expect(never.map((p) => p.key)).toEqual(["backup"]);
+    expect(never[0]!.detail).toMatch(/No backup has reached Backblaze B2 yet/);
+
+    // Development doesn't nag about backups.
+    expect(problems({ ...healthy, lastBackup: null }, { ...opts, production: false })).toEqual([]);
   });
 });
 

@@ -27,6 +27,11 @@ interface System {
   serverErrors: { route: string; at: string }[];
   alerts: { key: string; at: string; detail: { title?: string } }[];
   lastRestoreTest: { at: string; detail: { tables?: number; rows?: number; ok?: boolean } } | null;
+  lastBackup?: {
+    at: string;
+    detail: { dumpBytes?: number; filesTotal?: number; filesCopied?: number };
+  } | null;
+  lastBackupFailure?: { at: string; detail: { error?: string } } | null;
   problems: { key: string; title: string; detail: string }[];
   providers: Record<string, string>;
   legal: { privacyUrl: string | null; termsUrl: string | null };
@@ -115,6 +120,24 @@ function SystemHealth() {
                   ? `${d.lastRestoreTest.detail.tables ?? 0} tables, ${d.lastRestoreTest.detail.rows ?? 0} rows checked`
                   : "Run the restore drill before the first client goes live."}
               </p>
+            </div>
+            <div className="pb-card">
+              <p className="pb-muted" style={{ margin: 0 }}>
+                Last backup to Backblaze B2
+              </p>
+              <p className="pb-stat">{d.lastBackup ? formatDate(d.lastBackup.at) : "Not yet"}</p>
+              <p className="pb-muted" style={{ margin: 0 }}>
+                {d.lastBackup
+                  ? `Database ${((d.lastBackup.detail.dumpBytes ?? 0) / 1024 / 1024).toFixed(1)} MB, ${d.lastBackup.detail.filesTotal ?? 0} files (${d.lastBackup.detail.filesCopied ?? 0} new or changed)`
+                  : "Set up the nightly backup service before the first client goes live."}
+              </p>
+              {d.lastBackupFailure &&
+              (!d.lastBackup || d.lastBackupFailure.at > d.lastBackup.at) ? (
+                <p role="alert" style={{ margin: 0 }}>
+                  The last attempt failed on {formatDate(d.lastBackupFailure.at)}:{" "}
+                  {d.lastBackupFailure.detail.error ?? "no reason given"}
+                </p>
+              ) : null}
             </div>
           </section>
 

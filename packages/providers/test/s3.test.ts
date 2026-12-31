@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  S3Bucket,
   S3StorageProvider,
   StorageError,
   signV4,
@@ -172,5 +173,77 @@ describe("S3-compatible storage", () => {
         S3_SECRET_ACCESS_KEY: "s",
       }).name,
     ).toBe("s3");
+  });
+});
+
+describe("S3Bucket (the backup job's whole-bucket client)", () => {
+  const cfg = {
+    endpoint: "https://s3.example.test",
+    region: "us-west-004",
+    bucket: "pb-backups",
+    accessKeyId: "KEYID",
+    secretAccessKey: "SECRET",
+  };
+
+  it("lists every page, decoding names, and signs each request", async () => {
+    const seen: string[] = [];
+    const pages = [
+      `<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>t&amp;2</NextContinuationToken>
+        <Contents><Key>files/a &amp; b.pdf</Key><Size>10</Size><LastModified>2026-12-30T01:02:03.000Z</LastModified></Contents>
+      </ListBucketResult>`,
+      `<ListBucketResult><IsTruncated>false</IsTruncated>
+        <Contents><Key>files/c.png</Key><Size>20</Size><LastModified>2026-12-31T01:02:03.000Z</LastModified></Contents>
+      </ListBucketResult>`,
+    ];
+    const fetcher: FetchLike = async (url, init) => {
+      seen.push(String(url));
+      expect((init?.headers as Record<string, string>).authorization).toMatch(
+        /^AWS4-HMAC-SHA256 Credential=KEYID\/\d{8}\/us-west-004\/s3\/aws4_request/,
+      );
+      return new Response(pages.shift());
+    };
+    const b = new S3Bucket(cfg, fetcher);
+    const list = await b.list("files/");
+    expect(list.map((o) => [o.key, o.size])).toEqual([
+      ["files/a & b.pdf", 10],
+      ["files/c.png", 20],
+    ]);
+    expect(list[1]!.lastModified.toISOString()).toBe("2026-12-31T01:02:03.000Z");
+    expect(seen[0]).toBe(
+      "https://s3.example.test/pb-backups/?list-type=2&max-keys=1000&prefix=files%2F",
+    );
+    expect(seen[1]).toContain("continuation-token=t%262");
+  });
+
+  it("reads, writes and deletes any key, and reports refusals", async () => {
+    const calls: [string, string][] = [];
+    const fetcher: FetchLike = async (url, init) => {
+      calls.push([init?.method ?? "GET", String(url)]);
+      if (String(url).endsWith("missing")) return new Response("", { status: 404 });
+      if (init?.method === "PUT" && String(url).endsWith("denied"))
+        return new Response("", { status: 403 });
+      return new Response("hello");
+    };
+    const b = new S3Bucket(cfg, fetcher);
+    expect(new TextDecoder().decode((await b.get("postgres/x.dump.enc"))!)).toBe("hello");
+    expect(await b.get("missing")).toBeNull();
+    await b.put("files/orgs/1/a.pdf", new Uint8Array([1, 2]));
+    await b.delete("files/orgs/1/a.pdf");
+    await expect(b.put("denied", new Uint8Array([1]))).rejects.toThrow(
+      /pb-backups refused the upload \(403\)/,
+    );
+    expect(calls.slice(0, 4)).toEqual([
+      ["GET", "https://s3.example.test/pb-backups/postgres/x.dump.enc"],
+      ["GET", "https://s3.example.test/pb-backups/missing"],
+      ["PUT", "https://s3.example.test/pb-backups/files/orgs/1/a.pdf"],
+      ["DELETE", "https://s3.example.test/pb-backups/files/orgs/1/a.pdf"],
+    ]);
+  });
+
+  it("refuses keys that could escape and plain http", async () => {
+    const b = new S3Bucket(cfg, async () => new Response(""));
+    await expect(b.get("../x")).rejects.toThrow(/Unsafe object key/);
+    await expect(b.get("/x")).rejects.toThrow(/Unsafe object key/);
+    expect(() => new S3Bucket({ ...cfg, endpoint: "http://s3.example.test" })).toThrow(/https/);
   });
 });

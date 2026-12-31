@@ -164,10 +164,14 @@ export async function verifyRestore(liveUrl: string, restoredUrl: string): Promi
 }
 
 /** Records a drill's result, so System health and the monitor can see it. */
-export async function recordRestoreTest(liveUrl: string, r: RestoreReport) {
+export async function recordRestoreTest(
+  liveUrl: string,
+  r: RestoreReport,
+  source: "restore-drill" | "restore-from-b2" = "restore-drill",
+) {
   await withClient(liveUrl, (c) =>
     c.query(
-      "INSERT INTO public.system_events (kind, source, detail) VALUES ('restore_tested', 'restore-drill', $1)",
+      "INSERT INTO public.system_events (kind, source, detail) VALUES ('restore_tested', $2, $1)",
       [
         JSON.stringify({
           ok: r.ok,
@@ -178,6 +182,7 @@ export async function recordRestoreTest(liveUrl: string, r: RestoreReport) {
           seconds: r.seconds,
           problems: r.problems.slice(0, 10),
         }),
+        source,
       ],
     ),
   );
@@ -189,7 +194,7 @@ export async function recordRestoreTest(liveUrl: string, r: RestoreReport) {
  * transaction_timeout on a 16 server), so the tools must not be newer.
  * Order: PG_BIN, then the Debian and Ubuntu layout for that version, then PATH.
  */
-async function pgTools(url: string): Promise<{ dump: string; restore: string }> {
+export async function pgTools(url: string): Promise<{ dump: string; restore: string }> {
   const major = await withClient(url, async (c) =>
     Math.floor(
       Number((await c.query("SHOW server_version_num")).rows[0].server_version_num) / 10000,

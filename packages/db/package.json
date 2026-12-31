@@ -16,9 +16,12 @@
     "reset": "tsx src/cli/run.ts reset",
     "setup": "tsx src/cli/run.ts setup",
     "restore-drill": "tsx src/cli/run.ts restore-drill",
-    "verify-restore": "tsx src/cli/run.ts verify-restore"
+    "verify-restore": "tsx src/cli/run.ts verify-restore",
+    "backup": "tsx src/cli/run.ts backup",
+    "restore-from-b2": "tsx src/cli/run.ts restore-from-b2"
   },
   "dependencies": {
+    "@pb/providers": "workspace:*",
     "kysely": "^0.29.10",
     "pg": "^8.23.1"
   },

@@ -99,6 +99,49 @@ export function signV4(o: {
 
 const MAX_EXPIRY = 60 * 60;
 
+/** One request signed with Signature V4 in the Authorization header. */
+async function signedFetch(
+  c: Pick<S3Config, "region" | "accessKeyId" | "secretAccessKey">,
+  fetcher: FetchLike,
+  date: Date,
+  r: {
+    method: string;
+    host: string;
+    path: string;
+    url: string;
+    query?: Record<string, string>;
+    body?: Uint8Array;
+    headers?: Record<string, string>;
+  },
+) {
+  const payloadHash = sha256(r.body ?? "");
+  const headers: Record<string, string> = {
+    "x-amz-content-sha256": payloadHash,
+    "x-amz-date": amzDate(date),
+    ...r.headers,
+  };
+  const s = signV4({
+    method: r.method,
+    host: r.host,
+    path: r.path,
+    query: r.query ?? {},
+    headers,
+    payloadHash,
+    region: c.region,
+    accessKeyId: c.accessKeyId,
+    secretAccessKey: c.secretAccessKey,
+    date,
+  });
+  return fetcher(s.canonicalQuery ? `${r.url}?${s.canonicalQuery}` : r.url, {
+    method: r.method,
+    headers: {
+      ...headers,
+      authorization: `AWS4-HMAC-SHA256 Credential=${c.accessKeyId}/${s.scope}, SignedHeaders=${s.signedHeaders}, Signature=${s.signature}`,
+    },
+    ...(r.body ? { body: r.body as unknown as NonNullable<RequestInit["body"]> } : {}),
+  });
+}
+
 export class S3StorageProvider implements StorageProvider {
   readonly name = "s3";
   private readonly base: URL;
@@ -164,32 +207,13 @@ export class S3StorageProvider implements StorageProvider {
     contentType?: string,
   ) {
     const t = this.target(key);
-    const date = this.now();
-    const payloadHash = sha256(body ?? "");
-    const headers: Record<string, string> = {
-      "x-amz-content-sha256": payloadHash,
-      "x-amz-date": amzDate(date),
-      ...(contentType ? { "content-type": contentType } : {}),
-    };
-    const s = signV4({
+    return signedFetch(this.c, this.fetcher, this.now(), {
       method,
       host: t.host,
       path: t.path,
-      query: {},
-      headers,
-      payloadHash,
-      region: this.c.region,
-      accessKeyId: this.c.accessKeyId,
-      secretAccessKey: this.c.secretAccessKey,
-      date,
-    });
-    return this.fetcher(`${t.origin}${t.path}`, {
-      method,
-      headers: {
-        ...headers,
-        authorization: `AWS4-HMAC-SHA256 Credential=${this.c.accessKeyId}/${s.scope}, SignedHeaders=${s.signedHeaders}, Signature=${s.signature}`,
-      },
-      ...(body ? { body: body as unknown as NonNullable<RequestInit["body"]> } : {}),
+      url: `${t.origin}${t.path}`,
+      body,
+      headers: contentType ? { "content-type": contentType } : {},
     });
   }
 
@@ -245,5 +269,113 @@ export class S3StorageProvider implements StorageProvider {
     const res = await this.send("DELETE", key);
     if (!res.ok && res.status !== 404)
       throw new StorageError(res.status, `Storage refused the delete (${res.status}).`);
+  }
+}
+
+export interface BucketObject {
+  key: string;
+  size: number;
+  lastModified: Date;
+}
+
+const xmlText = (s: string) =>
+  s
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n: string) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&amp;/g, "&");
+
+/**
+ * A whole bucket, for the backup job: list, read, write and delete any key.
+ * Unlike S3StorageProvider, keys aren't limited to one organization, and
+ * objects can be large (up to 5 GB, one request each).
+ */
+export class S3Bucket {
+  private readonly base: URL;
+  constructor(
+    private readonly c: S3Config,
+    private readonly fetcher: FetchLike = fetch,
+    private readonly now = () => new Date(),
+  ) {
+    this.base = new URL(c.endpoint);
+    if (this.base.protocol !== "https:" && this.base.hostname !== "localhost")
+      throw new Error("The storage endpoint must use https.");
+  }
+
+  get name() {
+    return this.c.bucket;
+  }
+
+  private request(
+    method: "GET" | "PUT" | "DELETE",
+    key: string,
+    o: { query?: Record<string, string>; body?: Uint8Array; headers?: Record<string, string> } = {},
+  ) {
+    if (key && (key.startsWith("/") || key.split("/").includes("..") || key.length > 1024))
+      throw new Error(`Unsafe object key: ${key}`);
+    const pathStyle = this.c.pathStyle ?? true;
+    const host = pathStyle ? this.base.host : `${this.c.bucket}.${this.base.host}`;
+    const prefix = pathStyle ? `/${enc(this.c.bucket)}` : "";
+    const path = key ? `${prefix}/${enc(key, true)}` : `${prefix}/`;
+    return signedFetch(this.c, this.fetcher, this.now(), {
+      method,
+      host,
+      path,
+      url: `${this.base.protocol}//${host}${path}`,
+      ...o,
+    });
+  }
+
+  /** Every object under a prefix, following continuation tokens. */
+  async list(prefix = ""): Promise<BucketObject[]> {
+    const out: BucketObject[] = [];
+    let token: string | undefined;
+    do {
+      const query: Record<string, string> = { "list-type": "2", "max-keys": "1000" };
+      if (prefix) query.prefix = prefix;
+      if (token) query["continuation-token"] = token;
+      const res = await this.request("GET", "", { query });
+      if (!res.ok)
+        throw new StorageError(res.status, `${this.c.bucket} refused the listing (${res.status}).`);
+      const xml = await res.text();
+      for (const m of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
+        const part = m[1]!;
+        const field = (name: string) =>
+          xmlText(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(part)?.[1] ?? "");
+        out.push({
+          key: field("Key"),
+          size: Number(field("Size")),
+          lastModified: new Date(field("LastModified")),
+        });
+      }
+      token = /<IsTruncated>true<\/IsTruncated>/.test(xml)
+        ? xmlText(/<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/.exec(xml)?.[1] ?? "")
+        : undefined;
+    } while (token);
+    return out;
+  }
+
+  async get(key: string): Promise<Uint8Array | null> {
+    const res = await this.request("GET", key);
+    if (res.status === 404) return null;
+    if (!res.ok)
+      throw new StorageError(res.status, `${this.c.bucket} refused the download (${res.status}).`);
+    return new Uint8Array(await res.arrayBuffer());
+  }
+
+  async put(key: string, body: Uint8Array, contentType = "application/octet-stream") {
+    if (body.byteLength > 5 * 1024 ** 3) throw new Error("Objects are limited to 5 GB.");
+    const res = await this.request("PUT", key, { body, headers: { "content-type": contentType } });
+    if (!res.ok)
+      throw new StorageError(res.status, `${this.c.bucket} refused the upload (${res.status}).`);
+  }
+
+  async delete(key: string) {
+    const res = await this.request("DELETE", key);
+    if (!res.ok && res.status !== 404)
+      throw new StorageError(res.status, `${this.c.bucket} refused the delete (${res.status}).`);
   }
 }
