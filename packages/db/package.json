@@ -12,6 +12,7 @@
     "bootstrap": "tsx src/cli/run.ts bootstrap",
     "migrate": "tsx src/cli/run.ts migrate",
     "seed": "tsx src/cli/run.ts seed",
+    "seed-staging": "tsx src/cli/run.ts seed-staging",
     "reset": "tsx src/cli/run.ts reset",
     "setup": "tsx src/cli/run.ts setup",
     "restore-drill": "tsx src/cli/run.ts restore-drill",

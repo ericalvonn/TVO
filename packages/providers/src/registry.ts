@@ -1,4 +1,9 @@
-import { ConsoleEmailProvider, MemoryEmailProvider, type EmailProvider } from "./email.js";
+import {
+  ConsoleEmailProvider,
+  MemoryEmailProvider,
+  StagingEmailFilter,
+  type EmailProvider,
+} from "./email.js";
 import { ResendEmailProvider } from "./resend.js";
 import {
   DisabledSmsProvider,
@@ -50,7 +55,7 @@ export function createProviders(env: Record<string, string | undefined> = proces
       "No production email provider is configured. Set EMAIL_PROVIDER=resend with RESEND_API_KEY and EMAIL_FROM.",
     );
   }
-  const email =
+  const base =
     kind === "memory"
       ? new MemoryEmailProvider()
       : kind === "console"
@@ -58,6 +63,7 @@ export function createProviders(env: Record<string, string | undefined> = proces
         : kind === "resend"
           ? resendFrom(env)
           : unknown("EMAIL_PROVIDER", kind);
+  const email = stagingEmail(env, base);
   return {
     email,
     sms: smsFrom(env),
@@ -67,6 +73,22 @@ export function createProviders(env: Record<string, string | undefined> = proces
     roadmap: createRoadmapDrafter(env),
     responses: createResponseDrafter(env),
   };
+}
+
+/**
+ * PB_ENVIRONMENT names a deployed copy: unset or "production" for the real one,
+ * "staging" for the test copy, where email reaches only the domains in
+ * STAGING_EMAIL_DOMAINS (default theproofandbatter.com).
+ */
+export function stagingEmail(
+  env: Record<string, string | undefined>,
+  email: EmailProvider,
+): EmailProvider {
+  const where = env.PB_ENVIRONMENT;
+  if (!where || where === "production") return email;
+  if (where !== "staging") return unknown("PB_ENVIRONMENT", where);
+  const domains = (env.STAGING_EMAIL_DOMAINS ?? "theproofandbatter.com").split(",");
+  return new StagingEmailFilter(email, domains);
 }
 
 function resendFrom(env: Record<string, string | undefined>) {

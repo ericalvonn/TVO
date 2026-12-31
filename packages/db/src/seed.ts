@@ -9,16 +9,42 @@ import { seedPhase6 } from "./seed-phase6.js";
 import { seedPhase7 } from "./seed-phase7.js";
 import { seedPricing } from "./seed-pricing.js";
 
+const SEED_SLUGS = SEED_ORGS.map((o) => o.slug);
+
+/** Slugs of organizations in the database that the seed didn't create. */
+async function foreignOrgs(client: pg.Client): Promise<string[]> {
+  const r = await client.query<{ slug: string }>(
+    "SELECT slug FROM organizations WHERE NOT (slug = ANY($1::text[])) ORDER BY slug LIMIT 5",
+    [SEED_SLUGS],
+  );
+  return r.rows.map((x) => x.slug);
+}
+
+/**
+ * The seed never runs in production. The one exception is a staging copy,
+ * marked by PB_ENVIRONMENT=staging (production never has it), and only while
+ * the database holds no organization the seed didn't create.
+ */
+async function assertSeedAllowed(client: pg.Client): Promise<void> {
+  if (process.env.NODE_ENV !== "production") return;
+  if (process.env.PB_ENVIRONMENT !== "staging")
+    throw new Error("Refusing to seed a production database.");
+  const foreign = await foreignOrgs(client);
+  if (foreign.length)
+    throw new Error(
+      `Refusing to seed: this database holds organizations the seed didn't create (${foreign.join(", ")}).`,
+    );
+}
+
 /**
  * Loads fictional seed data with an administrator connection. Idempotent:
  * re-running updates rows in place. Never run against production.
  */
 export async function seed(adminUrl: string): Promise<void> {
-  if (process.env.NODE_ENV === "production")
-    throw new Error("Refusing to seed a production database.");
   const client = new pg.Client({ connectionString: adminUrl });
   await client.connect();
   try {
+    await assertSeedAllowed(client);
     await client.query("BEGIN");
     for (const p of SEED_PLANS) {
       await client.query(
@@ -115,4 +141,43 @@ export async function seed(adminUrl: string): Promise<void> {
   } finally {
     await client.end();
   }
+}
+
+/**
+ * Railway's pre-deploy step on every service. Outside staging it does nothing.
+ * On staging it loads the seed once, into an empty database, and skips on later
+ * deploys so test changes made on staging are kept. It stops the deploy if the
+ * database holds organizations but none from the seed.
+ */
+export async function seedStaging(
+  adminUrl: string,
+  log: (line: string) => void = () => {},
+): Promise<"skipped" | "already" | "loaded"> {
+  if (process.env.PB_ENVIRONMENT !== "staging") {
+    log("Not a staging environment: seed skipped.");
+    return "skipped";
+  }
+  const client = new pg.Client({ connectionString: adminUrl });
+  await client.connect();
+  try {
+    const r = await client.query<{ seeded: boolean; any: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM organizations WHERE slug = ANY($1::text[])) AS seeded,
+              EXISTS (SELECT 1 FROM organizations) AS any`,
+      [SEED_SLUGS],
+    );
+    const { seeded, any } = r.rows[0]!;
+    if (seeded) {
+      log("Staging seed already loaded: skipped.");
+      return "already";
+    }
+    if (any)
+      throw new Error(
+        "Refusing to seed staging: the database holds organizations but none from the seed.",
+      );
+  } finally {
+    await client.end();
+  }
+  await seed(adminUrl);
+  log("Staging seed loaded.");
+  return "loaded";
 }

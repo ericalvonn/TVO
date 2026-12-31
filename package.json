@@ -15,6 +15,7 @@
     "db:bootstrap": "pnpm --filter @pb/db bootstrap",
     "db:migrate": "pnpm --filter @pb/db migrate",
     "db:seed": "pnpm --filter @pb/db seed",
+    "db:seed-staging": "pnpm --filter @pb/db seed-staging",
     "db:reset": "pnpm --filter @pb/db reset",
     "dev": "turbo run dev --parallel",
     "e2e": "playwright test --config e2e/playwright.config.ts",
