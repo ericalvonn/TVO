@@ -4,7 +4,7 @@ What to set up before the first client goes live, and what to do each month and 
 
 ## Backups
 
-**Daily backups.** Railway backs up Postgres volumes on a schedule. In the Railway project, open the Postgres service → Backups, and turn on **daily** backups (Railway's Pro plan) with at least 7 days kept.
+**Daily backups.** Railway backs up Postgres volumes on a schedule. In the Railway project, open the Postgres service → Backups, and turn on **daily** backups (Railway's Pro plan) with at least 7 days kept. (Railway's default daily schedule keeps 6 days; staging uses it. Set 7 or more for production.)
 
 **Nightly copy to Backblaze B2** (Phase 10), in addition to Railway's. A Railway cron service, `backup`, runs at 09:00 UTC (3 a.m. Central standard time, 4 a.m. daylight time). Its settings are recorded in `ops/backup/railway.json`, and it builds from `ops/backup/Dockerfile`. Each run:
 
@@ -15,16 +15,16 @@ What to set up before the first client goes live, and what to do each month and 
 
 The backup service's variables:
 
-| Variable                                   | Value                                                                   |
-| ------------------------------------------ | ----------------------------------------------------------------------- |
-| `DATABASE_URL`                             | `${{Postgres.DATABASE_URL}}` (the administrator connection)             |
-| `BACKUP_ENCRYPTION_KEY`                    | `openssl rand -base64 32`, kept in your password manager too            |
-| `B2_ENDPOINT`                              | The bucket's S3 endpoint, e.g. `https://s3.us-west-004.backblazeb2.com` |
-| `B2_REGION`                                | The region in that endpoint, e.g. `us-west-004`                         |
-| `B2_BUCKET`                                | e.g. `pb-staging-backups`                                               |
-| `B2_KEY_ID`, `B2_APPLICATION_KEY`          | The application key limited to that bucket                              |
-| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`    | The same as the api's                                                   |
-| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The R2 **read-only** token, not the api's                               |
+| Variable                                   | Value                                                                                                                                                                   |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                             | `${{Postgres.DATABASE_URL}}` (the administrator connection)                                                                                                             |
+| `BACKUP_ENCRYPTION_KEY`                    | `openssl rand -base64 32`, kept in your password manager too                                                                                                            |
+| `B2_ENDPOINT`                              | The bucket's S3 endpoint with `https://` in front, e.g. `https://s3.us-east-005.backblazeb2.com`                                                                        |
+| `B2_REGION`                                | The region in that endpoint, e.g. `us-west-004`                                                                                                                         |
+| `B2_BUCKET`                                | The bucket's exact name, capitals included (staging: `Proof-and-Batter`)                                                                                                |
+| `B2_KEY_ID`, `B2_APPLICATION_KEY`          | The application key limited to that bucket                                                                                                                              |
+| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`    | The same as the api's. The endpoint is `https://<account id>.r2.cloudflarestorage.com`, with no `.us.` or other location in it (the bucket is in R2's default location) |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The R2 **read-only** token, not the api's                                                                                                                               |
 
 Change `PG_MAJOR` in the Dockerfile when the database server's major version changes; the job refuses tools newer than the server.
 
@@ -38,15 +38,13 @@ Change `PG_MAJOR` in the Dockerfile when the database server's major version cha
 
    It runs `pg_dump`, restores the copy into a scratch database, and checks it against the live one: the same migrations and database functions, every table present with at least as many rows, row security still on and forced with the same policies on every table, and, as `app_user`, a member of one organization seeing nothing of another's. Then it drops the copy. Add `--keep` to look at the copy afterwards. Run it from a machine with the Postgres client tools of the **same major version as the database** (a newer `pg_dump` writes settings an older server refuses); it finds `/usr/lib/postgresql/<version>/bin` itself, or set `PG_BIN` to their folder.
 
-2. **Full drill** (Railway's own backup, which is what you'd use after a real loss): in Railway, restore the latest backup into a **new** Postgres service (never over the live one), then run
+2. **Railway's own backups: in-place recovery only, not a drill.** Railway restores a volume backup only over the database it came from ("`backup restore` overwrites the current data"). A drill must never do that to the live database, so this one isn't run. Erica decided on 2026-12-31 to rely on drill 3 instead (see `DECISIONS.md`). Railway's backups stay on as a last resort after a real loss, restored in place. To compare a database that is already restored against the live one, the check is
 
    ```bash
    DATABASE_URL=<live admin URL> pnpm --filter @pb/db verify-restore <restored admin URL>
    ```
 
-   Rows added to the live database since the backup are expected; anything missing, or any change to row security, fails the check. Delete the restored service when done.
-
-3. **B2 drill** (the nightly copy, for when Railway itself is the problem): in Railway, add a **new, empty** Postgres service. Then, with the backup service's variables (for example through `railway run --service backup`, on a machine with the version-18 Postgres tools or Docker), run
+3. **B2 drill** (the restore drill: the nightly copy, restored into a new service): in Railway, add a **new, empty** Postgres service. Then, with the backup service's variables (for example through `railway run --service backup`, on a machine with the version-18 Postgres tools or Docker), run
 
    ```bash
    RESTORE_URL=<new service's admin URL> APP_DB_PASSWORD=<api's> AUTH_DB_PASSWORD=<api's> pnpm db:restore-from-b2
@@ -54,7 +52,7 @@ Change `PG_MAJOR` in the Dockerfile when the database server's major version cha
 
    It downloads the newest dump (or the one named with `--key=postgres/…`), decrypts it, creates the database roles on the new server, restores, and runs the same check as `verify-restore`. It refuses a database that already holds tables, and the live database. Delete the new service when done.
 
-Run drills 2 and 3 before the first client, and one of them monthly.
+Run drill 3 before the first client and monthly, and drill 1 whenever you like. The monitor counts either as a restore test.
 
 The monitor emails the studio when no restore test has passed in 35 days, and, in production, when no nightly B2 backup has succeeded in 36 hours.
 

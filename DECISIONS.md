@@ -499,3 +499,7 @@ Approving the plan doesn't approve any merge, production deploy or live payments
 ### 2026-12-31 — Railway service settings live on the services
 
 Railway stopped reading `railway.json` files ("Config as code") on 2026-12-01. Erica chose to set each service's build and deploy settings directly on the service ("Set them on the services"), rather than move to Railway's new `.railway/railway.ts` config. The three `apps/*/railway.json` files stay as the record of those settings and must be kept in step with the services by hand. Staging was set up this way on 2026-12-31; production gets the same settings at launch.
+
+### 2026-12-31 — The restore drill uses the B2 copy
+
+The approved plan said the restore drill runs both ways: Railway's backup and the B2 copy, each into a new Postgres service. Railway can restore a volume backup only over the database it came from; a restore into a new service needs its point-in-time recovery, which is off. Erica chose to rely on the B2 drill (`pnpm db:restore-from-b2` into a new, empty Postgres service, checked with the same `verify-restore` checks), which passed on staging on 2026-12-31. Railway's backups stay on for in-place recovery after a real loss; they are never restored over the live database as a drill. Point-in-time recovery was not priced or turned on.

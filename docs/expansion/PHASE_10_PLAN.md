@@ -100,12 +100,14 @@ Steps 1 to 8 can be done now. Step 9, the first deploy, waits for part 1's pull 
 
 3. R2 → **Manage API tokens** → **Create API token** → **Object Read & Write**, applied to **`pb-staging-files` only**. Copy the Access Key ID and Secret Access Key.
 4. Create a **second** token: **Object Read only**, `pb-staging-files` only. The backup job uses it, so it can never change your files. Copy both values.
-5. Copy your **account ID**, shown on the R2 overview. The endpoint is `https://<account id>.r2.cloudflarestorage.com`.
+5. Copy your **account ID**, shown on the R2 overview. The endpoint is `https://<account id>.r2.cloudflarestorage.com`. If the token page shows an endpoint with a location in it, such as `.us.`, leave that part out: the bucket is in R2's default location, and R2 refuses requests to the wrong one (`403 AccessDenied`).
+
+   R2 must be turned on first (R2 → **Purchase R2**, which asks for a card; staging stays in the free tier).
 
 ### 5. Backblaze B2: the backup bucket
 
 1. B2 → **Buckets** → **Create a Bucket**:
-   - Name: `pb-staging-backups` (B2 names are global; add a few letters if it's taken).
+   - Name: e.g. `pb-staging-backups` (B2 names are global; add a few letters if it's taken). Staging's bucket is `Proof-and-Batter`. `B2_BUCKET` must match it exactly, capitals included.
    - Files: **Private**.
    - Default encryption: **Enable** (SSE-B2).
    - Object Lock: leave off.
@@ -114,7 +116,7 @@ Steps 1 to 8 can be done now. Step 9, the first deploy, waits for part 1's pull 
    - File path `files/`: days till hide empty, days till delete `30`. This keeps a deleted or replaced file for 30 days.
 3. **Application Keys** → **Add a New Application Key**:
    - Name: `pb-staging-backup-job`.
-   - Allow access to: **`pb-staging-backups` only**.
+   - Allow access to: **this bucket only**. Then check the key's row under **Application Keys**: its **Bucket** column must name this bucket. A key made for another bucket, or in another Backblaze login, fails with `404 NoSuchBucket`.
    - Type of access: **Read and Write**.
    - Allow List All Bucket Names: leave unticked.
 

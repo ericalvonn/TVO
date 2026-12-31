@@ -19,12 +19,12 @@ Phase 8 is done when every item passes. **Built and checked** items were verifie
 
 ## Backups and restore
 
-| Item                                                      | Status            | Evidence                                                                                                                                                                |
-| --------------------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Restore drill built and passing                           | Built and checked | `packages/db/test/phase8.test.ts` (a good copy passes; missing rows, row security switched off and a broken wall are all caught); drill run on the development database |
-| Daily backups turned on in Railway                        | **Your step**     | Postgres service → Backups                                                                                                                                              |
-| Full drill from a Railway backup, before the first client | **Your step**     | `docs/operations.md` → Restore drill, option 2. It shows on System health once passed                                                                                   |
-| Bucket versioning or a 30-day delete rule                 | **Your step**     | `docs/railway.md` → File storage                                                                                                                                        |
+| Item                                                  | Status            | Evidence                                                                                                                                                                |
+| ----------------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Restore drill built and passing                       | Built and checked | `packages/db/test/phase8.test.ts` (a good copy passes; missing rows, row security switched off and a broken wall are all caught); drill run on the development database |
+| Daily backups turned on in Railway                    | **Your step**     | Postgres service → Backups                                                                                                                                              |
+| B2 restore drill, before the first client and monthly | **Your step**     | `docs/operations.md` → Restore drill, option 3 (passed on staging 2026-12-31). It shows on System health once passed                                                    |
+| Bucket versioning or a 30-day delete rule             | **Your step**     | `docs/railway.md` → File storage                                                                                                                                        |
 
 ## Accessibility
 
