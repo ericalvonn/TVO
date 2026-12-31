@@ -16,8 +16,8 @@ Create three services from the repository. For each, set **Config as code** to t
 | Service   | Config file                   | Public domain                          |
 | --------- | ----------------------------- | -------------------------------------- |
 | api       | `apps/api/railway.json`       | Optional (the apps reach it privately) |
-| dashboard | `apps/dashboard/railway.json` | e.g. `app.proofandbatter.com`          |
-| portal    | `apps/portal/railway.json`    | e.g. `portal.proofandbatter.com`       |
+| dashboard | `apps/dashboard/railway.json` | e.g. `app.theproofandbatter.com`       |
+| portal    | `apps/portal/railway.json`    | e.g. `portal.theproofandbatter.com`    |
 
 ## 3. Variables
 
@@ -60,7 +60,7 @@ Studio admin rights can't be granted through the app. After the first deploy, an
 
 ```sql
 INSERT INTO users (email, name, platform_role, email_verified)
-VALUES ('you@proofandbatter.com', 'Your Name', 'studio_admin', true);
+VALUES ('you@theproofandbatter.com', 'Your Name', 'studio_admin', true);
 ```
 
 That person then signs in at the dashboard and sets up two-factor.
