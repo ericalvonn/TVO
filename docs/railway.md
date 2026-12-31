@@ -13,11 +13,12 @@ Phase 0 ships configuration only. Nothing has been created on Railway yet.
 
 Create three services from the repository. Railway stopped reading `railway.json` files ("Config as code") on 2026-12-01. Each file is now the record of its service's settings: copy them onto the service under **Settings** (build command, watch paths, pre-deploy command, start command, health check path, restart policy). Also set `PORT`: `4000` on api (the apps call `http://api.railway.internal:4000`), `3000` on dashboard and `3001` on portal. Leave the root directory as the repository root (the packages are shared). If you change a `railway.json`, change the service's settings to match.
 
-| Service   | Settings from                 | Public domain                          |
-| --------- | ----------------------------- | -------------------------------------- |
-| api       | `apps/api/railway.json`       | Optional (the apps reach it privately) |
-| dashboard | `apps/dashboard/railway.json` | e.g. `app.theproofandbatter.com`       |
-| portal    | `apps/portal/railway.json`    | e.g. `portal.theproofandbatter.com`    |
+| Service   | Settings from                 | Public domain                                       |
+| --------- | ----------------------------- | --------------------------------------------------- |
+| api       | `apps/api/railway.json`       | Optional (the apps reach it privately)              |
+| dashboard | `apps/dashboard/railway.json` | e.g. `app.theproofandbatter.com`                    |
+| portal    | `apps/portal/railway.json`    | e.g. `portal.theproofandbatter.com`                 |
+| backup    | `ops/backup/railway.json`     | None (a nightly cron job; see `docs/operations.md`) |
 
 ## 3. Variables
 

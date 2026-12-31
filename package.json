@@ -19,7 +19,9 @@
     "db:reset": "pnpm --filter @pb/db reset",
     "dev": "turbo run dev --parallel",
     "e2e": "playwright test --config e2e/playwright.config.ts",
-    "e2e:typecheck": "tsc -p e2e"
+    "e2e:typecheck": "tsc -p e2e",
+    "db:backup": "pnpm --filter @pb/db backup",
+    "db:restore-from-b2": "pnpm --filter @pb/db restore-from-b2"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

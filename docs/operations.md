@@ -4,7 +4,29 @@ What to set up before the first client goes live, and what to do each month and 
 
 ## Backups
 
-**Daily backups.** Railway backs up Postgres volumes on a schedule. In the Railway project, open the Postgres service → Backups, and turn on **daily** backups (Railway's Pro plan) with at least 7 days kept. Uploaded files live in the S3-compatible bucket, not the database: turn on the bucket's versioning (R2: object versioning or a lifecycle rule that keeps deleted objects for 30 days; S3 and B2: versioning).
+**Daily backups.** Railway backs up Postgres volumes on a schedule. In the Railway project, open the Postgres service → Backups, and turn on **daily** backups (Railway's Pro plan) with at least 7 days kept.
+
+**Nightly copy to Backblaze B2** (Phase 10), in addition to Railway's. A Railway cron service, `backup`, runs at 09:00 UTC (3 a.m. Central standard time, 4 a.m. daylight time). Its settings are recorded in `ops/backup/railway.json`, and it builds from `ops/backup/Dockerfile`. Each run:
+
+- dumps the database with `pg_dump` of the server's own version, encrypts the dump with `BACKUP_ENCRYPTION_KEY` (AES-256-GCM) and uploads it to B2 as `postgres/<time>.dump.enc`. Without the key the dump can't be read; keep the key in your password manager as well as in Railway;
+- mirrors the files bucket (R2) under `files/` in B2: it copies what's new or changed and deletes what R2 no longer has. B2 keeps deleted and overwritten versions for 30 days, which covers R2 having no versioning;
+- keeps 30 days of dumps: B2's two lifecycle rules (one per folder, set in checklist step 5) hide each dump after 30 days, and delete deleted or replaced files 30 days later;
+- records the result where System health and the monitor read it. A failed run exits with an error, so Railway shows it as failed.
+
+The backup service's variables:
+
+| Variable                                   | Value                                                                   |
+| ------------------------------------------ | ----------------------------------------------------------------------- |
+| `DATABASE_URL`                             | `${{Postgres.DATABASE_URL}}` (the administrator connection)             |
+| `BACKUP_ENCRYPTION_KEY`                    | `openssl rand -base64 32`, kept in your password manager too            |
+| `B2_ENDPOINT`                              | The bucket's S3 endpoint, e.g. `https://s3.us-west-004.backblazeb2.com` |
+| `B2_REGION`                                | The region in that endpoint, e.g. `us-west-004`                         |
+| `B2_BUCKET`                                | e.g. `pb-staging-backups`                                               |
+| `B2_KEY_ID`, `B2_APPLICATION_KEY`          | The application key limited to that bucket                              |
+| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`    | The same as the api's                                                   |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The R2 **read-only** token, not the api's                               |
+
+Change `PG_MAJOR` in the Dockerfile when the database server's major version changes; the job refuses tools newer than the server.
 
 **Restore drill, monthly and before the first client.** Two ways, both record the result on the studio's System health page:
 
@@ -24,9 +46,19 @@ What to set up before the first client goes live, and what to do each month and 
 
    Rows added to the live database since the backup are expected; anything missing, or any change to row security, fails the check. Delete the restored service when done.
 
-The monitor emails the studio when no restore test has passed in 35 days.
+3. **B2 drill** (the nightly copy, for when Railway itself is the problem): in Railway, add a **new, empty** Postgres service. Then, with the backup service's variables (for example through `railway run --service backup`, on a machine with the version-18 Postgres tools or Docker), run
 
-**After a real loss:** restore Railway's latest backup into a new Postgres service, run `verify-restore` against it, point `DATABASE_URL`, `APP_DATABASE_URL` and `AUTH_DATABASE_URL` at it, and redeploy the API. Run `pnpm db:bootstrap` if the restored server lost the role passwords. Files are unaffected (they're in the bucket).
+   ```bash
+   RESTORE_URL=<new service's admin URL> APP_DB_PASSWORD=<api's> AUTH_DB_PASSWORD=<api's> pnpm db:restore-from-b2
+   ```
+
+   It downloads the newest dump (or the one named with `--key=postgres/…`), decrypts it, creates the database roles on the new server, restores, and runs the same check as `verify-restore`. It refuses a database that already holds tables, and the live database. Delete the new service when done.
+
+Run drills 2 and 3 before the first client, and one of them monthly.
+
+The monitor emails the studio when no restore test has passed in 35 days, and, in production, when no nightly B2 backup has succeeded in 36 hours.
+
+**After a real loss:** restore Railway's latest backup (or, if Railway's backups are gone, the B2 copy with drill 3) into a new Postgres service, run `verify-restore` against it, point `DATABASE_URL`, `APP_DATABASE_URL` and `AUTH_DATABASE_URL` at it, and redeploy the API. Run `pnpm db:bootstrap` if the restored server lost the role passwords. Files are unaffected (they're in the bucket).
 
 ## Monitoring and alerts
 
@@ -45,9 +77,9 @@ The monitor emails the studio when no restore test has passed in 35 days.
 - jobs overdue by more than 15 minutes, or jobs that gave up after every retry;
 - 5 or more webhooks from one provider rejected in an hour (wrong signing secret, or forged events);
 - 5 or more server errors in an hour;
-- in production: no passed restore test in 35 days, or the legal links not set (daily).
+- in production: no passed restore test in 35 days, no successful B2 backup in 36 hours, or the legal links not set (daily).
 
-**System health** (Studio → System health) shows the same in one place: worker check-ins, jobs waiting, overdue, retrying and failed (kinds and errors only, never their content), rejected webhooks, server errors by route, alerts sent, the last restore test, which providers are connected, and the legal links.
+**System health** (Studio → System health) shows the same in one place: worker check-ins, jobs waiting, overdue, retrying and failed (kinds and errors only, never their content), rejected webhooks, server errors by route, alerts sent, the last restore test, the last B2 backup (and the last failed one), which providers are connected, and the legal links.
 
 Logs are Railway's: JSON lines from the API, with cookies and authorization headers removed.
 

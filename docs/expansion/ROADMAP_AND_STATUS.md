@@ -9,7 +9,8 @@ Statuses: Not Started, Awaiting Approval, In Progress, Implemented, Tested, Bloc
 - **Not done:** the keyboard check (now part 8 of Phase 10).
 - **Approved 2026-12-31:** the Phase 10 plan, with every recommendation in its section A.
 - **Done:** parts 0 and 1 merged (#10, #11). Staging created on Railway: project `proof-and-batter`, environment `staging`, Postgres 18 with daily backups, and services api, dashboard and portal with their settings (set on the services; Railway no longer reads `railway.json`) and the generated secrets. The first api deploy applied 16 migrations and loaded the staging seed, then stopped for want of the provider keys.
-- **Next task:** Erica adds the Resend, R2 and Stripe test keys in Railway (checklist steps 4, 6 and 7), then the custom domains (step 9). Claude: part 3 (B2 backups) meanwhile.
+- **In review:** part 3 (nightly encrypted backups to B2, restore from B2, the 36-hour backup alert), with migration 0017.
+- **Next task:** Erica adds the Resend, R2 and Stripe test keys in Railway (checklist steps 4, 6 and 7), then the custom domains (step 9). Once part 3 merges: the `backup` service and its variables, then the B2 drill together.
 
 ## Phase 9 status
 
@@ -74,7 +75,7 @@ Section 1's starting facts have changed:
 
 - `main` is already the default and protected (approved earlier).
 - The runbook is merged.
-- There are 16 migrations and 80 application tables (plus 6 auth tables).
+- There are 17 migrations and 80 application tables (plus 6 auth tables).
 
 ## Baseline (2026-12-28, `main` at `6e113fc`)
 

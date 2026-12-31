@@ -109,7 +109,9 @@ Steps 1 to 8 can be done now. Step 9, the first deploy, waits for part 1's pull 
    - Files: **Private**.
    - Default encryption: **Enable** (SSE-B2).
    - Object Lock: leave off.
-2. Bucket → **Lifecycle Settings** → **Keep prior versions for this number of days** → `30`.
+2. Bucket → **Lifecycle Settings** → **Use custom lifecycle rules**, and add two:
+   - File path `postgres/`: days till hide `30`, days till delete `1`. This keeps 30 nightly database copies.
+   - File path `files/`: days till hide empty, days till delete `30`. This keeps a deleted or replaced file for 30 days.
 3. **Application Keys** → **Add a New Application Key**:
    - Name: `pb-staging-backup-job`.
    - Allow access to: **`pb-staging-backups` only**.
@@ -192,7 +194,7 @@ Run that twice: once for `ENCRYPTION_KEYS` (put `k1:` in front of it), and once 
 
 Added later, when their parts merge:
 
-- **Part 3:** the backup job's variables. Its service gets the read-only R2 token, the `B2_*` values and `BACKUP_ENCRYPTION_KEY`.
+- **Part 3:** a fourth service, `backup`, built from `ops/backup/Dockerfile` with the settings in `ops/backup/railway.json` (a cron schedule, no public address). Its variables, listed in `docs/operations.md` under "Nightly copy to Backblaze B2", are the read-only R2 token, the `B2_*` values from step 5 and `BACKUP_ENCRYPTION_KEY`.
 - **Part 4:** `SENTRY_DSN` on all three services.
 - **Claude, if approved:** `ANTHROPIC_API_KEY` on api.
 
@@ -207,7 +209,7 @@ Added later, when their parts merge:
 
    Railway shows a DNS record for each, usually a CNAME and sometimes a TXT record. Paste what it shows into this conversation, and I'll write the exact Hostinger records for Claude in your chat to add.
 
-2. Deploy **api**. The log should end with `Applied 16 migration(s).` and the seed loading. Then deploy **dashboard** and **portal**.
+2. Deploy **api**. The log should end with `Applied 17 migration(s).` and the seed loading (staging, deployed before part 3, shows `applied 0017_phase10_backups.sql` on its next deploy). Then deploy **dashboard** and **portal**.
 3. In Postgres → **Data** → **Query**, run the first-admin SQL I give you (runbook step 6, with your email). Then sign in at `https://staging-app.theproofandbatter.com` and set up two-factor.
 
 **Check:** `https://staging-api.theproofandbatter.com/api/health/ready` says OK, you're signed in with two-factor, and System health shows the worker checking in.

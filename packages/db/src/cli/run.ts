@@ -1,5 +1,5 @@
 /**
- * Database commands. Usage: tsx src/cli/run.ts <bootstrap|migrate|seed|seed-staging|reset|setup|restore-drill|verify-restore>
+ * Database commands. Usage: tsx src/cli/run.ts <bootstrap|migrate|seed|seed-staging|reset|setup|restore-drill|verify-restore|backup|restore-from-b2>
  *   DATABASE_URL       administrator connection (migrations owner)
  *   APP_DB_PASSWORD    password for the app_user login role
  *   AUTH_DB_PASSWORD   password for the app_auth login role
@@ -10,6 +10,8 @@ import {
   recordRestoreTest,
   resetDatabase,
   restoreDrill,
+  restoreFromB2,
+  runBackup,
   seed,
   seedStaging,
   verifyRestore,
@@ -77,6 +79,24 @@ switch (command) {
     report(await restoreDrill(url, { keep: process.argv.includes("--keep"), log: console.log }));
     break;
   // Checks a copy restored some other way (e.g. from Railway's backups) against DATABASE_URL.
+  // The nightly B2 backup (Railway cron service). Exits 1 when it fails, after recording it.
+  case "backup": {
+    const r = await runBackup({ ...process.env, DATABASE_URL: url }, { log: console.log });
+    console.log(r.ok ? `Backup finished in ${r.seconds}s.` : "Backup FAILED.");
+    if (!r.ok) process.exit(1);
+    break;
+  }
+  // Restores the newest B2 dump (or --key=postgres/…) into the empty RESTORE_URL database and checks it.
+  case "restore-from-b2": {
+    const key = process.argv.find((a) => a.startsWith("--key="))?.slice(6);
+    const r = await restoreFromB2(
+      { ...process.env, DATABASE_URL: url, RESTORE_URL: need("RESTORE_URL") },
+      { key, log: console.log },
+    );
+    console.log(`Restored ${r.dumpKey}.`);
+    report(r);
+    break;
+  }
   case "verify-restore": {
     const restored = process.argv[3] ?? need("RESTORED_DATABASE_URL");
     const r = await verifyRestore(url, restored);
@@ -86,7 +106,7 @@ switch (command) {
   }
   default:
     console.error(
-      "Usage: run.ts <bootstrap|migrate|seed|reset|setup|restore-drill|verify-restore>",
+      "Usage: run.ts <bootstrap|migrate|seed|reset|setup|restore-drill|verify-restore|backup|restore-from-b2>",
     );
     process.exit(1);
 }
