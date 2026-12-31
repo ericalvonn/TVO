@@ -4,7 +4,7 @@ What to set up before the first client goes live, and what to do each month and 
 
 ## Backups
 
-**Daily backups.** Railway backs up Postgres volumes on a schedule. In the Railway project, open the Postgres service → Backups, and turn on **daily** backups (Railway's Pro plan) with at least 7 days kept.
+**Daily backups.** Railway backs up Postgres volumes on a schedule. In the Railway project, open the Postgres service → Backups, and turn on **daily** backups (Railway's Pro plan) with at least 7 days kept. (Railway's default daily schedule keeps 6 days; staging uses it. Set 7 or more for production.)
 
 **Nightly copy to Backblaze B2** (Phase 10), in addition to Railway's. A Railway cron service, `backup`, runs at 09:00 UTC (3 a.m. Central standard time, 4 a.m. daylight time). Its settings are recorded in `ops/backup/railway.json`, and it builds from `ops/backup/Dockerfile`. Each run:
 
@@ -15,16 +15,16 @@ What to set up before the first client goes live, and what to do each month and 
 
 The backup service's variables:
 
-| Variable                                   | Value                                                                   |
-| ------------------------------------------ | ----------------------------------------------------------------------- |
-| `DATABASE_URL`                             | `${{Postgres.DATABASE_URL}}` (the administrator connection)             |
-| `BACKUP_ENCRYPTION_KEY`                    | `openssl rand -base64 32`, kept in your password manager too            |
-| `B2_ENDPOINT`                              | The bucket's S3 endpoint, e.g. `https://s3.us-west-004.backblazeb2.com` |
-| `B2_REGION`                                | The region in that endpoint, e.g. `us-west-004`                         |
-| `B2_BUCKET`                                | e.g. `pb-staging-backups`                                               |
-| `B2_KEY_ID`, `B2_APPLICATION_KEY`          | The application key limited to that bucket                              |
-| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`    | The same as the api's                                                   |
-| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The R2 **read-only** token, not the api's                               |
+| Variable                                   | Value                                                                                                                                                                   |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                             | `${{Postgres.DATABASE_URL}}` (the administrator connection)                                                                                                             |
+| `BACKUP_ENCRYPTION_KEY`                    | `openssl rand -base64 32`, kept in your password manager too                                                                                                            |
+| `B2_ENDPOINT`                              | The bucket's S3 endpoint with `https://` in front, e.g. `https://s3.us-east-005.backblazeb2.com`                                                                        |
+| `B2_REGION`                                | The region in that endpoint, e.g. `us-west-004`                                                                                                                         |
+| `B2_BUCKET`                                | The bucket's exact name, capitals included (staging: `Proof-and-Batter`)                                                                                                |
+| `B2_KEY_ID`, `B2_APPLICATION_KEY`          | The application key limited to that bucket                                                                                                                              |
+| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`    | The same as the api's. The endpoint is `https://<account id>.r2.cloudflarestorage.com`, with no `.us.` or other location in it (the bucket is in R2's default location) |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The R2 **read-only** token, not the api's                                                                                                                               |
 
 Change `PG_MAJOR` in the Dockerfile when the database server's major version changes; the job refuses tools newer than the server.
 
@@ -39,6 +39,8 @@ Change `PG_MAJOR` in the Dockerfile when the database server's major version cha
    It runs `pg_dump`, restores the copy into a scratch database, and checks it against the live one: the same migrations and database functions, every table present with at least as many rows, row security still on and forced with the same policies on every table, and, as `app_user`, a member of one organization seeing nothing of another's. Then it drops the copy. Add `--keep` to look at the copy afterwards. Run it from a machine with the Postgres client tools of the **same major version as the database** (a newer `pg_dump` writes settings an older server refuses); it finds `/usr/lib/postgresql/<version>/bin` itself, or set `PG_BIN` to their folder.
 
 2. **Full drill** (Railway's own backup, which is what you'd use after a real loss): in Railway, restore the latest backup into a **new** Postgres service (never over the live one), then run
+
+   > **Not yet possible as written (found 2026-12-31).** Railway restores a plain volume backup only over the database it came from: "`backup restore` overwrites the current data". Restoring into a new service needs Railway's point-in-time recovery (`railway postgres pitr restore --new-service-name …`), which is off on staging. Until Erica decides between turning that on and another approach, drill 3 is the drill that restores into a new service. Never run `backup restore` on the live database as a drill.
 
    ```bash
    DATABASE_URL=<live admin URL> pnpm --filter @pb/db verify-restore <restored admin URL>
