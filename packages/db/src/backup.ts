@@ -87,9 +87,20 @@ export interface BackupEnv {
 }
 
 function need(env: Record<string, string | undefined>, name: string): string {
-  const v = env[name];
+  // Trimmed: values pasted into Railway often bring a line break with them.
+  const v = env[name]?.trim();
   if (!v) throw new Error(`${name} is not set.`);
+  if (/\s/.test(v)) throw new Error(`${name} has a space or line break in it.`);
   return v;
+}
+
+/** Keeps request signatures and credentials out of logs and System health,
+ * whatever a library puts in its error message. */
+export function scrub(message: string): string {
+  return message
+    .replace(/AWS4-HMAC-SHA256[^"\n]*/g, "[signature removed]")
+    .replace(/Credential=[^\s,"]*/g, "Credential=[removed]")
+    .replace(/(postgres(?:ql)?:\/\/[^:/\s]+:)[^@\s]+@/g, "$1[removed]@");
 }
 
 /** The B2 bucket (S3-compatible API) the backups go to. */
@@ -228,7 +239,7 @@ export async function runBackup(
     log(`Files: ${m.total} in R2, ${m.copied} copied, ${m.removed} removed from the copy.`);
     report.ok = true;
   } catch (e) {
-    report.error = (e instanceof Error ? e.message : String(e)).slice(0, 500);
+    report.error = scrub(e instanceof Error ? e.message : String(e)).slice(0, 500);
     log(`Backup failed: ${report.error}`);
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -236,7 +247,7 @@ export async function runBackup(
   }
   await record(env.DATABASE_URL, report.ok ? "backup_completed" : "backup_failed", report).catch(
     (e: unknown) =>
-      log(`Couldn't record the result: ${e instanceof Error ? e.message : String(e)}`),
+      log(`Couldn't record the result: ${scrub(e instanceof Error ? e.message : String(e))}`),
   );
   return report;
 }

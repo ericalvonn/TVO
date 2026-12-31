@@ -246,4 +246,19 @@ describe("S3Bucket (the backup job's whole-bucket client)", () => {
     await expect(b.get("/x")).rejects.toThrow(/Unsafe object key/);
     expect(() => new S3Bucket({ ...cfg, endpoint: "http://s3.example.test" })).toThrow(/https/);
   });
+  it("refuses a key with a space or line break before signing", async () => {
+    const bucket = new S3Bucket(
+      {
+        endpoint: "https://s3.example.com",
+        region: "us-east-1",
+        bucket: "b",
+        accessKeyId: "AKIDEXAMPLE\n",
+        secretAccessKey: "secret",
+      },
+      (async () => new Response(null)) as unknown as typeof fetch,
+    );
+    await expect(bucket.get("k")).rejects.toThrow(
+      "The access key ID or secret has a space or line break in it.",
+    );
+  });
 });
