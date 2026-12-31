@@ -467,3 +467,15 @@ Approved by Erica on 2026-12-27, with answers to four questions: blocks of human
   - **Follow-up:** Phase 11 then lands after clients are on their plans. Its plan must say what happens to a client when a feature leaves their plan, for example keeping it until they change plans, or advance notice.
 - **On hold:** no staging or Phase 10 work until Erica says her accounts for staging on Railway are ready.
 - **Still open:** credit reporting (whether D&B and Experian accept reporting only for organizations that consent).
+
+### 2026-12-31 — Phase 10 go-ahead: domain, providers and legal pages
+
+- **The domain is `theproofandbatter.com`.** Proof & Batter doesn't own `proofandbatter.com`. The marketing site is live at https://theproofandbatter.com on Hostinger, and `proofandbatterco.com` (at Porkbun) forwards to it. The repository's three uses of `proofandbatter.com`, all in `docs/railway.md`, now use `theproofandbatter.com`. The `@proofandbatter` ending of calendar invite IDs isn't a domain and stays, so invites already sent keep updating.
+- **Production addresses:** `app.theproofandbatter.com` (dashboard) and `portal.theproofandbatter.com` (portal). DNS for the domain is at Hostinger, not Cloudflare. Claude lists the exact records Railway asks for, and Erica's chat assistant adds them at Hostinger.
+- **Database:** Railway Postgres, as built. Supabase isn't used by this platform.
+- **File storage:** Cloudflare R2 (`STORAGE_PROVIDER=s3`). One private bucket for staging, and a separate one for production later.
+- **Independent backups:** Backblaze B2. A nightly job copies an encrypted Postgres dump and the R2 files to a B2 bucket, encrypted at rest, kept 30 days, using a key limited to that bucket. This is in addition to Railway's daily backups. The restore drill restores staging from the B2 copy as well as from Railway's backup.
+- **Email:** Resend is verified for `theproofandbatter.com` (DKIM, and the return-path records on the `send` subdomain, passing). Platform email sends from an address on this domain. Replies go to `info@theproofandbatter.com`, a Hostinger mailbox. Erica creates a separate staging Resend key with sending access only, and puts it in Railway herself.
+- **Legal pages are live:** https://theproofandbatter.com/privacy and https://theproofandbatter.com/terms, for `PRIVACY_URL` and `TERMS_URL` (launch blocker 7). The legal name is The Village Oasis LLC, doing business as Proof & Batter, at 13211 Arbor Villa Ln., Houston, TX 77044.
+- **Accounts ready:** Railway, Cloudflare (R2), Backblaze B2, Stripe (test mode), Resend, GitHub and Google Workspace.
+- **Phase 10 is off hold.** The plan is in `docs/expansion/PHASE_10_PLAN.md`, awaiting approval; no code changes until it is approved.
