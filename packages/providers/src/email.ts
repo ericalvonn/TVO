@@ -74,3 +74,43 @@ export class ConsoleEmailProvider implements EmailProvider {
     return { id };
   }
 }
+
+/**
+ * Staging only: sends to addresses on the allowed domains and drops the rest,
+ * so fictional seed addresses never reach the real provider (bounces would hurt
+ * the sending domain's reputation). A dropped message is logged without its
+ * recipient or content.
+ */
+export class StagingEmailFilter implements EmailProvider {
+  readonly name: string;
+  private n = 0;
+  private readonly domains: string[];
+  constructor(
+    private readonly inner: EmailProvider,
+    domains: string[],
+    private readonly log: (line: string) => void = console.log,
+  ) {
+    this.name = inner.name;
+    this.domains = domains.map((d) => d.trim().toLowerCase().replace(/^@/, "")).filter(Boolean);
+    if (!this.domains.length)
+      throw new Error("The staging email filter needs at least one domain.");
+    if (inner.fetchReceived) this.fetchReceived = (id) => inner.fetchReceived!(id);
+  }
+  fetchReceived?: (id: string) => Promise<ReceivedEmail | null>;
+  allows(address: string): boolean {
+    const m = /<([^>]+)>\s*$/.exec(address);
+    const bare = (m ? m[1]! : address).trim().toLowerCase();
+    const at = bare.lastIndexOf("@");
+    return at > 0 && this.domains.includes(bare.slice(at + 1));
+  }
+  async send(message: EmailMessage) {
+    if (this.allows(message.to)) return this.inner.send(message);
+    const id = `staging_dropped_${++this.n}`;
+    this.log(
+      `[staging] email not sent (${id}): recipient isn't on ${this.domains.join(", ")}${
+        message.tags?.kind ? `, kind=${message.tags.kind}` : ""
+      }`,
+    );
+    return { id };
+  }
+}

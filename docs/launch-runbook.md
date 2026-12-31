@@ -12,6 +12,26 @@ Each step ends with **Check:** something you can see. Don't go on until it's tru
 
 ---
 
+## Staging first
+
+Do every step below first in a Railway environment named `staging`, with test-mode keys, before production. The full staging checklist, with every click, is section B of `docs/expansion/PHASE_10_PLAN.md`. Staging differs from production in these ways:
+
+- **Addresses:** `staging-app.`, `staging-portal.` and `staging-api.theproofandbatter.com`. Production uses `app.`, `portal.` and `api.`.
+- **`PB_ENVIRONMENT=staging`** on the api service. Production never has it. With it:
+  - **Seed data loads once.** The first deploy loads the fictional seed into the empty database; later deploys skip it, so test changes are kept. If the database holds organizations but none from the seed, the deploy stops instead.
+  - **Email reaches only `theproofandbatter.com` addresses.** Everything else, including every seed address, is logged as "not sent". Set `STAGING_EMAIL_DOMAINS` to change the list.
+- **Your studio admin address (step 6) must be on `theproofandbatter.com`**, for example `info@`, or the sign-in link is never sent.
+- **To sign in as a seed owner or member,** point two seed people at the forwarders `staging-owner@` and `staging-member@theproofandbatter.com` (Postgres → Data → Query):
+
+  ```sql
+  UPDATE users SET email = 'staging-owner@theproofandbatter.com' WHERE email = 'olivia.owner@northside.example.org';
+  UPDATE users SET email = 'staging-member@theproofandbatter.com' WHERE email = 'maria.member@northside.example.org';
+  ```
+
+  Olivia (Northside's owner) then sets up two-factor on first sign-in, like you.
+
+---
+
 ## 0. Before you start
 
 Have these ready:
@@ -103,8 +123,9 @@ Each service's key goes only into Railway's variables, never into a file or a me
 2. Turn on Connect (Standard accounts).
 3. Copy the **test** secret key (it starts `sk_test_`) → `STRIPE_SECRET_KEY`.
 4. Add two webhook endpoints, both to `https://api.<your domain>/api/webhooks/payments`:
-   - **Your account:** `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `invoice.paid`, `customer.subscription.deleted`, `charge.refunded`.
-   - **Connected accounts:** the same events, plus `account.updated`.
+   - **Your account:** `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `invoice.paid`, `customer.subscription.deleted`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed`.
+   - **Connected accounts:** the same events, plus `account.updated` and `account.application.deauthorized`.
+   - The dispute and disconnect events are handled from Phase 10 part 5 (Stripe Connect). Until then the API ignores them, so adding them early is safe.
 5. `STRIPE_WEBHOOK_SECRET` is the two signing secrets, platform first, joined by a comma.
 
 **Optional: only if you'll use them now**
@@ -151,8 +172,8 @@ Each service's key goes only into Railway's variables, never into a file or a me
 
 ## 5. First deploy (this runs the production migrations)
 
-1. Deploy **api**. Its pre-deploy step creates the database roles and applies all 15 migrations, each in its own transaction. Seed data is never loaded in production.
-2. Watch the deploy log. You should see `applied 0001_…` through `applied 0015_…`, then `Applied 15 migration(s).`
+1. Deploy **api**. Its pre-deploy step creates the database roles and applies all 16 migrations, each in its own transaction. Seed data is never loaded in production (on staging, see "Staging" below).
+2. Watch the deploy log. You should see `applied 0001_…` through `applied 0016_…`, then `Applied 16 migration(s).` and `Not a staging environment: seed skipped.`
 3. Deploy **dashboard** and **portal**.
 
 **Check:** `https://api.<domain>/api/health` answers, and `https://api.<domain>/api/health/ready` answers OK (if it names a problem, fix that before going on).

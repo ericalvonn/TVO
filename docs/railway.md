@@ -52,7 +52,7 @@ Keep every secret in Railway variables. Never commit them.
 
 ## 4. What happens on deploy
 
-The api's pre-deploy step runs `pnpm db:bootstrap && pnpm db:migrate`. That creates the database roles if needed, sets their passwords, and applies new migrations. Seed data is never loaded in production: the seed command refuses to run there.
+The api's pre-deploy step runs `pnpm db:bootstrap && pnpm db:migrate && pnpm db:seed-staging`. That creates the database roles if needed, sets their passwords, and applies new migrations. Seed data is never loaded in production: the seed command refuses to run there, and the last step does nothing. The one exception is a staging environment with `PB_ENVIRONMENT=staging`: it loads the fictional seed once, into an empty database (see "Staging first" in `docs/launch-runbook.md`).
 
 ## 5. First studio admin
 

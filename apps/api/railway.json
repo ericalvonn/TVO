@@ -12,7 +12,7 @@
     ]
   },
   "deploy": {
-    "preDeployCommand": ["pnpm db:bootstrap && pnpm db:migrate"],
+    "preDeployCommand": ["pnpm db:bootstrap && pnpm db:migrate && pnpm db:seed-staging"],
     "startCommand": "pnpm --filter @pb/api start",
     "healthcheckPath": "/api/health",
     "restartPolicyType": "ON_FAILURE"

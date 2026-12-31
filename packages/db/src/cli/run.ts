@@ -1,5 +1,5 @@
 /**
- * Database commands. Usage: tsx src/cli/run.ts <bootstrap|migrate|seed|reset|setup|restore-drill|verify-restore>
+ * Database commands. Usage: tsx src/cli/run.ts <bootstrap|migrate|seed|seed-staging|reset|setup|restore-drill|verify-restore>
  *   DATABASE_URL       administrator connection (migrations owner)
  *   APP_DB_PASSWORD    password for the app_user login role
  *   AUTH_DB_PASSWORD   password for the app_auth login role
@@ -11,6 +11,7 @@ import {
   resetDatabase,
   restoreDrill,
   seed,
+  seedStaging,
   verifyRestore,
   type RestoreReport,
 } from "../index.js";
@@ -55,6 +56,10 @@ switch (command) {
   case "seed":
     await seed(url);
     console.log("Seed data loaded.");
+    break;
+  // Railway's pre-deploy step: loads the seed once on staging, does nothing elsewhere.
+  case "seed-staging":
+    await seedStaging(url, console.log);
     break;
   case "reset":
     await resetDatabase(url);
