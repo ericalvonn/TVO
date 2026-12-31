@@ -261,4 +261,24 @@ describe("S3Bucket (the backup job's whole-bucket client)", () => {
       "The access key ID or secret has a space or line break in it.",
     );
   });
+  it("names S3's own error code when a bucket refuses, and nothing else from the body", async () => {
+    const bucket = new S3Bucket(
+      {
+        endpoint: "https://s3.us-east-005.backblazeb2.com",
+        region: "us-east-005",
+        bucket: "pb-staging-backups",
+        accessKeyId: "005exampleKeyId",
+        secretAccessKey: "exampleSecret",
+      },
+      (async () =>
+        new Response(
+          '<?xml version="1.0"?><Error><Code>NoSuchBucket</Code><Message>Bucket name not found: 005exampleKeyId</Message></Error>',
+          { status: 404 },
+        )) as unknown as typeof fetch,
+    );
+    const err = await bucket.put("postgres/a.dump.enc", new Uint8Array([1])).catch((e: Error) => e);
+    expect((err as Error).message).toBe(
+      "pb-staging-backups refused the upload (404 NoSuchBucket).",
+    );
+  });
 });
