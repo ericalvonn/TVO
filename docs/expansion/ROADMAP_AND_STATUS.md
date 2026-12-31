@@ -2,13 +2,14 @@
 
 Statuses: Not Started, Awaiting Approval, In Progress, Implemented, Tested, Blocked, Approved, Merged, Deployed. Code written is not done; code complete, staging-ready and production-ready are separate.
 
-## Where work stopped (2026-12-31, Phase 10 plan written)
+## Where work stopped (2026-12-31, staging created on Railway)
 
 - **Merged:** Phase 9 (#6), its accessibility fixes (#7), the decisions (#8) and date-dependent test fixes (#9). Nothing is deployed to Railway.
 - **Decided 2026-12-31:** the domain is `theproofandbatter.com`; R2 for files; Backblaze B2 for independent backups; Resend verified on the domain; the legal pages are live (see `DECISIONS.md`).
 - **Not done:** the keyboard check (now part 8 of Phase 10).
 - **Approved 2026-12-31:** the Phase 10 plan, with every recommendation in its section A.
-- **Next task:** part 1 (staging support), on its own branch and pull request. Erica works through the plan's checklist (section B) meanwhile.
+- **Done:** parts 0 and 1 merged (#10, #11). Staging created on Railway: project `proof-and-batter`, environment `staging`, Postgres 18 with daily backups, and services api, dashboard and portal with their settings (set on the services; Railway no longer reads `railway.json`) and the generated secrets. The first api deploy applied 16 migrations and loaded the staging seed, then stopped for want of the provider keys.
+- **Next task:** Erica adds the Resend, R2 and Stripe test keys in Railway (checklist steps 4, 6 and 7), then the custom domains (step 9). Claude: part 3 (B2 backups) meanwhile.
 
 ## Phase 9 status
 
