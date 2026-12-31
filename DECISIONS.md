@@ -479,3 +479,19 @@ Approved by Erica on 2026-12-27, with answers to four questions: blocks of human
 - **Legal pages are live:** https://theproofandbatter.com/privacy and https://theproofandbatter.com/terms, for `PRIVACY_URL` and `TERMS_URL` (launch blocker 7). The legal name is The Village Oasis LLC, doing business as Proof & Batter, at 13211 Arbor Villa Ln., Houston, TX 77044.
 - **Accounts ready:** Railway, Cloudflare (R2), Backblaze B2, Stripe (test mode), Resend, GitHub and Google Workspace.
 - **Phase 10 is off hold.** The plan is in `docs/expansion/PHASE_10_PLAN.md`, awaiting approval; no code changes until it is approved.
+
+### 2026-12-31 — Phase 10 plan approved
+
+Approved by Erica ("Approved, Phase 10 plan with your recommendations"), with every recommendation in section A of `docs/expansion/PHASE_10_PLAN.md`:
+
+- **Seed on staging:** a staging marker, `PB_ENVIRONMENT=staging`, lets the seed run. It runs only on a database that holds no organization the seed didn't create; production never has the marker.
+- **Staging email** goes only to `theproofandbatter.com` addresses.
+- **Platform email sends from** `Proof & Batter <info@theproofandbatter.com>`.
+- **Staging addresses:** `staging-app.`, `staging-portal.` and `staging-api.theproofandbatter.com`.
+- **Claude:** an Anthropic Console key with a $20 monthly spend limit, using Erica's existing Console credit if there is any.
+- **New free accounts:** Sentry (Developer plan) and UptimeRobot.
+- **Railway:** the Pro plan, about $20 a month.
+- **Branded domains:** Railway custom domains, up to 20 per service.
+- **R2 file history:** covered by the nightly B2 copy, since R2 has no versioning.
+
+Approving the plan doesn't approve any merge, production deploy or live payments.

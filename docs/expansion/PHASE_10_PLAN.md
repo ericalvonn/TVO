@@ -1,6 +1,6 @@
 # Phase 10 plan: staging on Railway
 
-**Status:** Awaiting Approval (written 2026-12-31). No code changes until Erica approves it.
+**Status:** Approved by Erica on 2026-12-31 ("Approved, Phase 10 plan with your recommendations"), including every recommendation in section A.
 
 Phase 10 puts the platform on a staging copy at Railway, proves every outside service in test mode, adds independent backups and error tracking, and finishes three features: Stripe Connect (5.18), branded portal domains (5.17) and the keyboard check. Launch is after Phase 10 (`DECISIONS.md`, 2026-12-28).
 
