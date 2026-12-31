@@ -297,6 +297,15 @@ const xmlText = (s: string) =>
  * Unlike S3StorageProvider, keys aren't limited to one organization, and
  * objects can be large (up to 5 GB, one request each).
  */
+/** "<bucket> refused the upload (404 NoSuchBucket)": S3's own error code says
+ * what is wrong (wrong bucket, wrong key, no permission). The code is a fixed
+ * word from the S3 API, never a credential; the rest of the body isn't kept. */
+async function refusal(res: Response, what: string): Promise<string> {
+  const body = await res.text().catch(() => "");
+  const code = /<Code>([A-Za-z]{1,64})<\/Code>/.exec(body)?.[1];
+  return `${what} (${res.status}${code ? ` ${code}` : ""}).`;
+}
+
 export class S3Bucket {
   private readonly base: URL;
   constructor(
@@ -343,7 +352,10 @@ export class S3Bucket {
       if (token) query["continuation-token"] = token;
       const res = await this.request("GET", "", { query });
       if (!res.ok)
-        throw new StorageError(res.status, `${this.c.bucket} refused the listing (${res.status}).`);
+        throw new StorageError(
+          res.status,
+          await refusal(res, `${this.c.bucket} refused the listing`),
+        );
       const xml = await res.text();
       for (const m of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
         const part = m[1]!;
@@ -366,7 +378,10 @@ export class S3Bucket {
     const res = await this.request("GET", key);
     if (res.status === 404) return null;
     if (!res.ok)
-      throw new StorageError(res.status, `${this.c.bucket} refused the download (${res.status}).`);
+      throw new StorageError(
+        res.status,
+        await refusal(res, `${this.c.bucket} refused the download`),
+      );
     return new Uint8Array(await res.arrayBuffer());
   }
 
@@ -374,12 +389,12 @@ export class S3Bucket {
     if (body.byteLength > 5 * 1024 ** 3) throw new Error("Objects are limited to 5 GB.");
     const res = await this.request("PUT", key, { body, headers: { "content-type": contentType } });
     if (!res.ok)
-      throw new StorageError(res.status, `${this.c.bucket} refused the upload (${res.status}).`);
+      throw new StorageError(res.status, await refusal(res, `${this.c.bucket} refused the upload`));
   }
 
   async delete(key: string) {
     const res = await this.request("DELETE", key);
     if (!res.ok && res.status !== 404)
-      throw new StorageError(res.status, `${this.c.bucket} refused the delete (${res.status}).`);
+      throw new StorageError(res.status, await refusal(res, `${this.c.bucket} refused the delete`));
   }
 }
