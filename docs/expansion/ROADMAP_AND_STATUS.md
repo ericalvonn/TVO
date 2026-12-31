@@ -2,13 +2,13 @@
 
 Statuses: Not Started, Awaiting Approval, In Progress, Implemented, Tested, Blocked, Approved, Merged, Deployed. Code written is not done; code complete, staging-ready and production-ready are separate.
 
-## Where work stopped (2026-12-28, Phase 9 merged)
+## Where work stopped (2026-12-31, Phase 10 plan written)
 
-- **Merged:** Phase 9 (pull request #6) and its accessibility fixes (#7). Railway did not deploy them; production has none of #4 to #7.
-- **Decided today:** see `DECISIONS.md`, "Answers to the audit's decisions": ACTS is separate, branded domains are Foundation and up, plan moves are Phase 11 work, and launch is after Phase 10.
-- **Not done:** the keyboard check wasn't re-run.
-- **On hold:** Phase 10 (staging). Erica is setting up the accounts for staging on Railway; nothing is staged until she says they're ready.
-- **Next task:** when Erica is ready, write the Phase 10 plan for her approval.
+- **Merged:** Phase 9 (#6), its accessibility fixes (#7), the decisions (#8) and date-dependent test fixes (#9). Nothing is deployed to Railway.
+- **Decided 2026-12-31:** the domain is `theproofandbatter.com`; R2 for files; Backblaze B2 for independent backups; Resend verified on the domain; the legal pages are live (see `DECISIONS.md`).
+- **Not done:** the keyboard check (now part 8 of Phase 10).
+- **Approved 2026-12-31:** the Phase 10 plan, with every recommendation in its section A.
+- **Next task:** part 1 (staging support), on its own branch and pull request. Erica works through the plan's checklist (section B) meanwhile.
 
 ## Phase 9 status
 
@@ -36,32 +36,36 @@ Neither touches data or permissions. A third observation is not a bug: receipts 
 
 Kept current; nothing here is done until it is checked off.
 
-| #   | Blocker                                                                           | Who                         | Status                         |
-| --- | --------------------------------------------------------------------------------- | --------------------------- | ------------------------------ |
-| 1   | Railway staging: project, database, three services, variables (runbook steps 1–5) | Erica, then Claude verifies | Not Started                    |
-| 2   | Resend domain verified and a sign-in link received in staging                     | Erica                       | Not Started                    |
-| 3   | Storage bucket: one upload and download in staging                                | Erica                       | Not Started                    |
-| 4   | Stripe test mode: one payment, refund and both webhooks in staging                | Erica                       | Not Started                    |
-| 5   | Stripe Connect disputes and partial refunds handled (5.18)                        | Claude, Phase 10            | Not Started                    |
-| 6   | Restore drill on staging                                                          | Claude, Phase 10            | Not Started                    |
-| 7   | Privacy policy and terms URLs set (the monitor alerts daily until then)           | Erica                       | Not Started                    |
-| 8   | First studio admin with two-factor (runbook step 6)                               | Erica                       | Not Started                    |
-| 9   | Screen reader pass with a person (launch checklist)                               | Erica                       | Not Started                    |
-| 10  | The two Phase 9 accessibility bugs fixed                                          | Claude                      | Done (pull request #7, merged) |
-| 11  | Phase 10 complete (launch is after Phase 10; 11–19 ship as updates)               | Claude, then Erica approves | On hold (Erica's accounts)     |
-| 12  | Live payments turned on (a separate approval)                                     | Erica                       | Not Started                    |
+| #   | Blocker                                                                           | Who                         | Status                                                |
+| --- | --------------------------------------------------------------------------------- | --------------------------- | ----------------------------------------------------- |
+| 1   | Railway staging: project, database, three services, variables (runbook steps 1–5) | Erica, then Claude verifies | Not Started                                           |
+| 2   | Resend domain verified and a sign-in link received in staging                     | Erica                       | Not Started                                           |
+| 3   | Storage bucket: one upload and download in staging                                | Erica                       | Not Started                                           |
+| 4   | Stripe test mode: one payment, refund and both webhooks in staging                | Erica                       | Not Started                                           |
+| 5   | Stripe Connect disputes and partial refunds handled (5.18)                        | Claude, Phase 10            | Not Started                                           |
+| 6   | Restore drill on staging                                                          | Claude, Phase 10            | Not Started                                           |
+| 7   | Privacy policy and terms URLs set (the monitor alerts daily until then)           | Erica                       | Pages live; URLs go into Railway at staging (plan B8) |
+| 8   | First studio admin with two-factor (runbook step 6)                               | Erica                       | Not Started                                           |
+| 9   | Screen reader pass with a person (launch checklist)                               | Erica                       | Not Started                                           |
+| 10  | The two Phase 9 accessibility bugs fixed                                          | Claude                      | Done (pull request #7, merged)                        |
+| 11  | Phase 10 complete (launch is after Phase 10; 11–19 ship as updates)               | Claude, then Erica approves | On hold (Erica's accounts)                            |
+| 12  | Live payments turned on (a separate approval)                                     | Erica                       | Not Started                                           |
 
 ## Repository and branch status
 
-| Branch                              | State                                        | Contents                                                                                                  | Recommendation                                                                                                       |
-| ----------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `main`                              | Default, protected; `6e113fc`                | Phases 0–8 (#2), runbook (#3), pricing update (#4), runbook fix (#5)                                      | Baseline for all expansion work                                                                                      |
-| `claude/website-development-ad9ip8` | Fully merged into `main` (5 behind)          | Old default branch                                                                                        | Delete (needs approval)                                                                                              |
-| `claude/pricing-2026-12`            | Fully merged (#4)                            | Pricing update                                                                                            | Delete (needs approval)                                                                                              |
-| `claude/inspiring-mayer-328hsl`     | This session's branch                        | These tracking documents                                                                                  | Open a PR for the docs when Erica asks                                                                               |
-| `claude/eager-einstein-w9acx3`      | 1 ahead, 5 behind; **conflicts with `main`** | A second fix for the booking time-zone test, from a separate session; the fix in `main` already covers it | Delete (needs approval); don't merge                                                                                 |
-| `ericalvonn-patch-1`                | 1 ahead, 30 behind; merges cleanly           | `.claude/skills/my-skill/SKILL.md` containing one blank line                                              | Don't merge; delete if unused (Erica's call)                                                                         |
-| `ericalvonn-stunning-telegram`      | 2 ahead, 30 behind; merges cleanly           | An `agents-md` skill (SKILL.md, SPEC.md, SOURCES.md) under `.github/skills/`                              | Don't merge. Claude Code reads skills from `.claude/skills/`, so if Erica wants it used, move it there in its own PR |
+Checked 2026-12-31. No branch is deleted or merged without Erica's word.
+
+| Branch                                                         | State                                                 | Recommendation                    |
+| -------------------------------------------------------------- | ----------------------------------------------------- | --------------------------------- |
+| `main`                                                         | Default, protected; `5e212c1`                         | Baseline for all expansion work   |
+| `claude/inspiring-mayer-328hsl`                                | This session's branch                                 | The Phase 10 plan's pull request  |
+| `claude/a11y-fixes-phase9`                                     | Merged (#7)                                           | Delete (needs approval)           |
+| `claude/pricing-2026-12`                                       | Merged (#4)                                           | Delete (needs approval)           |
+| `claude/website-development-ad9ip8`                            | Fully in `main`                                       | Delete (needs approval)           |
+| `claude/eager-einstein-w9acx3`                                 | Its fix is already in `main`; conflicts               | Keep, as Erica decided 2026-12-28 |
+| `claude/busy-hamilton-hgwn94`, `claude/focused-goodall-l4mgjz` | From other sessions (one made #9)                     | Not looked at; needs approval     |
+| `ericalvonn-patch-1`                                           | Deletion approved; this session can't delete branches | Erica deletes it on GitHub        |
+| `ericalvonn-stunning-telegram`                                 | Erica's open PR #1                                    | Erica's call                      |
 
 The brief said these two branches hold the ACTS site build; they don't. The ACTS site (`sites/acts`) is already in `main`, from commit `a727e5f`.
 
@@ -122,19 +126,19 @@ The order follows the brief, with these changes:
 
 Estimates are working days of build time for one developer (me). They exclude review time and the outside steps Erica must take.
 
-| Phase | Work                                                                                                                                                                                                                                                                                  | Depends on                  | Estimate   | Status                               |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | ---------- | ------------------------------------ |
-| 9     | Audit follow-through and regression base: end-to-end harness for existing flows, setup fixes, security and accessibility re-runs, provider readiness list                                                                                                                             | —                           | 4–6 days   | Merged (#6)                          |
-| 10    | Staging on Railway; live test-mode checks of email, storage, Stripe, texting, calendars, Claude; restore drill on staging; Sentry and uptime; Stripe Connect completion (5.18: disputes, partial refunds, offboarding); branded domains (5.17); **start bureau applications (Erica)** | 9; Erica's accounts and DNS | 7–10 days  | Not Started                          |
-| 11    | Pricing support: price effective dates, plan mapping data, replacement-value analysis, Tool Savings (5.10), cost tracking and profitability (5.11), package builder widget (5.14, proposal step waits for 16), recommendations from existing signals (5.15), offboarding (5.16)       | 9                           | 10–14 days | Not Started                          |
-| 12    | Studio assistant role and assignments; Operating Profile fill-everywhere (5.2); usage ledger and metering; DVA/DEA features (5.3); human assistant work queue (5.3a); usage-based recommendations (5.15 finish)                                                                       | 11                          | 20–28 days | Not Started                          |
-| 13    | Shared metric functions; Proof Room complete (5.1: evidence kinds, readiness score, opportunities, obligations and results)                                                                                                                                                           | 12                          | 10–14 days | Not Started                          |
-| 14    | Brand Vault and proofing (5.4); merchandise as a pipeline (5.8)                                                                                                                                                                                                                       | 9                           | 6–9 days   | Not Started                          |
-| 15    | Website Management Center (5.5)                                                                                                                                                                                                                                                       | 10, 14                      | 8–12 days  | Not Started                          |
-| 16    | Projects (on items and tasks), SOPs, documents and e-signature (5.6); KPIs and compliance (5.7); proposals for 5.14                                                                                                                                                                   | 13                          | 12–16 days | Not Started                          |
-| 17    | Nonprofit operations (5.9)                                                                                                                                                                                                                                                            | 13, 16                      | 8–12 days  | Not Started                          |
-| 18    | Financial visibility and QuickBooks (5.13); referrals (5.12)                                                                                                                                                                                                                          | 11                          | 7–10 days  | Not Started                          |
-| 19    | Automation engine (5.19); credit reporting with send off (5.20)                                                                                                                                                                                                                       | 12, 16                      | 10–14 days | Not Started (5.20 send step Blocked) |
+| Phase | Work                                                                                                                                                                                                                                                                                  | Depends on                  | Estimate   | Status                                                                        |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | ---------- | ----------------------------------------------------------------------------- |
+| 9     | Audit follow-through and regression base: end-to-end harness for existing flows, setup fixes, security and accessibility re-runs, provider readiness list                                                                                                                             | —                           | 4–6 days   | Merged (#6)                                                                   |
+| 10    | Staging on Railway; live test-mode checks of email, storage, Stripe, texting, calendars, Claude; restore drill on staging; Sentry and uptime; Stripe Connect completion (5.18: disputes, partial refunds, offboarding); branded domains (5.17); **start bureau applications (Erica)** | 9; Erica's accounts and DNS | 7–10 days  | Approved 2026-12-31; In Progress (plan: `PHASE_10_PLAN.md`, about 11–14 days) |
+| 11    | Pricing support: price effective dates, plan mapping data, replacement-value analysis, Tool Savings (5.10), cost tracking and profitability (5.11), package builder widget (5.14, proposal step waits for 16), recommendations from existing signals (5.15), offboarding (5.16)       | 9                           | 10–14 days | Not Started                                                                   |
+| 12    | Studio assistant role and assignments; Operating Profile fill-everywhere (5.2); usage ledger and metering; DVA/DEA features (5.3); human assistant work queue (5.3a); usage-based recommendations (5.15 finish)                                                                       | 11                          | 20–28 days | Not Started                                                                   |
+| 13    | Shared metric functions; Proof Room complete (5.1: evidence kinds, readiness score, opportunities, obligations and results)                                                                                                                                                           | 12                          | 10–14 days | Not Started                                                                   |
+| 14    | Brand Vault and proofing (5.4); merchandise as a pipeline (5.8)                                                                                                                                                                                                                       | 9                           | 6–9 days   | Not Started                                                                   |
+| 15    | Website Management Center (5.5)                                                                                                                                                                                                                                                       | 10, 14                      | 8–12 days  | Not Started                                                                   |
+| 16    | Projects (on items and tasks), SOPs, documents and e-signature (5.6); KPIs and compliance (5.7); proposals for 5.14                                                                                                                                                                   | 13                          | 12–16 days | Not Started                                                                   |
+| 17    | Nonprofit operations (5.9)                                                                                                                                                                                                                                                            | 13, 16                      | 8–12 days  | Not Started                                                                   |
+| 18    | Financial visibility and QuickBooks (5.13); referrals (5.12)                                                                                                                                                                                                                          | 11                          | 7–10 days  | Not Started                                                                   |
+| 19    | Automation engine (5.19); credit reporting with send off (5.20)                                                                                                                                                                                                                       | 12, 16                      | 10–14 days | Not Started (5.20 send step Blocked)                                          |
 
 **Total:** about 102–145 working days of build time.
 
