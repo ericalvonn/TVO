@@ -74,7 +74,7 @@ Steps 1 to 8 can be done now. Step 9, the first deploy, waits for part 1's pull 
 1. **+ New** → **GitHub Repo** → `ericalvonn/TVO`. Do this three times, renaming the services `api`, `dashboard` and `portal`.
 2. For each, open **Settings**:
    - **Source:** branch `main`. Root directory: leave it empty.
-   - **Config as code:** `apps/api/railway.json`, `apps/dashboard/railway.json` and `apps/portal/railway.json` respectively.
+   - **Settings:** copied from `apps/api/railway.json`, `apps/dashboard/railway.json` and `apps/portal/railway.json` respectively, because Railway stopped reading those files on 2026-12-01 (done for staging on 2026-12-31 through the Railway CLI, with `PORT` 4000, 3000 and 3001).
 3. If Railway starts a deploy on its own, cancel it. It fails without variables, which is harmless.
 
 ### 4. Cloudflare R2: the files bucket

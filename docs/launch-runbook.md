@@ -74,9 +74,9 @@ Run that once, and put `k1:` in front of it for `ENCRYPTION_KEYS`.
 
 ## 2. Services
 
-Create three services from the repository. For each: **Settings → Config as code** → the file below. Leave the root directory as the repository root.
+Create three services from the repository. Railway stopped reading `railway.json` files ("Config as code") on 2026-12-01. Each file is now the record of its service's settings: copy them onto the service under **Settings** (build command, watch paths, pre-deploy command, start command, health check path, restart policy). Also set `PORT`: `4000` on api (the apps call `http://api.railway.internal:4000`), `3000` on dashboard and `3001` on portal. Leave the root directory as the repository root (the packages are shared). If you change a `railway.json`, change the service's settings to match.
 
-| Service   | Config file                   | Public domain                        |
+| Service   | Settings from                 | Public domain                        |
 | --------- | ----------------------------- | ------------------------------------ |
 | api       | `apps/api/railway.json`       | `api.` (needed for webhooks; step 3) |
 | dashboard | `apps/dashboard/railway.json` | `app.`                               |

@@ -495,3 +495,7 @@ Approved by Erica ("Approved, Phase 10 plan with your recommendations"), with ev
 - **R2 file history:** covered by the nightly B2 copy, since R2 has no versioning.
 
 Approving the plan doesn't approve any merge, production deploy or live payments.
+
+### 2026-12-31 — Railway service settings live on the services
+
+Railway stopped reading `railway.json` files ("Config as code") on 2026-12-01. Erica chose to set each service's build and deploy settings directly on the service ("Set them on the services"), rather than move to Railway's new `.railway/railway.ts` config. The three `apps/*/railway.json` files stay as the record of those settings and must be kept in step with the services by hand. Staging was set up this way on 2026-12-31; production gets the same settings at launch.
