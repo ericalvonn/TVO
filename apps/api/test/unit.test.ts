@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { Encryptor } from "../src/lib/crypto.js";
-import { base32Decode, base32Encode, hotp, matchStep, totp } from "../src/lib/totp.js";
+import { base32Decode, base32Encode, hotp, matchStep, otpauthUri, totp } from "../src/lib/totp.js";
 import { loadConfig } from "../src/config.js";
 import * as m from "../src/domain/messaging.js";
 import { stripQuoted } from "../src/routes/communication.js";
@@ -59,6 +59,14 @@ describe("TOTP (RFC 4226 / RFC 6238 vectors)", () => {
     expect(matchStep(secret, totp(secret, t + 30_000), t)).not.toBeNull();
     expect(matchStep(secret, totp(secret, t - 90_000), t)).toBeNull();
     expect(matchStep(secret, "12a456", t)).toBeNull();
+  });
+  it("writes a setup link authenticator apps can read", () => {
+    const uri = otpauthUri(secret, "info@example.com", "Proof & Batter");
+    expect(uri).not.toContain("+");
+    const u = new URL(uri);
+    expect(decodeURIComponent(u.pathname)).toContain("Proof & Batter:info@example.com");
+    expect(u.searchParams.get("issuer")).toBe("Proof & Batter");
+    expect(u.searchParams.get("secret")).toBe(base32Encode(secret));
   });
   it("base32 round-trips", () => {
     const b = randomBytes(20);

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { QrCode } from "@/components/QrCode";
 import { Alert, Field } from "@/components/ui";
 import { api, ApiFailure } from "@/lib/api";
 import { SessionGate, signOut, useSession } from "@/lib/session";
@@ -105,9 +106,13 @@ function TwoFactor() {
       {!enrolled && setup && (
         <div className="pb-card pb-stack">
           <p>
-            <strong>1.</strong> On your phone,{" "}
-            <a href={setup.otpauthUri}>open this in your authenticator app</a>, or add an account
-            and type this setup key:
+            <strong>1.</strong> In your authenticator app, add an account and scan this code:
+          </p>
+          <QrCode value={setup.otpauthUri} label="QR code for your authenticator app" />
+          <p>
+            On your phone now? <a href={setup.otpauthUri}>Open this in your authenticator app</a>.
+            Can&apos;t scan? Type this setup key, and choose &ldquo;time-based&rdquo; if the app
+            asks:
           </p>
           <p
             style={{

@@ -110,6 +110,9 @@ export async function signIn(page: Page, url: string, email: string, home: RegEx
     .toBe(true);
   if (await setUp.isVisible()) {
     await page.getByRole("button", { name: "Set up my authenticator" }).click();
+    await expect(
+      page.getByRole("img", { name: "QR code for your authenticator app" }),
+    ).toBeVisible();
     const secret = (await page.getByLabel("Setup key").innerText()).replace(/\s/g, "");
     fs.mkdirSync(path.dirname(keyFile(email)), { recursive: true });
     fs.writeFileSync(keyFile(email), secret);

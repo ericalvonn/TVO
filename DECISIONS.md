@@ -503,3 +503,7 @@ Railway stopped reading `railway.json` files ("Config as code") on 2026-12-01. E
 ### 2026-12-31 — The restore drill uses the B2 copy
 
 The approved plan said the restore drill runs both ways: Railway's backup and the B2 copy, each into a new Postgres service. Railway can restore a volume backup only over the database it came from; a restore into a new service needs its point-in-time recovery, which is off. Erica chose to rely on the B2 drill (`pnpm db:restore-from-b2` into a new, empty Postgres service, checked with the same `verify-restore` checks), which passed on staging on 2026-12-31. Railway's backups stay on for in-place recovery after a real loss; they are never restored over the live database as a drill. Point-in-time recovery was not priced or turned on.
+
+### 2027-01-01 — A QR code on the two-factor setup page
+
+Asked for by Erica. The dashboard draws the setup link as a QR code in the browser with `uqr` (MIT, no dependencies of its own), so the key never goes to an outside QR service. The setup link now writes spaces as `%20` instead of `+`, which some authenticator apps don't read.
