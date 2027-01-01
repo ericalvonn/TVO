@@ -39,7 +39,12 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild"
-    ]
+    ],
+    "overrides": {
+      "@sentry/bundler-plugins>glob": "^15.0.14",
+      "glob@15>minimatch": "^11.0.25",
+      "minimatch@11>@isaacs/nonrecursive-glob-match": "^1.1.11"
+    }
   },
   "type": "module"
 }
