@@ -16,6 +16,7 @@ export interface MyInvoice {
   title: string;
   totalCents: number;
   amountPaidCents: number;
+  refundedCents: number;
   dueOn: string | null;
   issuedOn: string | null;
   overdue: boolean;
@@ -27,6 +28,7 @@ export interface MyMoney {
   gifts: {
     id: string;
     amountCents: number;
+    refundedCents: number;
     fund: string;
     receivedOn: string | null;
     receiptNumber: string | null;

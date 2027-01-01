@@ -26,8 +26,9 @@ export type PaymentStatus = "pending" | "succeeded" | "failed" | "refunded";
 export type PaymentEvent =
   | {
       type: "payment.succeeded" | "payment.failed" | "payment.refunded";
-      /** The id createPaymentLink returned. */
+      /** The id createPaymentLink returned, or the chargeRef of one month of a recurring gift. */
       paymentId: string;
+      /** For a refund: everything refunded so far, which may be only part of the payment. */
       amountCents: number;
       metadata: Record<string, string>;
       account?: string;
@@ -52,6 +53,20 @@ export type PaymentEvent =
       occurredAt: Date;
     }
   | { type: "recurring.ended"; recurringRef: string; account?: string; occurredAt: Date }
+  | {
+      /** A customer disputed a payment with their bank, or the bank decided. */
+      type: "payment.disputed";
+      paymentId: string;
+      disputeRef: string;
+      status: "open" | "won" | "lost";
+      amountCents: number;
+      /** When the organization must answer by, while it's open. */
+      respondBy: Date | null;
+      account?: string;
+      occurredAt: Date;
+    }
+  /** The organization cut our connection to its account, at the processor. */
+  | { type: "account.disconnected"; account: string; occurredAt: Date }
   | {
       type: "account.updated";
       account: string;
@@ -85,6 +100,11 @@ export interface PaymentsProvider {
   getAccount(account: string): Promise<ConnectedAccount>;
   /** Stops a monthly gift on the processor. */
   cancelRecurring(recurringRef: string, account?: string): Promise<void>;
+  /**
+   * Closes a payment page so nobody can pay on it. "finished": it was already
+   * paid or is being paid. "no_access": the account is no longer connected to us.
+   */
+  closePaymentLink(id: string, account?: string): Promise<"closed" | "finished" | "no_access">;
 }
 
 /** The payment processor refused a request or couldn't be reached. The message is for our logs. */
@@ -133,6 +153,7 @@ export class MemoryPaymentsProvider implements PaymentsProvider {
   async parseWebhook(rawBody: string, headers: Record<string, string>): Promise<PaymentEvent> {
     if (headers["x-memory-signature"] !== "valid") throw new Error("Invalid webhook signature.");
     const e = JSON.parse(rawBody) as PaymentEvent;
+    if (e.type === "payment.disputed" && e.respondBy) e.respondBy = new Date(e.respondBy);
     return { ...e, occurredAt: new Date() } as PaymentEvent;
   }
   async createAccount(req: { orgName: string; email: string; orgId: string }) {
@@ -161,11 +182,18 @@ export class MemoryPaymentsProvider implements PaymentsProvider {
   async cancelRecurring(recurringRef: string) {
     this.cancelled.add(recurringRef);
   }
+  async closePaymentLink(id: string) {
+    const link = this.links.get(id);
+    if (link?.status === "succeeded") return "finished" as const;
+    if (link) link.status = "failed";
+    return "closed" as const;
+  }
 
   /** Test helper: the processor finished a payment. Returns the webhook body to post. */
   complete(id: string): string {
     const link = this.links.get(id);
     if (!link) throw new Error("Unknown payment.");
+    if (link.status === "failed") throw new Error("This payment page is closed.");
     link.status = "succeeded";
     if (link.recurring)
       return JSON.stringify({
@@ -290,6 +318,33 @@ export class StripePaymentsProvider implements PaymentsProvider {
     throw last instanceof Error ? last : new Error("Invalid webhook signature.");
   }
 
+  /**
+   * What we recorded a charge under: its checkout page, or for one month of a
+   * recurring gift, Stripe's own invoice. Null: not a payment made here.
+   */
+  private async paymentRef(
+    intent: string | { id: string } | null | undefined,
+    account?: string,
+  ): Promise<{ id: string; metadata: Record<string, string> } | null> {
+    if (!intent) return null;
+    const pi = typeof intent === "string" ? intent : intent.id;
+    const sessions = await this.ask(() =>
+      this.stripe.checkout.sessions.list({ payment_intent: pi, limit: 1 }, this.opts(account)),
+    );
+    const s = sessions.data[0];
+    if (s && s.mode !== "subscription")
+      return { id: s.id, metadata: (s.metadata ?? {}) as Record<string, string> };
+    const paid = await this.ask(() =>
+      this.stripe.invoicePayments.list(
+        { payment: { type: "payment_intent", payment_intent: pi }, limit: 1 },
+        this.opts(account),
+      ),
+    );
+    const invoice = paid.data[0]?.invoice;
+    if (!invoice) return null;
+    return { id: typeof invoice === "string" ? invoice : invoice.id, metadata: {} };
+  }
+
   async parseWebhook(rawBody: string, headers: Record<string, string>): Promise<PaymentEvent> {
     const signature = headers["stripe-signature"];
     if (!signature) throw new Error("Missing webhook signature.");
@@ -334,24 +389,41 @@ export class StripePaymentsProvider implements PaymentsProvider {
       }
       case "charge.refunded": {
         const c = obj as unknown as Stripe.Charge;
-        // Only a full refund reopens the invoice or gift.
-        if (!c.refunded || !c.payment_intent) return { type: "ignored", occurredAt };
-        const pi = typeof c.payment_intent === "string" ? c.payment_intent : c.payment_intent.id;
-        const sessions = await this.stripe.checkout.sessions.list(
-          { payment_intent: pi, limit: 1 },
-          this.opts(account),
-        );
-        const s = sessions.data[0];
-        if (!s) return { type: "ignored", occurredAt };
+        const ref = await this.paymentRef(c.payment_intent, account);
+        if (!ref) return { type: "ignored", occurredAt };
         return {
           type: "payment.refunded",
-          paymentId: s.id,
+          paymentId: ref.id,
           amountCents: c.amount_refunded,
-          metadata: (s.metadata ?? {}) as Record<string, string>,
+          metadata: ref.metadata,
           account,
           occurredAt,
         };
       }
+      case "charge.dispute.created":
+      case "charge.dispute.closed": {
+        const d = obj as unknown as Stripe.Dispute;
+        const ref = await this.paymentRef(d.payment_intent, account);
+        if (!ref) return { type: "ignored", occurredAt };
+        // A bank's question that never became a dispute closes without taking money: won.
+        const status =
+          event.type === "charge.dispute.created" ? "open" : d.status === "lost" ? "lost" : "won";
+        const due = d.evidence_details?.due_by;
+        return {
+          type: "payment.disputed",
+          paymentId: ref.id,
+          disputeRef: d.id,
+          status,
+          amountCents: d.amount,
+          respondBy: status === "open" && due ? new Date(due * 1000) : null,
+          account,
+          occurredAt,
+        };
+      }
+      case "account.application.deauthorized":
+        return account
+          ? { type: "account.disconnected", account, occurredAt }
+          : { type: "ignored", occurredAt };
       case "invoice.paid": {
         const inv = obj as unknown as Stripe.Invoice;
         const sub = inv.parent?.subscription_details?.subscription;
@@ -435,5 +507,24 @@ export class StripePaymentsProvider implements PaymentsProvider {
     await this.ask(() =>
       this.stripe.subscriptions.cancel(recurringRef, undefined, this.opts(account)),
     );
+  }
+
+  async closePaymentLink(id: string, account?: string) {
+    // A monthly gift that started is known by its subscription: its page is done.
+    if (!id.startsWith("cs_")) return "finished" as const;
+    try {
+      const s = await this.ask(() =>
+        this.stripe.checkout.sessions.retrieve(id, undefined, this.opts(account)),
+      );
+      if (s.status === "complete") return "finished" as const;
+      if (s.status === "open")
+        await this.ask(() =>
+          this.stripe.checkout.sessions.expire(id, undefined, this.opts(account)),
+        );
+      return "closed" as const;
+    } catch (err) {
+      if (err instanceof PaymentsError && err.processorStatus === 403) return "no_access" as const;
+      throw err;
+    }
   }
 }

@@ -1219,6 +1219,7 @@ export interface BillingInvoicesTable {
   due_on: Ro<string>;
   status: Ro<"open" | "paid" | "void">;
   total_cents: Ro<number>;
+  refunded_cents: Ro<number>;
   paid_on: Ro<string | null>;
   paid_at: Ro<Date | null>;
   payment_ref: Ro<string | null>;
@@ -1259,6 +1260,9 @@ export interface ProcessorAccountsTable {
   charges_enabled: ColumnType<boolean, never, never>;
   details_submitted: ColumnType<boolean, never, never>;
   connected_by: ColumnType<string | null, string | null | undefined, never>;
+  /** Kept by a trigger when the status changes. */
+  disconnected_at: Ro<Date | null>;
+  disconnect_reason: Ro<"owner" | "processor" | "offboarded" | null>;
   created_at: Ro<Date>;
   updated_at: Ro<Date>;
 }
@@ -1277,6 +1281,8 @@ export interface InvoicesTable {
   discount_cents: Ro<number>;
   total_cents: Ro<number>;
   amount_paid_cents: Ro<number>;
+  /** Of what is paid, how much went back. */
+  refunded_cents: Ro<number>;
   issued_on: Ro<string | null>;
   due_on: string | null;
   from_estimate_id: Ro<string | null>;
@@ -1326,6 +1332,7 @@ export interface DonationsTable {
   donor_name: Ro<string>;
   donor_email: Ro<string | null>;
   amount_cents: Ro<number>;
+  refunded_cents: Ro<number>;
   fund: ColumnType<string, never, string>;
   note: ColumnType<string, never, string>;
   method: Ro<DonationMethod>;
@@ -1353,6 +1360,14 @@ export interface PaymentsTable {
   status: Ro<PaymentStatus>;
   pay_url: Ro<string | null>;
   succeeded_at: Ro<Date | null>;
+  refunded_cents: Ro<number>;
+  dispute_status: Ro<"open" | "won" | "lost" | null>;
+  dispute_ref: Ro<string | null>;
+  dispute_cents: Ro<number>;
+  disputed_at: Ro<Date | null>;
+  dispute_respond_by: Ro<Date | null>;
+  /** Refunds plus a lost dispute, never more than the payment. */
+  returned_cents: Ro<number>;
   created_by: Ro<string | null>;
   created_at: Ro<Date>;
   updated_at: Ro<Date>;

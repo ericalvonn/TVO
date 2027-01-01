@@ -125,7 +125,7 @@ Each service's key goes only into Railway's variables, never into a file or a me
 4. Add two webhook endpoints, both to `https://api.<your domain>/api/webhooks/payments`:
    - **Your account:** `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `invoice.paid`, `customer.subscription.deleted`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed`.
    - **Connected accounts:** the same events, plus `account.updated` and `account.application.deauthorized`.
-   - The dispute and disconnect events are handled from Phase 10 part 5 (Stripe Connect). Until then the API ignores them, so adding them early is safe.
+   - Without the dispute events, a disputed payment keeps showing as paid. Without `account.application.deauthorized`, the Money page doesn't notice when a client removes the connection in Stripe.
 5. `STRIPE_WEBHOOK_SECRET` is the two signing secrets, platform first, joined by a comma.
 
 **Optional: only if you'll use them now**
@@ -172,8 +172,8 @@ Each service's key goes only into Railway's variables, never into a file or a me
 
 ## 5. First deploy (this runs the production migrations)
 
-1. Deploy **api**. Its pre-deploy step creates the database roles and applies all 17 migrations, each in its own transaction. Seed data is never loaded in production (on staging, see "Staging" below).
-2. Watch the deploy log. You should see `applied 0001_…` through `applied 0017_…`, then `Applied 17 migration(s).` and `Not a staging environment: seed skipped.`
+1. Deploy **api**. Its pre-deploy step creates the database roles and applies all 18 migrations, each in its own transaction. Seed data is never loaded in production (on staging, see "Staging" below).
+2. Watch the deploy log. You should see `applied 0001_…` through `applied 0018_…`, then `Applied 18 migration(s).` and `Not a staging environment: seed skipped.`
 3. Deploy **dashboard** and **portal**.
 
 **Check:** `https://api.<domain>/api/health` answers, and `https://api.<domain>/api/health/ready` answers OK (if it names a problem, fix that before going on).

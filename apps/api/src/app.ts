@@ -144,6 +144,7 @@ export function buildApp(deps: AppDeps): App {
     email: deps.providers.email,
     sms: deps.providers.sms,
     calendars: deps.providers.calendars,
+    payments: deps.providers.payments,
     encryptor,
     config,
     roadmap: deps.providers.roadmap,

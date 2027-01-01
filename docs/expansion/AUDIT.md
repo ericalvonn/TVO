@@ -215,8 +215,8 @@ Status key: **Complete** (exists and meets the requirement), **Partial** (exists
 
 - **Exists:** Connect Standard account creation, onboarding links, account status (`processor_accounts`, shown on the workspace Money page), payments on the connected account, webhooks for platform and Connect events, full refunds, recurring donations. Platform billing is kept separate.
 - **Missing:**
-  - Disputes (`charge.dispute.*` not handled) and partial refunds (only a full refund reopens an invoice or gift). Onboarding status is already shown on the workspace Money page.
-  - A platform fee decision (none today), offboarding disconnect, and end-to-end tests in Stripe test mode on staging.
+  - Built in Phase 10 part 5 (migration 0018): disputes, partial refunds and the offboarding disconnect.
+  - Left: a dispute and a partial refund in Stripe test mode on staging. No platform fee today.
 - **Approach:** finish in Phase 10 against Stripe test mode. No platform fee unless Erica approves one.
 
 ### 5.19 Advanced automation engine: **Extend + New**

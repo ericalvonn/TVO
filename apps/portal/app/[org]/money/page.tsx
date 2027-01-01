@@ -33,6 +33,7 @@ function Money({ slug, orgName }: { slug: string; orgName: string }) {
                   <br />
                   <span className="pb-muted">
                     {money(i.totalCents)}
+                    {i.refundedCents > 0 && `, ${money(i.refundedCents)} refunded`}
                     {i.status === "sent" && i.dueOn && i.kind !== "estimate"
                       ? `, due ${day(i.dueOn)}`
                       : ""}
@@ -79,7 +80,9 @@ function Money({ slug, orgName }: { slug: string; orgName: string }) {
                     {money(g.amountCents)}
                     {g.fund && ` · ${g.fund}`}
                     {g.monthly && " · monthly"}
-                    {g.status === "refunded" && " (refunded)"}
+                    {g.status === "refunded"
+                      ? " (refunded)"
+                      : g.refundedCents > 0 && ` (${money(g.refundedCents)} refunded)`}
                   </td>
                   <td data-label="Receipt">{g.receiptNumber ?? "—"}</td>
                 </tr>

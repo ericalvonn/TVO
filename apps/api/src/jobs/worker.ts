@@ -9,6 +9,7 @@ import {
   type CalendarProvider,
   type CalendarTokens,
   type EmailProvider,
+  type PaymentsProvider,
   type ResponseDraftInput,
   type ResponseDrafter,
   type RoadmapDrafter,
@@ -28,11 +29,13 @@ import {
 import type { Config } from "../config.js";
 import {
   billingEmail,
+  disputeEmail,
   donationReceipt,
   hoursAlertEmail,
   invoicePaidReceipt,
   invoiceToken,
   invoiceUrl,
+  type DisputeDetails,
   type DonationReceipt,
 } from "../domain/money.js";
 import type { Encryptor } from "../lib/crypto.js";
@@ -53,6 +56,8 @@ export interface WorkerDeps {
   /** Texting; without one, texts are never queued for sending here. */
   sms?: SmsProvider;
   calendars: CalendarProvider[];
+  /** Closes open payment pages when an organization disconnects its account. */
+  payments?: PaymentsProvider;
   encryptor: Encryptor;
   config: Config;
   /** Null: drafting is off and the studio writes roadmap items by hand. */
@@ -223,6 +228,10 @@ export class JobWorker {
         return this.hoursAlert(job);
       case "receipt.send":
         return this.receipt(String(job.payload.purpose), String(job.payload.id));
+      case "dispute.notice":
+        return this.dispute(String(job.payload.paymentId), String(job.payload.stage));
+      case "payments.close":
+        return this.closePayments(job);
       default:
         throw new Error(`Unknown job kind ${job.kind}`);
     }
@@ -283,6 +292,70 @@ export class JobWorker {
         ...hoursAlertEmail({ ...p, to, orgName: o.orgName }, link, this.d.config.EMAIL_FROM),
         idempotencyKey: `hours-alert:${job.id}:${to}`,
       });
+  }
+
+  /** A payment was disputed, or the bank decided: the owners and the studio hear about it. */
+  private async dispute(paymentId: string, stage: string) {
+    const d = await this.tx(
+      async (tx) =>
+        (
+          await sql<{
+            r: DisputeDetails | null;
+          }>`SELECT app.dispute_details(${paymentId}::uuid) AS r`.execute(tx)
+        ).rows[0]!.r,
+    );
+    // Decided already: that email says what matters.
+    if (!d || d.status !== stage) throw new Skip();
+    const dash = this.d.config.DASHBOARD_URL;
+    const studio = this.d.config.ALERT_EMAILS.length ? this.d.config.ALERT_EMAILS : d.studio;
+    // A disputed plan payment is the studio's to answer, not the client's.
+    const owners = d.purpose === "billing" ? [] : d.owners;
+    const links = new Map<string, string>();
+    for (const to of studio) links.set(to, `${dash}/studio/orgs/${d.orgSlug}`);
+    for (const to of owners)
+      links.set(
+        to,
+        d.purpose === "donation"
+          ? `${dash}/w/${d.orgSlug}/donations`
+          : `${dash}/w/${d.orgSlug}/invoices/${d.targetId}`,
+      );
+    for (const [to, link] of links)
+      await this.d.email.send({
+        ...disputeEmail(d, to, link, this.d.config.EMAIL_FROM),
+        idempotencyKey: `dispute:${paymentId}:${stage}:${to}`,
+      });
+  }
+
+  /** The organization disconnected its payment account: nobody can pay on a page opened before. */
+  private async closePayments(job: Job) {
+    const p = this.d.payments;
+    const { provider, account } = job.payload as { provider: string; account: string };
+    if (!p || !job.org_id || p.name !== provider) throw new Skip();
+    const open = await this.tx(
+      async (tx) =>
+        (
+          await sql<{
+            r: { kind: "payment" | "monthly"; ref: string }[];
+          }>`SELECT app.payments_to_close(${job.org_id}::uuid, ${provider}) AS r`.execute(tx)
+        ).rows[0]!.r,
+    );
+    let failed: unknown;
+    for (const x of open) {
+      try {
+        // Paid a moment ago: its own webhook records it. With no access to the account any
+        // more, the page closes by itself within a day; we stop offering it now.
+        if ((await p.closePaymentLink(x.ref, account)) === "finished") continue;
+        // A monthly gift nobody started is never shown: nothing to record.
+        if (x.kind === "payment")
+          await this.tx((tx) =>
+            sql`SELECT app.record_payment(${provider}, ${x.ref}, 'failed', NULL)`.execute(tx),
+          );
+      } catch (err) {
+        failed = err;
+      }
+    }
+    // Try the rest again later.
+    if (failed) throw failed;
   }
 
   /** A receipt once a payment or gift succeeds. */

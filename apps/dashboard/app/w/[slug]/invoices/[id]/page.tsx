@@ -228,6 +228,9 @@ function InvoicePage({ id }: { id: string }) {
         >
           {i.overdue ? "Past due" : INVOICE_STATUS[i.status]}
         </span>
+        {i.disputed && <span className="pb-badge pb-badge--warn">Disputed</span>}
+        {i.refundedCents > 0 && <span>{formatMoney(i.refundedCents)} refunded</span>}
+        {i.refunded && <span>Payment refunded, due again</span>}
         <span>
           {label} for <Link href={`${ws.base}/contacts/${i.contact.id}`}>{i.contact.name}</Link>
           {i.contact.email ? ` (${i.contact.email})` : ""}
@@ -468,7 +471,22 @@ function InvoicePage({ id }: { id: string }) {
                   ? `paid ${formatDate(p.succeededAt ?? p.createdAt)}`
                   : p.status === "pending"
                     ? "payment page opened, not paid yet"
-                    : p.status}
+                    : p.status === "refunded"
+                      ? "returned in full"
+                      : "not paid"}
+                {p.status === "succeeded" &&
+                  p.refundedCents > 0 &&
+                  `, ${formatMoney(p.refundedCents)} refunded`}
+                {p.dispute?.status === "open" && (
+                  <>
+                    . <strong>Disputed</strong> ({formatMoney(p.dispute.amountCents)}) on{" "}
+                    {formatDate(p.dispute.openedAt)}. Answer it in your Stripe dashboard
+                    {p.dispute.respondBy && ` by ${formatDate(p.dispute.respondBy)}`}.
+                  </>
+                )}
+                {p.dispute?.status === "won" && ". Dispute closed, and you kept the money."}
+                {p.dispute?.status === "lost" &&
+                  `. Dispute lost, ${formatMoney(p.dispute.amountCents)} returned to the customer.`}
               </li>
             ))}
           </ul>

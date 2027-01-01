@@ -213,7 +213,14 @@ function DonationsPage() {
                       </td>
                       <td data-label="Amount" className="pb-num">
                         {formatMoney(g.amountCents)}
-                        {g.status === "refunded" && " (refunded)"}
+                        {g.status === "refunded"
+                          ? " (refunded)"
+                          : g.refundedCents > 0 && ` (${formatMoney(g.refundedCents)} refunded)`}
+                        {g.disputed && (
+                          <span className="pb-badge pb-badge--warn" style={{ marginLeft: 6 }}>
+                            Disputed
+                          </span>
+                        )}
                       </td>
                       <td data-label="How">
                         {g.monthly ? "Monthly" : (METHOD[g.method] ?? g.method)}

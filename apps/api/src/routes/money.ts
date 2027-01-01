@@ -93,6 +93,9 @@ interface InvoiceRow {
   discount_cents: number;
   total_cents: number;
   amount_paid_cents: number;
+  refunded_cents: number;
+  disputed: boolean;
+  returned: boolean;
   issued_on: string | null;
   due_on: string | null;
   from_estimate_id: string | null;
@@ -123,6 +126,10 @@ function invoiceJson(i: InvoiceRow) {
     discountCents: i.discount_cents,
     totalCents: i.total_cents,
     amountPaidCents: i.amount_paid_cents,
+    refundedCents: i.refunded_cents,
+    disputed: i.disputed,
+    // Paid once, then refunded in full: due again.
+    refunded: i.status === "sent" && i.returned,
     issuedOn: i.issued_on,
     dueOn: i.due_on,
     fromEstimateId: i.from_estimate_id,
@@ -136,6 +143,14 @@ function invoiceJson(i: InvoiceRow) {
       i.due_on < new Date().toISOString().slice(0, 10),
   };
 }
+
+/** Whether a payment for this row is disputed, or came back in full. Only for people who can see payments. */
+const disputed = (col: "invoice_id" | "donation_id" | "billing_invoice_id", row: string) =>
+  sql<boolean>`EXISTS (SELECT 1 FROM payments p WHERE p.${sql.ref(col)} = ${sql.ref(row)}
+    AND p.dispute_status = 'open')`;
+const returned = (col: "invoice_id" | "billing_invoice_id", row: string) =>
+  sql<boolean>`EXISTS (SELECT 1 FROM payments p WHERE p.${sql.ref(col)} = ${sql.ref(row)}
+    AND p.status = 'refunded')`;
 
 const selectInvoices = (tx: Tx) =>
   tx
@@ -154,6 +169,9 @@ const selectInvoices = (tx: Tx) =>
       "i.discount_cents",
       "i.total_cents",
       "i.amount_paid_cents",
+      "i.refunded_cents",
+      disputed("invoice_id", "i.id").as("disputed"),
+      returned("invoice_id", "i.id").as("returned"),
       sql<string | null>`to_char(i.issued_on, 'YYYY-MM-DD')`.as("issued_on"),
       sql<string | null>`to_char(i.due_on, 'YYYY-MM-DD')`.as("due_on"),
       "i.from_estimate_id",
@@ -337,6 +355,9 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
         sql<string>`to_char(b.due_on, 'YYYY-MM-DD')`.as("due_on"),
         "b.status",
         "b.total_cents",
+        "b.refunded_cents",
+        disputed("billing_invoice_id", "b.id").as("disputed"),
+        returned("billing_invoice_id", "b.id").as("returned"),
         sql<string | null>`to_char(b.paid_on, 'YYYY-MM-DD')`.as("paid_on"),
         "b.void_reason",
         "pr.days_late",
@@ -405,6 +426,9 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
         dueOn: i.due_on,
         status: i.status,
         totalCents: i.total_cents,
+        refundedCents: i.refunded_cents,
+        disputed: i.disputed,
+        refunded: i.status === "open" && i.returned,
         paidOn: i.paid_on,
         daysLate: i.days_late,
         voidReason: i.void_reason,
@@ -879,12 +903,16 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
       const ctx = await owner(req, req.params.slug, async (tx, org, id) => {
         const existing = await tx
           .selectFrom("processor_accounts")
-          .select(["account_ref", "provider", "status"])
+          .select(["account_ref", "provider", "status", "disconnect_reason"])
           .where("org_id", "=", org.id)
           .executeTakeFirst();
         return { existing, org, id };
       });
-      let account = ctx.existing?.provider === payments.name ? ctx.existing.account_ref : null;
+      // Cut off at the processor, we can't reach the old account any more: start a new one.
+      let account =
+        ctx.existing?.provider === payments.name && ctx.existing.disconnect_reason !== "processor"
+          ? ctx.existing.account_ref
+          : null;
       if (ctx.existing?.status === "active") throw new ApiError(409, "already_connected");
       if (!account) {
         account = (
@@ -951,8 +979,9 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
 
   app.post<{ Params: { slug: string } }>(
     "/api/orgs/:slug/payments-account/disconnect",
-    async (req) =>
-      owner(req, req.params.slug, async (tx, org) => {
+    async (req) => {
+      const out = await owner(req, req.params.slug, async (tx, org) => {
+        // The database also queues closing the payment pages customers have open.
         const r = await tx
           .updateTable("processor_accounts")
           .set({ status: "disconnected" })
@@ -962,7 +991,10 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
         if (!r) throw new ApiError(404, "not_found");
         await audit(tx, org.id, "payments_account.disconnected", "processor_accounts", org.id);
         return { ok: true };
-      }),
+      });
+      s.kickJobs?.();
+      return out;
+    },
   );
 
   // ===========================================================================
@@ -997,7 +1029,7 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
                   new Date(r.paidAt).toISOString().slice(0, 7) ===
                     new Date().toISOString().slice(0, 7),
               )
-              .reduce((n, r) => n + r.totalCents, 0),
+              .reduce((n, r) => n + r.totalCents - r.refundedCents, 0),
           },
           canTakePayments: account !== null,
         };
@@ -1016,7 +1048,18 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
       lines(w.tx, i.id),
       w.tx
         .selectFrom("payments")
-        .select(["id", "amount_cents", "status", "created_at", "succeeded_at"])
+        .select([
+          "id",
+          "amount_cents",
+          "status",
+          "created_at",
+          "succeeded_at",
+          "refunded_cents",
+          "dispute_status",
+          "dispute_cents",
+          "disputed_at",
+          "dispute_respond_by",
+        ])
         .where("invoice_id", "=", i.id)
         .orderBy("created_at", "desc")
         .execute(),
@@ -1040,6 +1083,13 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
         status: p.status,
         createdAt: p.created_at,
         succeededAt: p.succeeded_at,
+        refundedCents: p.refunded_cents,
+        dispute: p.dispute_status && {
+          status: p.dispute_status,
+          amountCents: p.dispute_cents,
+          openedAt: p.disputed_at,
+          respondBy: p.dispute_respond_by,
+        },
       })),
       related: related.map((r) => ({
         id: r.id,
@@ -1326,6 +1376,8 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
             "donor_name",
             "donor_email",
             "amount_cents",
+            "refunded_cents",
+            disputed("donation_id", "donations.id").as("disputed"),
             "fund",
             "note",
             "method",
@@ -1370,6 +1422,8 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
           donorName: g.donor_name,
           donorEmail: g.donor_email,
           amountCents: g.amount_cents,
+          refundedCents: g.refunded_cents,
+          disputed: g.disputed,
           fund: g.fund,
           note: g.note,
           method: g.method,
@@ -1394,10 +1448,10 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
         totals: {
           thisYearCents: ok
             .filter((g) => g.received_on?.startsWith(year))
-            .reduce((n, g) => n + g.amount_cents, 0),
+            .reduce((n, g) => n + g.amount_cents - g.refunded_cents, 0),
           thisMonthCents: ok
             .filter((g) => g.received_on?.startsWith(month))
-            .reduce((n, g) => n + g.amount_cents, 0),
+            .reduce((n, g) => n + g.amount_cents - g.refunded_cents, 0),
           donorsThisYear: new Set(
             ok
               .filter((g) => g.received_on?.startsWith(year))
@@ -1450,12 +1504,13 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
       if (r.status !== "active") throw new ApiError(409, "already_stopped");
       if (r.provider_ref && r.provider === payments.name) {
         const acct = await managed(req, req.params.slug, "donations", (w) =>
-          one<{ account: string } | null>(
+          one<{ account: string; reachable: boolean } | null>(
             w.tx,
-            sql`SELECT app.pay_account(${w.org.id}::uuid) AS r`,
+            sql`SELECT app.recurring_gift_account(${r.id}::uuid) AS r`,
           ),
         );
-        await payments.cancelRecurring(r.provider_ref, acct?.account);
+        if (!acct?.reachable) throw new ApiError(409, "stop_at_processor");
+        await payments.cancelRecurring(r.provider_ref, acct.account);
       }
       return managed(req, req.params.slug, "donations", async (w) => {
         await w.tx
@@ -1554,6 +1609,7 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
           .select([
             "id",
             "amount_cents",
+            "refunded_cents",
             "fund",
             sql<string | null>`to_char(received_on, 'YYYY-MM-DD')`.as("received_on"),
             "receipt_number",
@@ -1576,6 +1632,7 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
         gifts: gifts.map((g) => ({
           id: g.id,
           amountCents: g.amount_cents,
+          refundedCents: g.refunded_cents,
           fund: g.fund,
           receivedOn: g.received_on,
           receiptNumber: g.receipt_number,
@@ -1634,6 +1691,14 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
             sql`SELECT app.record_payment(${p}, ${ev.paymentId}, ${status}, ${ev.amountCents}) AS r`,
           );
         }
+        case "payment.disputed":
+          return one<{ result: string }>(
+            tx,
+            sql`SELECT app.record_dispute(${p}, ${ev.paymentId}, ${ev.disputeRef}, ${ev.status}, ${ev.amountCents}, ${ev.respondBy}) AS r`,
+          );
+        case "account.disconnected":
+          await sql`SELECT app.processor_disconnected(${p}, ${ev.account})`.execute(tx);
+          return { result: "recorded" };
         case "recurring.started":
           return one<{ result: string }>(
             tx,
