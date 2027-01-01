@@ -87,6 +87,20 @@ export interface PaymentsProvider {
   cancelRecurring(recurringRef: string, account?: string): Promise<void>;
 }
 
+/** The payment processor refused a request or couldn't be reached. The message is for our logs. */
+export class PaymentsError extends Error {
+  constructor(
+    message: string,
+    public readonly type: string,
+    /** The processor's own status. Not named statusCode, so it's never sent on as ours. */
+    public readonly processorStatus?: number,
+    public readonly requestId?: string,
+  ) {
+    super(message);
+    this.name = "PaymentsError";
+  }
+}
+
 const positiveCents = (n: number) => {
   if (!Number.isInteger(n) || n <= 0)
     throw new Error("Amount must be a positive whole number of cents.");
@@ -210,35 +224,48 @@ export class StripePaymentsProvider implements PaymentsProvider {
     this.stripe = client ?? new Stripe(config.secretKey, { maxNetworkRetries: 2, timeout: 20_000 });
   }
 
+  /** Runs a Stripe call, turning a refusal into a PaymentsError that says why. */
+  private async ask<T>(call: () => Promise<T>): Promise<T> {
+    try {
+      return await call();
+    } catch (err) {
+      if (err instanceof Stripe.errors.StripeError)
+        throw new PaymentsError(err.message, err.type, err.statusCode, err.requestId);
+      throw err;
+    }
+  }
+
   private opts(account?: string) {
     return account ? { stripeAccount: account } : undefined;
   }
 
   async createPaymentLink(req: PaymentLinkRequest) {
     positiveCents(req.amountCents);
-    const session = await this.stripe.checkout.sessions.create(
-      {
-        mode: req.recurring ? "subscription" : "payment",
-        line_items: [
-          {
-            quantity: 1,
-            price_data: {
-              currency: req.currency,
-              unit_amount: req.amountCents,
-              product_data: { name: req.description.slice(0, 250) },
-              ...(req.recurring ? { recurring: { interval: req.recurring } } : {}),
+    const session = await this.ask(() =>
+      this.stripe.checkout.sessions.create(
+        {
+          mode: req.recurring ? "subscription" : "payment",
+          line_items: [
+            {
+              quantity: 1,
+              price_data: {
+                currency: req.currency,
+                unit_amount: req.amountCents,
+                product_data: { name: req.description.slice(0, 250) },
+                ...(req.recurring ? { recurring: { interval: req.recurring } } : {}),
+              },
             },
-          },
-        ],
-        metadata: req.metadata,
-        ...(req.recurring
-          ? { subscription_data: { metadata: req.metadata } }
-          : { payment_intent_data: { metadata: req.metadata } }),
-        ...(req.customerEmail ? { customer_email: req.customerEmail } : {}),
-        success_url: req.successUrl,
-        cancel_url: req.cancelUrl,
-      },
-      this.opts(req.account),
+          ],
+          metadata: req.metadata,
+          ...(req.recurring
+            ? { subscription_data: { metadata: req.metadata } }
+            : { payment_intent_data: { metadata: req.metadata } }),
+          ...(req.customerEmail ? { customer_email: req.customerEmail } : {}),
+          success_url: req.successUrl,
+          cancel_url: req.cancelUrl,
+        },
+        this.opts(req.account),
+      ),
     );
     if (!session.url) throw new Error("Stripe returned no payment page.");
     return { id: session.id, url: session.url };
@@ -357,28 +384,46 @@ export class StripePaymentsProvider implements PaymentsProvider {
     }
   }
 
+  /**
+   * The organization's own Stripe account, made with Accounts v2 (Stripe turns
+   * v1 account creation off for new platforms). The same terms as v1 "Standard":
+   * their own full dashboard, and Stripe, not us, collects its fees from them
+   * and covers a negative balance. Other v1 calls, and account.updated, work with it.
+   */
   async createAccount(req: { orgName: string; email: string; orgId: string }) {
-    const a = await this.stripe.accounts.create({
-      type: "standard",
-      email: req.email,
-      business_profile: { name: req.orgName.slice(0, 200) },
-      metadata: { orgId: req.orgId },
-    });
+    const a = await this.ask(() =>
+      this.stripe.v2.core.accounts.create({
+        contact_email: req.email,
+        display_name: req.orgName.slice(0, 100),
+        dashboard: "full",
+        // Every client is a United States organization.
+        identity: { country: "us" },
+        defaults: {
+          currency: "usd",
+          responsibilities: { fees_collector: "stripe", losses_collector: "stripe" },
+        },
+        configuration: { merchant: { capabilities: { card_payments: { requested: true } } } },
+        metadata: { orgId: req.orgId },
+      }),
+    );
     return { account: a.id };
   }
 
   async onboardingLink(req: { account: string; returnUrl: string; refreshUrl: string }) {
-    const link = await this.stripe.accountLinks.create({
-      account: req.account,
-      type: "account_onboarding",
-      return_url: req.returnUrl,
-      refresh_url: req.refreshUrl,
-    });
+    const link = await this.ask(() =>
+      this.stripe.v2.core.accountLinks.create({
+        account: req.account,
+        use_case: {
+          type: "account_onboarding",
+          account_onboarding: { return_url: req.returnUrl, refresh_url: req.refreshUrl },
+        },
+      }),
+    );
     return { url: link.url };
   }
 
   async getAccount(account: string) {
-    const a = await this.stripe.accounts.retrieve(account);
+    const a = await this.ask(() => this.stripe.accounts.retrieve(account));
     return {
       account: a.id,
       chargesEnabled: Boolean(a.charges_enabled),
@@ -387,6 +432,8 @@ export class StripePaymentsProvider implements PaymentsProvider {
   }
 
   async cancelRecurring(recurringRef: string, account?: string) {
-    await this.stripe.subscriptions.cancel(recurringRef, undefined, this.opts(account));
+    await this.ask(() =>
+      this.stripe.subscriptions.cancel(recurringRef, undefined, this.opts(account)),
+    );
   }
 }

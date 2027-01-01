@@ -507,3 +507,9 @@ The approved plan said the restore drill runs both ways: Railway's backup and th
 ### 2027-01-01 — A QR code on the two-factor setup page
 
 Asked for by Erica. The dashboard draws the setup link as a QR code in the browser with `uqr` (MIT, no dependencies of its own), so the key never goes to an outside QR service. The setup link now writes spaces as `%20` instead of `+`, which some authenticator apps don't read.
+
+### 2027-01-01 — Client payment accounts use Stripe's Accounts v2
+
+Stripe turns Accounts v1 creation off for new platforms, so connecting an organization's payment account failed on staging. Approved by Erica: create accounts and onboarding links with Accounts v2 rather than turn v1 back on. The terms are the same as before: each organization has its own Stripe account with the full dashboard, customers pay it directly, we take no fee, and Stripe collects its fees from the organization and covers a negative balance. Checkout, `accounts.retrieve` and the `account.updated` webhook stay on v1, which works with v2 accounts, so the webhook endpoints don't change. Accounts are created as United States accounts in dollars.
+
+A refusal from Stripe is now a `PaymentsError`: its reason goes to the API's log, and people see a plain message (before, "That request couldn't be read", with nothing logged).

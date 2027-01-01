@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 import { describe, expect, it } from "vitest";
-import { StripePaymentsProvider } from "../src/payments.js";
+import { PaymentsError, StripePaymentsProvider } from "../src/payments.js";
 import { paymentsFrom } from "../src/registry.js";
 
 /**
@@ -43,16 +43,20 @@ function fake() {
         list: rec("sessions.list", { data: [{ id: "cs_9", metadata: { invoiceId: "i1" } }] }),
       },
     },
+    v2: {
+      core: {
+        accounts: { create: rec("v2.accounts.create", { id: "acct_123" }) },
+        accountLinks: {
+          create: rec("v2.accountLinks.create", { url: "https://connect.stripe.com/setup/x" }),
+        },
+      },
+    },
     accounts: {
-      create: rec("accounts.create", { id: "acct_123" }),
       retrieve: rec("accounts.retrieve", {
         id: "acct_123",
         charges_enabled: true,
         details_submitted: true,
       }),
-    },
-    accountLinks: {
-      create: rec("accountLinks.create", { url: "https://connect.stripe.com/setup/x" }),
     },
     subscriptions: { cancel: rec("subscriptions.cancel", {}) },
   };
@@ -240,14 +244,28 @@ describe("StripePaymentsProvider", () => {
     });
   });
 
-  it("creates Standard accounts and onboarding links", async () => {
+  it("creates accounts the organization runs itself, and onboarding links", async () => {
     const { p, calls } = fake();
     expect(
       await p.createAccount({ orgName: "Northside", email: "o@example.org", orgId: "o1" }),
     ).toEqual({
       account: "acct_123",
     });
-    expect(calls[0]!.args[0]).toMatchObject({ type: "standard", metadata: { orgId: "o1" } });
+    expect(calls[0]).toMatchObject({
+      method: "v2.accounts.create",
+      args: [
+        {
+          contact_email: "o@example.org",
+          display_name: "Northside",
+          dashboard: "full",
+          defaults: {
+            responsibilities: { fees_collector: "stripe", losses_collector: "stripe" },
+          },
+          configuration: { merchant: { capabilities: { card_payments: { requested: true } } } },
+          metadata: { orgId: "o1" },
+        },
+      ],
+    });
     expect(
       await p.onboardingLink({
         account: "acct_123",
@@ -255,11 +273,54 @@ describe("StripePaymentsProvider", () => {
         refreshUrl: "https://a/f",
       }),
     ).toEqual({ url: "https://connect.stripe.com/setup/x" });
+    expect(calls[1]).toMatchObject({
+      method: "v2.accountLinks.create",
+      args: [
+        {
+          account: "acct_123",
+          use_case: {
+            type: "account_onboarding",
+            account_onboarding: { return_url: "https://a/r", refresh_url: "https://a/f" },
+          },
+        },
+      ],
+    });
     expect(await p.getAccount("acct_123")).toEqual({
       account: "acct_123",
       chargesEnabled: true,
       detailsSubmitted: true,
     });
+  });
+});
+
+describe("when Stripe refuses", () => {
+  it("says why, without a status the API would pass on as its own", async () => {
+    const refused = new Stripe.errors.StripeInvalidRequestError({
+      message: "Stripe no longer recommends Accounts v1.",
+      statusCode: 400,
+      requestId: "req_1",
+    } as never);
+    const client = {
+      v2: {
+        core: {
+          accounts: {
+            create: async () => {
+              throw refused;
+            },
+          },
+        },
+      },
+    };
+    const p = new StripePaymentsProvider(
+      { secretKey: "sk_test_fake", webhookSecrets: [SECRET] },
+      client as unknown as Stripe,
+    );
+    const err = await p
+      .createAccount({ orgName: "N", email: "o@example.org", orgId: "o1" })
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(PaymentsError);
+    expect(err).toMatchObject({ message: refused.message, processorStatus: 400 });
+    expect(err).not.toHaveProperty("statusCode");
   });
 });
 
