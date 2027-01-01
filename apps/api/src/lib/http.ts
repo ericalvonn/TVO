@@ -1,6 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { ZodError } from "zod";
 import { toRuleError } from "@pb/db";
+import { PaymentsError } from "@pb/providers";
 import { TwoFactorError } from "../auth/two-factor.js";
 
 /** An error the API means to send, with a stable code the UI turns into plain words. */
@@ -16,6 +17,8 @@ export class ApiError extends Error {
 
 const MESSAGES: Record<string, string> = {
   not_signed_in: "Please sign in.",
+  payments_refused:
+    "Our payment processor couldn't do that right now. Please try again, and contact Proof & Batter if it keeps happening.",
   cross_site_request:
     "That request came from another website, so it was refused. Please try again from the dashboard.",
   two_factor_required: "Enter the code from your authenticator app to continue.",
@@ -151,6 +154,11 @@ export function errorHandler(err: unknown, req: FastifyRequest, reply: FastifyRe
   }
   const rule = toRuleError(err);
   if (rule) return send(reply, rule.status, rule.message);
+  // The processor's reason goes to our log; people get plain words.
+  if (err instanceof PaymentsError) {
+    req.log.error(err, `Payment processor: ${err.message}`);
+    return send(reply, 502, "payments_refused");
+  }
   const status = (err as { statusCode?: number }).statusCode;
   if (status && status >= 400 && status < 500)
     return reply
