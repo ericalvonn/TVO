@@ -240,3 +240,72 @@ export function hoursAlertEmail(
     from,
   };
 }
+
+export interface DisputeDetails {
+  purpose: "invoice" | "donation" | "billing";
+  status: "open" | "won" | "lost";
+  disputeCents: number;
+  /** The whole payment went back. */
+  full: boolean;
+  respondBy: string | null;
+  orgName: string;
+  orgSlug: string;
+  number: string | null;
+  targetId: string;
+  owners: string[];
+  studio: string[];
+}
+
+/** A customer disputed a payment, or the bank decided. Never names the customer: the studio gets it too. */
+export function disputeEmail(
+  d: DisputeDetails,
+  to: string,
+  link: string,
+  from: string,
+): EmailMessage {
+  const what =
+    d.purpose === "donation"
+      ? `a gift${d.number ? ` (receipt ${d.number})` : ""} to ${d.orgName}`
+      : d.purpose === "billing"
+        ? `${d.orgName}'s payment of Proof & Batter invoice ${d.number}`
+        : `a payment on ${d.orgName}'s invoice ${d.number}`;
+  const amount = money(d.disputeCents);
+  const by = d.respondBy ? day(d.respondBy) : "";
+  const text = {
+    open: {
+      subject: `Payment disputed: ${amount}`,
+      paragraphs: [
+        `${amount} of ${what} was disputed with the customer's bank.`,
+        `Answer it in the Stripe account the payment was made to${by ? `, by ${by}` : ""}. The bank may decide for the customer if nobody answers in time.`,
+        "The payment shows as disputed until the bank decides.",
+      ],
+    },
+    won: {
+      subject: `Dispute closed: you keep ${amount}`,
+      paragraphs: [
+        `The dispute over ${what} is closed. The ${amount} is kept. Nothing else to do.`,
+      ],
+    },
+    lost: {
+      subject: `Dispute lost: ${amount} returned`,
+      paragraphs: [
+        `The bank decided for the customer, so ${amount} of ${what} was returned to them.`,
+        d.full && d.purpose !== "donation"
+          ? "The invoice is open again. If it shouldn't be paid, void it."
+          : "It now shows as refunded.",
+      ],
+    },
+  }[d.status];
+  return {
+    ...render({
+      to,
+      subject: text.subject,
+      hello: "Hi,",
+      paragraphs: text.paragraphs,
+      links: [{ label: "See the payment", href: link }],
+      signoff: "Proof & Batter",
+      kind: "payment_dispute",
+    }),
+    from,
+  };
+}

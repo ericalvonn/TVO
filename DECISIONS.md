@@ -519,3 +519,11 @@ A refusal from Stripe is now a `PaymentsError`: its reason goes to the API's log
 Approved by Erica (Phase 10 part 4): `@sentry/node` and `@sentry/nextjs`, on the free Developer plan. Each report is rebuilt from a list of allowed fields rather than cleaned of known bad ones, so a Sentry update that starts collecting something new sends nothing new. Sentry's default collectors, tracing, logs and session replay are all off. Organization names are left out too: `/w/:x/invoices/:x`. Each app has its own project, and a missing `SENTRY_DSN` turns it off.
 
 Browser errors show minified code positions, because source maps aren't uploaded (that needs a Sentry token in the build). Server errors show real files and lines in the API.
+
+### 2027-01-01 — Refunds, disputes and disconnecting (Phase 10 part 5)
+
+Approved by Erica. Money that came back is counted on the payment: refunds plus a lost dispute. Only a payment returned in full reopens its invoice; a part shows as an amount refunded and leaves it paid. This now covers Proof & Batter's own invoices too. A reopened one gets at least seven more days, so a refund never makes a client look late, and the studio voids it if nothing is owed.
+
+- **Disputes** are answered in Stripe, not here. The owners and the studio are emailed when one opens and when it's decided, without the customer's name. A disputed plan payment goes to the studio only. Customers don't see the word "Disputed". A bank inquiry that closes without becoming a dispute counts as won.
+- **Disconnecting** closes the payment pages customers have open, within a minute or so. If the client removed the connection in Stripe we can't reach those pages any more; Stripe closes them within a day. Connecting again after that makes a new Stripe account, because we can't get back into the old one. Archiving an organization disconnects its account.
+- **Monthly gifts keep running after a disconnect.** They're charged in the organization's own account and donors agreed to them, so the Money page says how many there are and where to stop them, rather than cancelling them silently.

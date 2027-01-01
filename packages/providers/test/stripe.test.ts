@@ -40,7 +40,20 @@ function fake() {
           payment_status: "paid",
           status: "complete",
         }),
-        list: rec("sessions.list", { data: [{ id: "cs_9", metadata: { invoiceId: "i1" } }] }),
+        // pi_gift_*: one month of a recurring gift, which has no checkout page of its own.
+        list: async (...args: unknown[]) => {
+          calls.push({ method: "sessions.list", args });
+          const pi = (args[0] as { payment_intent: string }).payment_intent;
+          return { data: /^pi_(gift|other)/.test(pi) ? [] : [{ id: "cs_9", mode: "payment" }] };
+        },
+        expire: rec("sessions.expire", {}),
+      },
+    },
+    invoicePayments: {
+      list: async (...args: unknown[]) => {
+        calls.push({ method: "invoicePayments.list", args });
+        const q = args[0] as { payment: { payment_intent: string } };
+        return { data: q.payment.payment_intent === "pi_gift" ? [{ invoice: "in_7" }] : [] };
       },
     },
     v2: {
@@ -232,16 +245,126 @@ describe("StripePaymentsProvider", () => {
         data: { object: { refunded: true, payment_intent: "pi_1", amount_refunded: 21_000 } },
       }),
     ).toMatchObject({ type: "payment.refunded", paymentId: "cs_9" });
-    // A partial refund doesn't reopen anything.
+    // A part refund says how much went back so far.
     expect(
       await parse({
         type: "charge.refunded",
+        account: "acct_org",
         data: { object: { refunded: false, payment_intent: "pi_1", amount_refunded: 100 } },
+      }),
+    ).toMatchObject({
+      type: "payment.refunded",
+      paymentId: "cs_9",
+      amountCents: 100,
+      account: "acct_org",
+    });
+    // One month of a recurring gift is known by Stripe's invoice.
+    expect(
+      await parse({
+        type: "charge.refunded",
+        data: { object: { payment_intent: "pi_gift", amount_refunded: 1500 } },
+      }),
+    ).toMatchObject({ type: "payment.refunded", paymentId: "in_7" });
+    // Something the organization sold elsewhere.
+    expect(
+      await parse({
+        type: "charge.refunded",
+        data: { object: { payment_intent: "pi_other", amount_refunded: 1500 } },
       }),
     ).toMatchObject({ type: "ignored" });
     expect(await parse({ type: "customer.created", data: { object: {} } })).toMatchObject({
       type: "ignored",
     });
+  });
+
+  it("turns disputes and a cut connection into our events", async () => {
+    const { p } = fake();
+    const parse = (e: Record<string, unknown>) => {
+      const s = signed(e);
+      return p.parseWebhook(s.payload, s.headers);
+    };
+    const about = (type: string, status: string) =>
+      parse({
+        type,
+        account: "acct_org",
+        data: {
+          object: {
+            id: "du_1",
+            amount: 900,
+            payment_intent: "pi_1",
+            status,
+            evidence_details: { due_by: 1_800_000_000 },
+          },
+        },
+      });
+    expect(await about("charge.dispute.created", "needs_response")).toMatchObject({
+      type: "payment.disputed",
+      paymentId: "cs_9",
+      disputeRef: "du_1",
+      status: "open",
+      amountCents: 900,
+      respondBy: new Date(1_800_000_000_000),
+      account: "acct_org",
+    });
+    for (const [said, means] of [
+      ["won", "won"],
+      ["lost", "lost"],
+      ["warning_closed", "won"],
+    ] as const)
+      expect(await about("charge.dispute.closed", said)).toMatchObject({
+        status: means,
+        respondBy: null,
+      });
+    expect(
+      await parse({
+        type: "account.application.deauthorized",
+        account: "acct_org",
+        data: { object: { id: "ca_1" } },
+      }),
+    ).toMatchObject({ type: "account.disconnected", account: "acct_org" });
+  });
+
+  it("closes an open payment page, leaves a paid one, and says when it has no access", async () => {
+    const make = (retrieve: () => Promise<unknown>) => {
+      const expired: unknown[][] = [];
+      const client = {
+        checkout: {
+          sessions: {
+            retrieve,
+            expire: async (...args: unknown[]) => void expired.push(args),
+          },
+        },
+      };
+      const p = new StripePaymentsProvider(
+        { secretKey: "sk_test_fake", webhookSecrets: [SECRET] },
+        client as unknown as Stripe,
+      );
+      return { p, expired };
+    };
+    const open = make(async () => ({ status: "open" }));
+    expect(await open.p.closePaymentLink("cs_1", "acct_org")).toBe("closed");
+    expect(open.expired).toEqual([["cs_1", undefined, { stripeAccount: "acct_org" }]]);
+    for (const [status, out] of [
+      ["complete", "finished"],
+      ["expired", "closed"],
+    ]) {
+      const x = make(async () => ({ status }));
+      expect(await x.p.closePaymentLink("cs_1")).toBe(out);
+      expect(x.expired).toEqual([]);
+    }
+    const started = make(async () => ({ status: "open" }));
+    expect(await started.p.closePaymentLink("sub_1", "acct_org")).toBe("finished");
+    expect(started.expired).toEqual([]);
+    const refused = (statusCode: number) =>
+      make(async () => {
+        throw new Stripe.errors.StripePermissionError({
+          type: "invalid_request_error",
+          message: "no",
+          statusCode,
+        } as never);
+      });
+    expect(await refused(403).p.closePaymentLink("cs_1", "acct_gone")).toBe("no_access");
+    await expect(refused(500).p.closePaymentLink("cs_1")).rejects.toThrow("no");
   });
 
   it("creates accounts the organization runs itself, and onboarding links", async () => {

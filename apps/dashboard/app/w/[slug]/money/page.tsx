@@ -3,9 +3,15 @@
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { WorkspacePage, useWs } from "@/components/Workspace";
-import { Alert, Messages, useAction, useApi } from "@/components/ui";
+import { Alert, Messages, formatDate, useAction, useApi } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { MoneyStatus } from "@/lib/money";
+
+const WHY_OFF = {
+  owner: "Payments were switched off here",
+  processor: "The connection was removed in Stripe",
+  offboarded: "Payments were switched off when this workspace was closed",
+};
 
 /** The organization's own payment account: where its customers' and donors' money goes. */
 function MoneyPage() {
@@ -28,6 +34,8 @@ function MoneyPage() {
   }, [back, r.data?.account?.status]);
   const m = r.data;
   const a = m?.account && m.account.status !== "disconnected" ? m.account : null;
+  const off = m?.account?.status === "disconnected" ? m.account : null;
+  const gifts = (n: number) => `${n} monthly ${n === 1 ? "gift" : "gifts"}`;
   const connect = () =>
     void act.run(async () => {
       const { url } = await api<{ url: string }>(`/api/orgs/${ws.slug}/payments-account/connect`, {
@@ -53,8 +61,21 @@ function MoneyPage() {
               ? "Your payment account is ready"
               : a
                 ? "Finish setting up your payment account"
-                : "Set up a payment account"}
+                : off
+                  ? "Payments are switched off"
+                  : "Set up a payment account"}
           </h2>
+          {off && (
+            <Alert kind="info">
+              {WHY_OFF[off.disconnectReason ?? "owner"]}
+              {off.disconnectedAt && ` on ${formatDate(off.disconnectedAt)}`}. Nobody can pay
+              online, and earlier payment links are closed.
+              {off.monthlyGifts > 0 &&
+                ` ${gifts(off.monthlyGifts)} ${off.monthlyGifts === 1 ? "is" : "are"} still charged in your own Stripe account. Stop ${off.monthlyGifts === 1 ? "it" : "them"} ${
+                  off.disconnectReason === "processor" ? "" : "on the Gifts page or "
+                }in your Stripe dashboard.`}
+            </Alert>
+          )}
           {a?.status === "active" && a.chargesEnabled ? (
             <p style={{ margin: 0 }}>
               Customers can pay invoices
@@ -68,8 +89,9 @@ function MoneyPage() {
             </p>
           ) : (
             <p style={{ margin: 0 }}>
-              You&apos;ll set up an account with our payment processor. It asks for your business
-              details and where to send payouts.
+              {off && "To take payments again, set them up below. "}You&apos;ll set up an account
+              with our payment processor. It asks for your business details and where to send
+              payouts.
             </p>
           )}
           <Messages error={act.error} done={act.done} />
@@ -92,7 +114,11 @@ function MoneyPage() {
                   disabled={act.busy}
                   onClick={() =>
                     window.confirm(
-                      "Stop taking payments here? Customers and donors won't be able to start new payments. You can set it up again later.",
+                      `Stop taking payments here? Customers and donors won't be able to pay, and payment pages they have open will close.${
+                        a.monthlyGifts > 0
+                          ? ` ${gifts(a.monthlyGifts)} will keep being charged in your own Stripe account until you stop them on the Gifts page.`
+                          : ""
+                      } You can set it up again later.`,
                     ) &&
                     void act.run(async () => {
                       await api(`/api/orgs/${ws.slug}/payments-account/disconnect`, { body: {} });

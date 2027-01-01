@@ -52,6 +52,11 @@ export interface BillingInvoice {
   dueOn: string;
   status: "open" | "paid" | "void";
   totalCents: number;
+  /** Of a paid invoice, how much was refunded. */
+  refundedCents: number;
+  disputed: boolean;
+  /** Paid once, refunded in full, and open again. */
+  refunded: boolean;
   paidOn: string | null;
   daysLate: number | null;
   voidReason: string | null;
@@ -232,6 +237,10 @@ export interface MoneyStatus {
     status: "pending" | "active" | "disconnected";
     chargesEnabled: boolean;
     detailsSubmitted: boolean;
+    disconnectedAt: string | null;
+    disconnectReason: "owner" | "processor" | "offboarded" | null;
+    /** Monthly gifts still being charged in the organization's own account. */
+    monthlyGifts: number;
   } | null;
   canConnect: boolean;
   processor: string;
@@ -250,6 +259,11 @@ export interface InvoiceSummary {
   discountCents: number;
   totalCents: number;
   amountPaidCents: number;
+  /** Of what's paid, how much was refunded. */
+  refundedCents: number;
+  disputed: boolean;
+  /** Paid once, refunded in full, and due again. */
+  refunded: boolean;
   issuedOn: string | null;
   dueOn: string | null;
   fromEstimateId: string | null;
@@ -275,6 +289,13 @@ export interface InvoiceDetail extends InvoiceSummary {
     status: string;
     createdAt: string;
     succeededAt: string | null;
+    refundedCents: number;
+    dispute: {
+      status: "open" | "won" | "lost";
+      amountCents: number;
+      openedAt: string;
+      respondBy: string | null;
+    } | null;
   }[];
   related: {
     id: string;
@@ -313,6 +334,8 @@ export interface Gift {
   donorName: string;
   donorEmail: string | null;
   amountCents: number;
+  refundedCents: number;
+  disputed: boolean;
   fund: string;
   note: string;
   method: string;

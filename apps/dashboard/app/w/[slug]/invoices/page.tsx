@@ -171,7 +171,18 @@ function InvoicesPage() {
                     <td data-label="Total" className="pb-num">
                       {formatMoney(i.totalCents)}
                     </td>
-                    <td data-label="Status">{statusBadge(i)}</td>
+                    <td data-label="Status">
+                      {i.disputed && (
+                        <>
+                          <span className="pb-badge pb-badge--warn">Disputed</span>{" "}
+                        </>
+                      )}
+                      {statusBadge(i)}
+                      {i.refundedCents > 0 && (
+                        <span className="pb-muted"> {formatMoney(i.refundedCents)} refunded</span>
+                      )}
+                      {i.refunded && <span className="pb-muted"> Payment refunded, due again</span>}
+                    </td>
                   </tr>
                 ))}
               </tbody>

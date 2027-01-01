@@ -16,6 +16,7 @@ interface Shown {
   discountCents: number;
   totalCents: number;
   amountPaidCents: number;
+  refundedCents: number;
   issuedOn: string | null;
   dueOn: string | null;
   paidAt: string | null;
@@ -156,6 +157,9 @@ function Invoice({ token }: { token: string }) {
             <p style={{ margin: 0 }}>
               Paid so far {money(v.amountPaidCents)} · left to pay {money(due)}
             </p>
+          )}
+          {v.refundedCents > 0 && (
+            <p style={{ margin: 0 }}>{money(v.refundedCents)} was refunded to you.</p>
           )}
           {v.dueOn && v.status === "sent" && v.kind !== "estimate" && (
             <p style={{ margin: 0 }}>Due {day(v.dueOn)}</p>
