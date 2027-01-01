@@ -314,6 +314,11 @@ function InvoicePage({ id }: { id: string }) {
         </div>
       )}
 
+      {i.status === "draft" && i.contact.email && i.lines.length === 0 && (
+        <p className="pb-hint" id="send-hint" style={{ margin: 0 }}>
+          Add at least one line and save the draft, then you can send it.
+        </p>
+      )}
       <div className="pb-row">
         {i.status === "draft" && (
           <>
@@ -321,6 +326,7 @@ function InvoicePage({ id }: { id: string }) {
               type="button"
               className="pb-button pb-button--accent"
               disabled={act.busy || !i.contact.email || i.lines.length === 0}
+              aria-describedby={i.contact.email && i.lines.length === 0 ? "send-hint" : undefined}
               onClick={send}
             >
               Send the {label.toLowerCase()} to {i.contact.name}

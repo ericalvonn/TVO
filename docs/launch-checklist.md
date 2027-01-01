@@ -71,27 +71,27 @@ Phase 8 is done when every item passes. **Built and checked** items were verifie
 
 ## Real providers (before the first client)
 
-| Item                                                                                   | Status                                                 |
-| -------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Email (Resend): sending domain verified, webhook secret set, one sign-in link received | **Your step**                                          |
-| Storage (R2, S3 or B2): bucket, key, CORS; one upload and download in staging          | **Your step**                                          |
-| Stripe: one test-mode payment and its webhook in staging                               | **Your step**                                          |
-| Twilio (only for clients who text): registration approved, one text and a STOP         | **Your step**                                          |
-| First studio admin created, two-factor on                                              | **Your step** (`docs/railway.md` → First studio admin) |
-| Real client data only after this checklist is complete                                 | **Your step**                                          |
+| Item                                                                                   | Status                                                                                                                                    |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Email (Resend): sending domain verified, webhook secret set, one sign-in link received | Sign-in link received on staging 2027-01-01. Webhook secret: **your step**                                                                |
+| Storage (R2, S3 or B2): bucket, key, CORS; one upload and download in staging          | Upload and download passed on staging 2027-01-01 (R2). Production bucket and key: **your step**                                           |
+| Stripe: one test-mode payment and its webhook in staging                               | Passed on staging 2027-01-01: a client connected its own account, a customer paid it, a client paid the studio, and a refund was recorded |
+| Twilio (only for clients who text): registration approved, one text and a STOP         | **Your step**                                                                                                                             |
+| First studio admin created, two-factor on                                              | Done on staging 2027-01-01. Production: **your step** (`docs/railway.md` → First studio admin)                                            |
+| Real client data only after this checklist is complete                                 | **Your step**                                                                                                                             |
 
 ## What is simulated, and not production-ready until tested live
 
-Development and tests use stand-ins for every outside service. Each real adapter is written against the provider's documented API and tested with recorded or mocked responses, **never against a live account**. Every stand-in refuses to start in production.
+Development and tests use stand-ins for every outside service. Each real adapter is written against the provider's documented API and tested with recorded or mocked responses. The last column says what has also been tried against the real service. Every stand-in refuses to start in production.
 
-| Service                                | Stand-in (development and tests)                        | Real adapter                                                                                                | Live test done                               |
-| -------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Email                                  | Console (prints to the log) and in-memory               | Resend                                                                                                      | No                                           |
-| File storage                           | Local disk and in-memory                                | S3-compatible (R2, S3, B2), signed with AWS Signature V4; verified against AWS's published signing examples | No                                           |
-| Payments                               | In-memory, with a test checkout page (development only) | Stripe (Connect Standard, hosted checkout)                                                                  | No; live payments stay off until you approve |
-| Texting                                | In-memory                                               | Twilio                                                                                                      | No                                           |
-| Calendars                              | Built-in test calendar                                  | Google Calendar, Microsoft 365                                                                              | No                                           |
-| Drafting (roadmap, Proof Room answers) | Test drafter                                            | Claude API                                                                                                  | No                                           |
+| Service                                | Stand-in (development and tests)                        | Real adapter                                                                                                | Live test done                                                          |
+| -------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Email                                  | Console (prints to the log) and in-memory               | Resend                                                                                                      | Staging 2027-01-01: sign-in link received                               |
+| File storage                           | Local disk and in-memory                                | S3-compatible (R2, S3, B2), signed with AWS Signature V4; verified against AWS's published signing examples | Staging 2027-01-01: upload and download on R2                           |
+| Payments                               | In-memory, with a test checkout page (development only) | Stripe (Connect Standard, hosted checkout)                                                                  | Staging 2027-01-01, test mode; live payments stay off until you approve |
+| Texting                                | In-memory                                               | Twilio                                                                                                      | No                                                                      |
+| Calendars                              | Built-in test calendar                                  | Google Calendar, Microsoft 365                                                                              | No                                                                      |
+| Drafting (roadmap, Proof Room answers) | Test drafter                                            | Claude API                                                                                                  | No                                                                      |
 
 The widgets, dashboard and portal have few unit tests of their own. Since 2026-12-28, end-to-end tests (`pnpm e2e`) cover eight main flows in a real browser against the development stand-ins; other screens are covered by the API tests, the accessibility audit and the keyboard checks.
 

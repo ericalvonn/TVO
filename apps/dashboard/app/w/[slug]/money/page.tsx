@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { WorkspacePage, useWs } from "@/components/Workspace";
 import { Alert, Messages, useAction, useApi } from "@/components/ui";
@@ -103,6 +104,12 @@ function MoneyPage() {
                 </button>
               )}
             </div>
+          ) : ws.me.user.isStudioAdmin ? (
+            <p style={{ margin: 0 }}>
+              You need support access to set this up or change it. It closes after 60 minutes.{" "}
+              <Link href={`/studio/orgs/${ws.slug}`}>Open support access</Link>, then come back
+              here.
+            </p>
           ) : (
             <p className="pb-muted" style={{ margin: 0 }}>
               Only an owner can set this up or change it.

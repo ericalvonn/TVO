@@ -2,7 +2,7 @@
 
 Statuses: Not Started, Awaiting Approval, In Progress, Implemented, Tested, Blocked, Approved, Merged, Deployed. Code written is not done; code complete, staging-ready and production-ready are separate.
 
-## Where work stopped (2026-12-31, staging created on Railway)
+## Where work stopped (2027-01-01, staging live)
 
 - **Merged:** Phase 9 (#6), its accessibility fixes (#7), the decisions (#8) and date-dependent test fixes (#9). Nothing is deployed to Railway.
 - **Decided 2026-12-31:** the domain is `theproofandbatter.com`; R2 for files; Backblaze B2 for independent backups; Resend verified on the domain; the legal pages are live (see `DECISIONS.md`).
@@ -10,8 +10,10 @@ Statuses: Not Started, Awaiting Approval, In Progress, Implemented, Tested, Bloc
 - **Approved 2026-12-31:** the Phase 10 plan, with every recommendation in its section A.
 - **Done:** parts 0 and 1 merged (#10, #11). Staging created on Railway: project `proof-and-batter`, environment `staging`, Postgres 18 with daily backups, and services api, dashboard and portal with their settings (set on the services; Railway no longer reads `railway.json`) and the generated secrets. The first api deploy applied 16 migrations and loaded the staging seed, then stopped for want of the provider keys.
 - **Part 3 done** (#13, #14, #15). The staging `backup` service ran on 2026-12-31: the encrypted dump reached B2, and the B2 drill restored it into a new Postgres 18 service and passed (86 tables, 420 rows, walls between organizations hold). Erica decided to rely on the B2 drill: Railway restores its own backups only in place, so they're for recovery, not drills. Still open: the B2 lifecycle rules on `Proof-and-Batter` (Erica).
-- **Also open:** Railway doesn't deploy merges to `main` by itself. Deploys so far were started by commit.
-- **Next task:** Erica adds the Resend, R2 and Stripe test keys in Railway (checklist steps 4, 6 and 7), then the custom domains (step 9). When the api gets its R2 keys, its `S3_ENDPOINT` has no `.us.` (see the plan, step 4.5).
+- **Staging is up (2027-01-01):** api, dashboard and portal are healthy at the three `staging-` addresses, and merges to `main` deploy by themselves (Railway's GitHub app, with auto-deploy on each service).
+- **Part 2, mostly done (2027-01-01):** sign-in by email with two-factor, R2 upload and download, a client connecting its own Stripe account (Accounts v2, #18), a customer paying a client, a client paying the studio, and a refund, all in test mode. Left: partial refunds (after part 5) and deleting a file.
+- **Found in part 2, for part 5:** refunding a client's payment to the studio leaves that billing invoice marked paid (`app.record_payment` only reopens organization invoices and gifts).
+- **Next task:** part 4 (Sentry and uptime) and part 5 (Stripe Connect). Erica: the B2 lifecycle rules, and the Sentry and UptimeRobot accounts.
 
 ## Phase 9 status
 
