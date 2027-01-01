@@ -7,6 +7,7 @@ import { TwoFactorService } from "./auth/two-factor.js";
 import { trustedOrigins, type Config } from "./config.js";
 import { Encryptor } from "./lib/crypto.js";
 import { ApiError, errorHandler } from "./lib/http.js";
+import type { Report } from "./lib/reporting.js";
 import { FORBIDDEN_NUMBER_MESSAGE, looksLikeForbiddenNumber } from "./lib/least-data.js";
 import { meRoutes } from "./routes/me.js";
 import { orgRoutes } from "./routes/orgs.js";
@@ -73,6 +74,8 @@ export interface AppDeps {
   now?: () => number;
   rateLimit?: AuthDeps["rateLimit"];
   logger?: boolean;
+  /** Sends an unexpected error to error tracking. */
+  report?: Report;
   /** Run background jobs in this process (the server does; tests call worker.runOnce()). */
   runWorker?: boolean;
   kickJobs?: () => void;
@@ -146,6 +149,7 @@ export function buildApp(deps: AppDeps): App {
     roadmap: deps.providers.roadmap,
     responses: deps.providers.responses,
     log: (msg, extra) => server.log.warn(extra ?? {}, msg),
+    report: deps.report,
   });
   let kick: NodeJS.Timeout | null = null;
   const services = {
@@ -176,7 +180,13 @@ export function buildApp(deps: AppDeps): App {
         },
   };
 
-  server.setErrorHandler(errorHandler);
+  server.setErrorHandler((err, req, reply) => {
+    errorHandler(err, req, reply);
+    // Ours to fix only: refusals (4xx) are normal. Route patterns, never the address.
+    if (reply.statusCode >= 500)
+      deps.report?.(err, { method: req.method, route: req.routeOptions.url ?? "unknown" });
+    return reply;
+  });
 
   server.addHook("onSend", async (_req, reply) => {
     reply.header("cache-control", "no-store");
