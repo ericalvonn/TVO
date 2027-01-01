@@ -43,16 +43,17 @@ Calendar tokens and two-factor secrets are encrypted in the database (AES-256-GC
 
 ## Who processes it (subprocessors)
 
-| Service                         | What it sees                                                                                        | When                            |
-| ------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------- |
-| Railway                         | Everything in the database (hosting)                                                                | Always                          |
-| The storage provider (R2/S3/B2) | Uploaded files                                                                                      | Always                          |
-| Resend (email)                  | Recipient addresses and email content                                                               | Each email sent or received     |
-| Twilio (texting)                | Phone numbers and text content                                                                      | Each text, for clients who text |
-| Stripe                          | Payer name and email, amount; Stripe collects card details itself                                   | Each payment                    |
-| Google and Microsoft calendars  | Appointment times and titles written to a connected calendar                                        | Clients who connect one         |
-| Anthropic (Claude)              | Diagnostic answers and Operating Profile (roadmap drafts); Proof Room evidence text (answer drafts) | When drafting is used           |
-| The uptime checker              | Only whether the health check answers                                                               | Every few minutes               |
+| Service                         | What it sees                                                                                                                                                    | When                                            |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Railway                         | Everything in the database (hosting)                                                                                                                            | Always                                          |
+| The storage provider (R2/S3/B2) | Uploaded files                                                                                                                                                  | Always                                          |
+| Resend (email)                  | Recipient addresses and email content                                                                                                                           | Each email sent or received                     |
+| Sentry (error tracking)         | Error type, the message with personal details removed, code locations, the page or route pattern. No names, emails, addresses, IP addresses, cookies or content | Each unexpected error, when `SENTRY_DSN` is set |
+| Twilio (texting)                | Phone numbers and text content                                                                                                                                  | Each text, for clients who text                 |
+| Stripe                          | Payer name and email, amount; Stripe collects card details itself                                                                                               | Each payment                                    |
+| Google and Microsoft calendars  | Appointment times and titles written to a connected calendar                                                                                                    | Clients who connect one                         |
+| Anthropic (Claude)              | Diagnostic answers and Operating Profile (roadmap drafts); Proof Room evidence text (answer drafts)                                                             | When drafting is used                           |
+| The uptime checker              | Only whether the health check answers                                                                                                                           | Every few minutes                               |
 
 ## How long it's kept
 

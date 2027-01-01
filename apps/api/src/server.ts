@@ -3,7 +3,9 @@ import { createPool, keepPoolAlive } from "@pb/db";
 import { createProviders } from "@pb/providers";
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
+import { finishReporting, startReporting } from "./lib/reporting.js";
 
+const report = startReporting(process.env);
 const config = loadConfig();
 const appPool = createPool(config.APP_DATABASE_URL, 10);
 // The sign-in service's tables live in the auth schema.
@@ -22,6 +24,7 @@ const { server } = buildApp({
   authPool,
   providers: createProviders(process.env),
   logger: true,
+  report,
   // Set WORKER=off on extra API instances that should only serve requests.
   runWorker: process.env.WORKER !== "off",
 });
@@ -29,6 +32,7 @@ const { server } = buildApp({
 const shutdown = async () => {
   await server.close();
   await Promise.all([appPool.end(), authPool.end()]);
+  await finishReporting();
   process.exit(0);
 };
 process.on("SIGTERM", shutdown);

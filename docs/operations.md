@@ -79,6 +79,10 @@ The monitor emails the studio when no restore test has passed in 35 days, and, i
 
 **System health** (Studio → System health) shows the same in one place: worker check-ins, jobs waiting, overdue, retrying and failed (kinds and errors only, never their content), rejected webhooks, server errors by route, alerts sent, the last restore test, the last B2 backup (and the last failed one), which providers are connected, and the legal links.
 
+**Error tracking (Sentry).** With `SENTRY_DSN` set, the API (server errors and failed jobs), the dashboard and the portal (broken pages, in the browser and on the server) each send unexpected errors to their own Sentry project: `pb-api`, `pb-dashboard` and `pb-portal`. Refusals (4xx) aren't sent. `packages/ui/src/reporting.ts` rebuilds every report from a short list of allowed fields, so it never holds who the person is, their IP address, page addresses, requests, cookies or the values of variables, and emails, numbers, links and keys are taken out of messages. Tests check what is really sent. Tracing, logs and session replay are off: they would collect far more, and the free plan allows 5,000 errors a month. To add a field, add it there and to its test.
+
+The dashboard and portal build the DSN into their pages, so redeploy them after changing it. To turn error tracking off, remove `SENTRY_DSN` and redeploy.
+
 Logs are Railway's: JSON lines from the API, with cookies and authorization headers removed.
 
 ## When something breaks

@@ -36,6 +36,7 @@ import {
   type DonationReceipt,
 } from "../domain/money.js";
 import type { Encryptor } from "../lib/crypto.js";
+import type { Report } from "../lib/reporting.js";
 import {
   appointmentEmail,
   manageUrl,
@@ -59,6 +60,7 @@ export interface WorkerDeps {
   /** Null: drafting is off and people write grant answers by hand. */
   responses?: ResponseDrafter | null;
   log?: (msg: string, extra?: Record<string, unknown>) => void;
+  report?: Report;
 }
 
 interface Job {
@@ -114,7 +116,10 @@ export class JobWorker {
     const tick = () => {
       this.running ??= this.runOnce()
         .then(() => undefined)
-        .catch((e) => this.d.log?.("job worker tick failed", { error: String(e) }))
+        .catch((e) => {
+          this.d.log?.("job worker tick failed", { error: String(e) });
+          this.d.report?.(e, { job: "worker" });
+        })
         .finally(() => {
           this.running = null;
         });
@@ -162,6 +167,7 @@ export class JobWorker {
               attempt: job.attempts,
               error,
             });
+            this.d.report?.(e, { job: job.kind });
           }
         }
         await this.tx((tx) => sql`SELECT app.finish_job(${job.id}::bigint, ${error})`.execute(tx));

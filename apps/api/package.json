@@ -13,6 +13,7 @@
     "@pb/providers": "workspace:*",
     "@pb/ui": "workspace:*",
     "@pb/widgets": "workspace:*",
+    "@sentry/node": "11.30.0",
     "better-auth": "^1.7.31",
     "fastify": "^5.12.10",
     "kysely": "^0.29.10",

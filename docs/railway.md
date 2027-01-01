@@ -49,6 +49,8 @@ Provider variables for email, payments, texting, calendars and drafting are list
 | --------- | ---------------------------------------------------------------------- |
 | `API_URL` | The api service's private URL, e.g. `http://api.railway.internal:4000` |
 
+All three also take `SENTRY_DSN` (optional), each with its own Sentry project's DSN. Unset: no error tracking.
+
 Keep every secret in Railway variables. Never commit them.
 
 ## 4. What happens on deploy

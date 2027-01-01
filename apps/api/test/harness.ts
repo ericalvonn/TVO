@@ -48,7 +48,12 @@ export interface Harness {
   close(): Promise<void>;
 }
 
-export async function harness(opts: Partial<Pick<AppDeps, "rateLimit">> = {}): Promise<Harness> {
+export async function harness(
+  opts: Partial<Pick<AppDeps, "rateLimit" | "report">> & {
+    /** Adds test-only routes before the server is ready. */
+    routes?: (server: App["server"]) => void;
+  } = {},
+): Promise<Harness> {
   const appPool = createPool(APP_URL, 5);
   const authPool = new pg.Pool({
     connectionString: AUTH_URL,
@@ -74,7 +79,9 @@ export async function harness(opts: Partial<Pick<AppDeps, "rateLimit">> = {}): P
     providers,
     now: () => clock.now,
     rateLimit: opts.rateLimit ?? { window: 60, max: 10_000, magicLinkMax: 10_000 },
+    report: opts.report,
   });
+  opts.routes?.(app.server);
   await app.server.ready();
   return {
     app,

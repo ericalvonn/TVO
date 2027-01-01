@@ -13,7 +13,8 @@ Statuses: Not Started, Awaiting Approval, In Progress, Implemented, Tested, Bloc
 - **Staging is up (2027-01-01):** api, dashboard and portal are healthy at the three `staging-` addresses, and merges to `main` deploy by themselves (Railway's GitHub app, with auto-deploy on each service).
 - **Part 2, mostly done (2027-01-01):** sign-in by email with two-factor, R2 upload and download, a client connecting its own Stripe account (Accounts v2, #18), a customer paying a client, a client paying the studio, and a refund, all in test mode. Left: partial refunds (after part 5) and deleting a file.
 - **Found in part 2, for part 5:** refunding a client's payment to the studio leaves that billing invoice marked paid (`app.record_payment` only reopens organization invoices and gifts).
-- **Next task:** part 4 (Sentry and uptime) and part 5 (Stripe Connect). Erica: the B2 lifecycle rules, and the Sentry and UptimeRobot accounts.
+- **Part 4, Sentry built (2027-01-01):** error reports from all three apps with personal details removed, and a page for when a screen breaks. Left: uptime monitors (Erica: the UptimeRobot account).
+- **Next task:** part 5 (Stripe Connect). Erica: the B2 lifecycle rules.
 
 ## Phase 9 status
 

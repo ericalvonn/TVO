@@ -8,6 +8,13 @@ const API_URL = process.env.API_URL ?? "http://localhost:4000";
  */
 const nextConfig: NextConfig = {
   transpilePackages: ["@pb/ui"],
+  // Built into the browser's scripts. A DSN only lets someone send reports, not read them.
+  env: {
+    NEXT_PUBLIC_SENTRY_DSN: process.env.SENTRY_DSN ?? "",
+    NEXT_PUBLIC_SENTRY_ENVIRONMENT:
+      process.env.RAILWAY_ENVIRONMENT_NAME ?? process.env.NODE_ENV ?? "development",
+    NEXT_PUBLIC_SENTRY_RELEASE: process.env.RAILWAY_GIT_COMMIT_SHA ?? "",
+  },
   poweredByHeader: false,
   async rewrites() {
     return [
