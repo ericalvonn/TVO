@@ -84,5 +84,6 @@ export function otpauthUri(secret: Buffer, account: string, issuer: string): str
     digits: "6",
     period: String(STEP_SECONDS),
   });
-  return `otpauth://totp/${label}?${params.toString()}`;
+  // Spaces as %20: some authenticator apps show a literal "+" or refuse the code.
+  return `otpauth://totp/${label}?${params.toString().replaceAll("+", "%20")}`;
 }
