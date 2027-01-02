@@ -21,6 +21,9 @@ const MESSAGES: Record<string, string> = {
     "Our payment processor couldn't do that right now. Please try again, and contact Proof & Batter if it keeps happening.",
   cross_site_request:
     "That request came from another website, so it was refused. Please try again from the dashboard.",
+  password_needed: "Create your own password to continue.",
+  password_exists:
+    'You already have a password. To change it, choose "Forgot password?" on the sign-in page.',
   two_factor_required: "Enter the code from your authenticator app to continue.",
   two_factor_setup_required: "Set up two-factor sign-in to continue.",
   not_allowed: "You don't have access to do that.",
@@ -132,6 +135,13 @@ const MESSAGES: Record<string, string> = {
   price_required: "Enter a price.",
   price_changed: "The price changed since you opened this. Please look again before you approve.",
   already_answered: "This has already been answered.",
+  newsletter_sent_in: "This one is already with the studio, so it can't be changed here.",
+  newsletter_empty: "Add a few words, a story or a photo first.",
+  newsletter_not_ready: "The studio is still working on this newsletter.",
+  too_many_files: "That's the most files one newsletter can hold. Remove one first.",
+  say_what: "Please say what to change, so the studio knows.",
+  receipt_type: "Receipts can be a JPG or PNG photo, or a PDF.",
+  receipts_waiting: "Save or remove some of the receipts that are waiting first.",
   group_changed: "Who's in this group just changed. Please check the number and send again.",
   group_too_big: "That's more than 500 people. Ask the studio to help you send it.",
   group_already_texted: "Everyone in this group just got that same text.",

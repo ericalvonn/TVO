@@ -56,7 +56,7 @@ Start the API, dashboard (http://localhost:3000) and portal (http://localhost:30
 pnpm dev
 ```
 
-Sign in at http://localhost:3000/sign-in with a seed address such as `avery.admin@proofandbatter.example` (studio admin) or `olivia.owner@northside.example.org` (owner). In development, emails print to the API's log, so copy the sign-in link from there.
+Open http://localhost:3000/sign-in, choose "Forgot password?" and enter a seed address such as `avery.admin@proofandbatter.example` (studio admin) or `olivia.owner@northside.example.org` (owner). In development, emails print to the API's log, so copy the link from there.
 
 ## Website widgets
 

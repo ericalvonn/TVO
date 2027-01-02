@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Browser, PORTAL, authenticator, harness, signedIn, type Harness } from "./harness.js";
+import { Browser, PASSWORD, authenticator, harness, signedIn, type Harness } from "./harness.js";
 
 let h: Harness;
 beforeAll(async () => {
@@ -11,12 +11,12 @@ const OWNER = "olivia.owner@northside.example.org";
 const STAFF = "sam.staff@northside.example.org";
 const MEMBER = "maria.member@northside.example.org";
 
-describe("magic-link sign-in", () => {
+describe("sign-in", () => {
   it("signs a known person in and sets a session cookie", async () => {
     const b = new Browser(h);
-    const { verify, message } = await b.signIn(STAFF);
-    expect(message.subject).toBe("Your sign-in link");
-    expect(verify.status).toBe(302);
+    const r = await b.signIn(STAFF);
+    expect(r.json).toEqual({ ok: true });
+    expect([r.headers["set-cookie"]].flat().join()).toMatch(/pb\.session_token=[^;]+;.*HttpOnly/i);
     const me = await b.get("/api/me");
     expect(me.status).toBe(200);
     expect(me.json.user.email).toBe(STAFF);
@@ -25,49 +25,36 @@ describe("magic-link sign-in", () => {
     ]);
   });
 
-  it("a link works only once", async () => {
-    const b = new Browser(h);
-    const { link } = await b.signIn(STAFF);
-    const again = new Browser(h);
-    await again.get(link.pathname + link.search);
-    expect((await again.get("/api/me")).status).toBe(401);
-  });
-
-  it("a link expires after 15 minutes", async () => {
-    const b = new Browser(h);
-    await b.post("/api/auth/sign-in/magic-link", { email: STAFF, callbackURL: "/" });
-    const link = new URL(/https?:\/\/\S+/.exec(h.email.lastTo(STAFF)!.text)![0]);
-    await h.admin.query("UPDATE auth.verifications SET expires_at = now() - interval '1 minute'");
-    await b.get(link.pathname + link.search);
-    expect((await b.get("/api/me")).status).toBe(401);
-  });
-
-  it("never creates accounts and never says whether an email has one", async () => {
-    const b = new Browser(h);
+  it("has no other way in", async () => {
     h.email.clear();
-    const res = await b.post("/api/auth/sign-in/magic-link", {
-      email: "stranger@nowhere.example",
-      callbackURL: "/",
-    });
-    expect(res.status).toBe(200);
+    const r = await new Browser(h).post("/api/auth/sign-in/magic-link", { email: STAFF });
+    expect(r.status).toBe(404);
     expect(h.email.outbox).toHaveLength(0);
-    const { rows } = await h.admin.query(
-      "SELECT 1 FROM users WHERE email = 'stranger@nowhere.example'",
-    );
-    expect(rows).toHaveLength(0);
   });
 
-  it("sends no link to a disabled account", async () => {
+  it("says the same thing for a wrong password, no account and a disabled account", async () => {
+    await new Browser(h).signIn("val.volunteer@northside.example.org");
     await h.admin.query(
       "UPDATE users SET disabled_at = now() WHERE email = 'val.volunteer@northside.example.org'",
     );
     try {
       h.email.clear();
-      const res = await new Browser(h).post("/api/auth/sign-in/magic-link", {
+      const answers = [];
+      for (const [email, password] of [
+        [STAFF, "not the right one"],
+        ["stranger@nowhere.example", PASSWORD],
+        ["val.volunteer@northside.example.org", PASSWORD],
+      ]) {
+        const r = await new Browser(h).post("/api/auth/sign-in/email", { email, password });
+        answers.push([r.status, r.json]);
+      }
+      expect(answers[0]![0]).toBe(401);
+      expect(answers[1]).toEqual(answers[0]);
+      expect(answers[2]).toEqual(answers[0]);
+      // Nor does a disabled account get a link to a new password.
+      await new Browser(h).post("/api/auth/request-password-reset", {
         email: "val.volunteer@northside.example.org",
-        callbackURL: "/",
       });
-      expect(res.status).toBe(200);
       expect(h.email.outbox).toHaveLength(0);
     } finally {
       await h.admin.query(
@@ -93,26 +80,18 @@ describe("magic-link sign-in", () => {
 
   it("refuses sign-in requests from origins that are not ours", async () => {
     const b = new Browser(h, "https://evil.example");
-    h.email.clear();
-    const res = await b.post("/api/auth/sign-in/magic-link", { email: STAFF, callbackURL: "/" });
+    const res = await b.post("/api/auth/sign-in/email", { email: STAFF, password: PASSWORD });
     expect(res.status).toBe(403);
-    expect(h.email.outbox).toHaveLength(0);
   });
 
-  it("refuses to redirect to another site after sign-in", async () => {
-    const b = new Browser(h);
+  it("refuses a new-password link that leads to another site", async () => {
     h.email.clear();
-    const res = await b.post("/api/auth/sign-in/magic-link", {
+    const res = await new Browser(h).post("/api/auth/request-password-reset", {
       email: STAFF,
-      callbackURL: "https://evil.example/steal",
+      redirectTo: "https://evil.example/steal",
     });
     expect(res.status).toBe(403);
-  });
-
-  it("portal sign-in links point back to the portal", async () => {
-    const b = new Browser(h, PORTAL);
-    const { link } = await b.signIn(MEMBER);
-    expect(link.origin).toBe(PORTAL);
+    expect(h.email.outbox).toHaveLength(0);
   });
 
   it("first sign-in turns an invitation into an active membership, and is audited", async () => {
@@ -146,17 +125,21 @@ describe("magic-link sign-in", () => {
 });
 
 describe("sign-in rate limits", () => {
-  it("limits magic-link requests per address", async () => {
-    const limited = await harness({ rateLimit: { window: 60, max: 1000, magicLinkMax: 3 } });
+  it("limits tries per address", async () => {
+    const limited = await harness({ rateLimit: { window: 60, max: 1000, tries: 3 } });
     try {
       const b = new Browser(limited);
       const statuses: number[] = [];
       for (let i = 0; i < 5; i++)
         statuses.push(
-          (await b.post("/api/auth/sign-in/magic-link", { email: STAFF, callbackURL: "/" })).status,
+          (
+            await b.post("/api/auth/sign-in/email", {
+              email: `p${i}@x.example`,
+              password: PASSWORD,
+            })
+          ).status,
         );
-      expect(statuses.slice(0, 3)).toEqual([200, 200, 200]);
-      expect(statuses.slice(3)).toEqual([429, 429]);
+      expect(statuses).toEqual([401, 401, 401, 429, 429]);
     } finally {
       await limited.close();
     }

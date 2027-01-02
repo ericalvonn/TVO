@@ -15,6 +15,8 @@ export interface Campaign {
   blocks: Block[];
   audience: Audience;
   scheduledFor: string | null;
+  /** A custom newsletter the studio designed: its words and look are the uploaded design. */
+  newsletter: boolean;
   status: CampaignStatus;
   submittedAt: string | null;
   submittedBy: string | null;

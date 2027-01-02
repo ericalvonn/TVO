@@ -5,6 +5,7 @@ import type {
   EmailProvider,
   PaymentsProvider,
   SmsProvider,
+  ReceiptReader,
   ResponseDrafter,
   RoadmapDrafter,
   StorageProvider,
@@ -30,6 +31,7 @@ export type Deps = Services & {
   calendars: CalendarProvider[];
   roadmap: RoadmapDrafter | null;
   responses: ResponseDrafter | null;
+  receipts: ReceiptReader | null;
   /** Asks the background worker to run soon (after a change that queued jobs). */
   kickJobs?: () => void;
 };

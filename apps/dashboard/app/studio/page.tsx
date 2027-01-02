@@ -71,10 +71,21 @@ function StudioDashboard() {
   const orders = useApi<Order[]>("/api/studio/orders");
   const work = useApi<WorkRequest[]>("/api/studio/work");
   const leads = useApi<{ leads: { overdue: boolean }[] }>("/api/studio/leads?status=open");
-  const ready = Boolean(orders.data && work.data && leads.data);
+  const news = useApi<{
+    newsletters: {
+      org: { name: string };
+      campaignStatus: string | null;
+      uploadedAt: string | null;
+    }[];
+  }>("/api/studio/newsletters");
+  const ready = Boolean(news.data && orders.data && work.data && leads.data);
   const many = (n: number, one: string, more: string) => (n === 1 ? `1 ${one}` : `${n} ${more}`);
   const price = orders.data?.filter((o) => o.status === "requested") ?? [];
   const start = orders.data?.filter((o) => o.status === "approved" && o.paid) ?? [];
+  const design =
+    news.data?.newsletters.filter(
+      (n) => n.campaignStatus === "draft" || (!n.campaignStatus && !n.uploadedAt),
+    ) ?? [];
   const scope = work.data?.filter((w) => w.status === "requested") ?? [];
   const waiting = leads.data?.leads ?? [];
   const late = waiting.filter((l) => l.overdue).length;
@@ -90,6 +101,16 @@ function StudioDashboard() {
       detail: from([...price, ...start].map((o) => o.org.name)),
       href: "/studio/orders",
       action: "Open orders",
+    },
+    design.length > 0 && {
+      title: many(
+        design.length,
+        "newsletter to design or change",
+        "newsletters to design or change",
+      ),
+      detail: from(design.map((n) => n.org.name)),
+      href: "/studio/newsletters",
+      action: "Open newsletters",
     },
     scope.length > 0 && {
       title: many(scope.length, "work request to scope", "work requests to scope"),

@@ -248,6 +248,61 @@ export function orderEmail(
   };
 }
 
+export interface NewsletterDetails {
+  issue: string;
+  status: string;
+  delivered: boolean;
+  campaignId: string | null;
+  campaignStatus: string | null;
+  note: string | null;
+  orgName: string;
+  orgSlug: string;
+  owners: string[];
+  studio: string[];
+}
+
+/** A newsletter moved: sent in or sent back (to the studio), or ready (to the owners). */
+export function newsletterEmail(
+  stage: "sent_in" | "ready" | "changes",
+  n: NewsletterDetails,
+  to: string,
+  link: string,
+  from: string,
+): EmailMessage {
+  const words = {
+    sent_in: {
+      subject: `Newsletter information from ${n.orgName}`,
+      paragraphs: [`${n.orgName} sent in their information for ${n.issue}. It's yours to design.`],
+      label: "Open what they sent",
+    },
+    ready: {
+      subject: `Your ${n.issue} newsletter is ready to read`,
+      paragraphs: [
+        `We designed the ${n.issue} newsletter for ${n.orgName}.`,
+        "Read it, then approve it or ask for a change. Nobody on your list gets it until you approve.",
+      ],
+      label: "Read it",
+    },
+    changes: {
+      subject: `${n.orgName} asked for a newsletter change`,
+      paragraphs: [`About ${n.issue}: ${n.note ?? ""}`],
+      label: "Open the newsletter",
+    },
+  }[stage];
+  return {
+    ...render({
+      to,
+      subject: words.subject,
+      hello: "Hi,",
+      paragraphs: words.paragraphs,
+      links: [{ label: words.label, href: link }],
+      signoff: "Proof & Batter",
+      kind: `newsletter_${stage}`,
+    }),
+    from,
+  };
+}
+
 /** Hours of a prepaid block or a retainer's month: 75%, 90% and 100% used. */
 export function hoursAlertEmail(
   a: {

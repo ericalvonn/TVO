@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { sql } from "@pb/db";
+import { periods } from "../domain/taxes.js";
 import { ApiError } from "../lib/http.js";
 import { audit, displayName, itemRef, uuid, workspace, type Deps } from "./ws.js";
 
@@ -176,6 +177,29 @@ export function calendarRoutes(app: FastifyInstance, s: Deps) {
             href: null,
             canEdit: manage || o.created_by === id.userId,
           });
+        if (manage && org.type !== "nonprofit") {
+          const money = (
+            await sql<{
+              on: boolean;
+            }>`SELECT app.has_module(${org.id}::uuid, 'invoices') AS on`.execute(tx)
+          ).rows[0]!.on;
+          const y = Number(from.slice(0, 4));
+          if (money)
+            for (const p of [...periods(y - 1), ...periods(y)].filter(
+              (x) => x.due >= from && x.due <= to,
+            ))
+              items.push({
+                id: p.key,
+                kind: "bill",
+                title: "Federal estimated taxes",
+                date: p.due,
+                start: null,
+                end: null,
+                detail: `For ${p.name}`,
+                href: "money",
+                canEdit: false,
+              });
+        }
         items.sort((a, b) =>
           `${a.date}${a.start ?? ""}${a.title}`.localeCompare(
             `${b.date}${b.start ?? ""}${b.title}`,

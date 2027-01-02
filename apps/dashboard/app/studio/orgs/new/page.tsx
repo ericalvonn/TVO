@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { Shell } from "@/components/Shell";
-import { Alert, Field, Select } from "@/components/ui";
+import { Alert, Checkbox, Field, Select } from "@/components/ui";
 import { api, ApiFailure } from "@/lib/api";
 import { SessionGate } from "@/lib/session";
 
@@ -37,6 +37,7 @@ function NewOrg() {
   });
   const [slugTouched, setSlugTouched] = useState(false);
   const [error, setError] = useState<ApiFailure | null>(null);
+  const [cleared, setCleared] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -142,13 +143,19 @@ function NewOrg() {
           />
           <Field label="Owner's name" value={form.ownerName} onChange={set("ownerName")} />
           <p className="pb-hint" style={{ margin: 0 }}>
-            We&apos;ll email them an invitation to sign in.
+            We&apos;ll email them a temporary password. They create their own when they first sign
+            in.
           </p>
         </fieldset>
+        <Checkbox
+          label="This client is approved and has paid"
+          checked={cleared}
+          onChange={(e) => setCleared(e.target.checked)}
+        />
         <button
           className="pb-button pb-button--accent"
           type="submit"
-          disabled={busy || !form.name || !form.slug}
+          disabled={busy || !form.name || !form.slug || !cleared}
         >
           {busy ? "Creating…" : "Create the organization"}
         </button>

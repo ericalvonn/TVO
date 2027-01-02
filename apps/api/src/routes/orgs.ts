@@ -12,6 +12,7 @@ import {
 import { ApiError } from "../lib/http.js";
 import { invitationEmail } from "../auth/emails.js";
 import type { Config } from "../config.js";
+import { TEMP_DAYS } from "../auth/passwords.js";
 import { auditRow, orgEntitlements } from "./serialize.js";
 import * as S from "./schemas.js";
 
@@ -32,6 +33,8 @@ export async function sendInvitation(
       inviterName: o.inviterName,
       signInUrl,
       portal,
+      tempPassword: await s.passwords.issueTemp(o.to),
+      tempDays: TEMP_DAYS,
     }),
     from: s.config.EMAIL_FROM,
   });

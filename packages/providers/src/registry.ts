@@ -29,6 +29,7 @@ import {
   type CalendarProvider,
 } from "./calendar.js";
 import { ClaudeRoadmapDrafter, TestRoadmapDrafter, type RoadmapDrafter } from "./roadmap.js";
+import { ClaudeReceiptReader, TestReceiptReader, type ReceiptReader } from "./receipts.js";
 import { ClaudeResponseDrafter, TestResponseDrafter, type ResponseDrafter } from "./responses.js";
 
 export interface Providers {
@@ -42,6 +43,8 @@ export interface Providers {
   roadmap: RoadmapDrafter | null;
   /** Drafts grant and bid answers from the vault; null when drafting is off. */
   responses: ResponseDrafter | null;
+  /** Reads receipts into draft expenses; null when people type them in. */
+  receipts: ReceiptReader | null;
 }
 
 /**
@@ -72,6 +75,7 @@ export function createProviders(env: Record<string, string | undefined> = proces
     calendars: createCalendars(env),
     roadmap: createRoadmapDrafter(env),
     responses: createResponseDrafter(env),
+    receipts: createReceiptReader(env),
   };
 }
 
@@ -260,6 +264,28 @@ export function createResponseDrafter(
     });
   }
   return unknown("RESPONSE_DRAFTER", kind);
+}
+
+/**
+ * Receipt reading is off in production until RECEIPT_READER=claude, even with a
+ * key: it costs per receipt and sends the picture to Claude.
+ */
+export function createReceiptReader(env: Record<string, string | undefined>): ReceiptReader | null {
+  const kind = env.RECEIPT_READER ?? (env.NODE_ENV === "production" ? "off" : "test");
+  if (kind === "off") return null;
+  if (kind === "test") {
+    if (env.NODE_ENV === "production")
+      throw new Error("The test receipt reader cannot be used in production.");
+    return new TestReceiptReader();
+  }
+  if (kind === "claude") {
+    if (!env.ANTHROPIC_API_KEY) throw new Error("RECEIPT_READER=claude needs ANTHROPIC_API_KEY.");
+    return new ClaudeReceiptReader({
+      apiKey: env.ANTHROPIC_API_KEY,
+      model: env.RECEIPT_MODEL || undefined,
+    });
+  }
+  return unknown("RECEIPT_READER", kind);
 }
 
 function unknown(name: string, value: string): never {

@@ -27,8 +27,8 @@ const hashCode = (c: string) =>
 const context = (userId: string) => `totp:${userId}`;
 
 /**
- * Two-factor step-up for studio admins, owners and managers. After a magic
- * link sign-in, these users must enter an authenticator code before the API
+ * Two-factor step-up for studio admins, owners and managers. After signing
+ * in, these users must enter an authenticator code before the API
  * will do anything else for that session.
  */
 export class TwoFactorService {

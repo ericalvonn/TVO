@@ -37,6 +37,8 @@ export async function api<T = unknown>(
 export interface Me {
   user: { id: string; email: string; name: string; isStudioAdmin: boolean };
   twoFactor: { required: boolean; enrolled: boolean; verified: boolean };
+  /** Still on the temporary password from their invitation. */
+  mustCreatePassword: boolean;
   memberships: { slug: string; name: string; type: string; role: string; status: string }[];
 }
 

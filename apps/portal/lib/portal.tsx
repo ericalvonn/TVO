@@ -9,6 +9,7 @@ export class PortalError extends Error {
     public status: number,
     message: string,
     public issues?: { path: string; message: string }[],
+    public code?: string,
   ) {
     super(message);
   }
@@ -27,6 +28,7 @@ export async function call<T>(path: string, body?: unknown): Promise<T> {
       res.status,
       data?.message ?? "Something went wrong. Please try again.",
       data?.issues,
+      data?.error,
     );
   return data as T;
 }
@@ -40,6 +42,8 @@ export function usePortal<T>(slug: string, path: string) {
       setData(await call<T>(path));
     } catch (e) {
       if (e instanceof PortalError && e.status === 401) window.location.href = `/${slug}/sign-in`;
+      else if (e instanceof PortalError && e.code === "password_needed")
+        window.location.href = `/${slug}/create-password`;
       else setError(e instanceof PortalError ? e : new PortalError(0, "Something went wrong."));
     }
   }, [slug, path]);

@@ -7,6 +7,7 @@ import { DiagnosticAnswers, RoadmapReview } from "@/components/RoadmapReview";
 import { Shell } from "@/components/Shell";
 import {
   Alert,
+  Checkbox,
   Field,
   Messages,
   Select,
@@ -56,6 +57,7 @@ function Convert({ d, onDone }: { d: Detail; onDone: () => void }) {
   const [name, setName] = useState(d.lead.businessName || d.lead.name);
   const [slug, setSlug] = useState(slugify(d.lead.businessName || d.lead.name));
   const [plan, setPlan] = useState("");
+  const [cleared, setCleared] = useState(false);
   const act = useAction();
   return (
     <form
@@ -101,7 +103,12 @@ function Convert({ d, onDone }: { d: Detail; onDone: () => void }) {
           </option>
         ))}
       </Select>
-      <button type="submit" className="pb-button pb-button--accent" disabled={act.busy}>
+      <Checkbox
+        label="This client is approved and has paid"
+        checked={cleared}
+        onChange={(e) => setCleared(e.target.checked)}
+      />
+      <button type="submit" className="pb-button pb-button--accent" disabled={act.busy || !cleared}>
         Create the organization and invite {d.lead.name.split(" ")[0]}
       </button>
       <Messages error={act.error} done={act.done} />

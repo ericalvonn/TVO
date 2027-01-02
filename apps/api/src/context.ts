@@ -1,6 +1,7 @@
 import type { FastifyRequest } from "fastify";
 import { sql, withContext, type Db, type MemberRole, type Tx } from "@pb/db";
 import type { Auth } from "./auth/better-auth.js";
+import type { PasswordService } from "./auth/passwords.js";
 import type { TwoFactorService, TwoFactorStatus } from "./auth/two-factor.js";
 import { ApiError } from "./lib/http.js";
 import type { PortalDomains } from "./lib/portal-domains.js";
@@ -12,6 +13,8 @@ export interface Identity {
   name: string;
   isStudioAdmin: boolean;
   twoFactor: TwoFactorStatus;
+  /** Still on a temporary password: nothing else works until they create their own. */
+  mustCreatePassword: boolean;
 }
 
 export interface OrgRef {
@@ -27,6 +30,7 @@ export interface Services {
   db: Db;
   auth: Auth;
   twoFactor: TwoFactorService;
+  passwords: PasswordService;
   /** Which address each organization's portal is on. */
   domains: PortalDomains;
 }
@@ -40,7 +44,7 @@ function webHeaders(req: FastifyRequest): Headers {
   return h;
 }
 
-/** Signed in, whatever the two-factor state. */
+/** Signed in, whatever is still to do before they can use anything. */
 export async function requireUser(s: Services, req: FastifyRequest): Promise<Identity> {
   const session = await s.auth.api.getSession({ headers: webHeaders(req) });
   if (!session) throw new ApiError(401, "not_signed_in");
@@ -52,19 +56,25 @@ export async function requireUser(s: Services, req: FastifyRequest): Promise<Ide
       .executeTakeFirst(),
   );
   if (!user || user.disabled_at) throw new ApiError(401, "not_signed_in");
+  const [twoFactor, mustCreatePassword] = await Promise.all([
+    s.twoFactor.status(user.id, session.session.id),
+    s.passwords.mustCreate(user.id),
+  ]);
   return {
     userId: user.id,
     sessionId: session.session.id,
     email: user.email,
     name: user.name,
     isStudioAdmin: user.platform_role === "studio_admin",
-    twoFactor: await s.twoFactor.status(user.id, session.session.id),
+    twoFactor,
+    mustCreatePassword,
   };
 }
 
-/** Signed in, and two-factor verified if this person's roles require it. */
+/** Signed in with a password of their own, and two-factor verified if this person's roles require it. */
 export async function requireVerified(s: Services, req: FastifyRequest): Promise<Identity> {
   const id = await requireUser(s, req);
+  if (id.mustCreatePassword) throw new ApiError(403, "password_needed");
   if (id.twoFactor.required && !id.twoFactor.verified) {
     throw new ApiError(
       403,

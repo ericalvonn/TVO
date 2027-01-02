@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { hashPassword } from "better-auth/crypto";
 import pg from "pg";
 import { createPool } from "@pb/db";
 import { mkdtempSync } from "node:fs";
@@ -61,6 +62,8 @@ export async function harness(
     options: "-c search_path=auth,public",
   });
   const admin = new pg.Pool({ connectionString: ADMIN_URL, max: 2 });
+  // Resetting the database right after closing can cut a connection that is already saying goodbye.
+  admin.on("error", () => undefined);
   // Sign-in limits are kept per IP in the database, and every test file reuses
   // the same fake IPs: start each harness with a clean count.
   await admin.query("DELETE FROM auth.rate_limits");
@@ -78,7 +81,7 @@ export async function harness(
     authPool,
     providers,
     now: () => clock.now,
-    rateLimit: opts.rateLimit ?? { window: 60, max: 10_000, magicLinkMax: 10_000 },
+    rateLimit: opts.rateLimit ?? { window: 60, max: 10_000, tries: 10_000 },
     report: opts.report,
     // No test asks real DNS.
     domainLookup: opts.domainLookup ?? { txt: async () => null, reaches: async () => false },
@@ -99,6 +102,10 @@ export async function harness(
     },
   };
 }
+
+/** Everyone's own password in tests. */
+export const PASSWORD = "copper kettle harbor moss";
+let ownHash: Promise<string> | undefined;
 
 let ipCounter = 0;
 
@@ -163,17 +170,21 @@ export class Browser {
   upload = (url: string, body: Buffer | string, contentType: string) =>
     this.request("POST", url, undefined, { body, contentType });
 
-  /** Asks for a magic link and follows it. Returns the verify response. */
+  /** Signs in with a password of their own, giving them one first if they have none. */
   async signIn(email: string) {
-    this.h.email.clear();
-    const ask = await this.post("/api/auth/sign-in/magic-link", { email, callbackURL: "/" });
-    if (ask.status !== 200)
-      throw new Error(`magic link request failed: ${ask.status} ${JSON.stringify(ask.json)}`);
-    const msg = this.h.email.lastTo(email);
-    if (!msg) throw new Error(`no magic link was sent to ${email}`);
-    const link = new URL(/https?:\/\/\S+/.exec(msg.text)![0]);
-    const verify = await this.get(link.pathname + link.search);
-    return { link, verify, message: msg };
+    await this.h.admin.query(
+      `INSERT INTO auth.accounts (user_id, account_id, provider_id, password)
+       SELECT id, id::text, 'credential', $2 FROM users WHERE email = $1
+       ON CONFLICT (user_id) WHERE provider_id = 'credential' DO UPDATE SET password = excluded.password`,
+      [email, await (ownHash ??= hashPassword(PASSWORD))],
+    );
+    await this.h.admin.query(
+      "DELETE FROM auth.temp_passwords WHERE user_id = (SELECT id FROM users WHERE email = $1)",
+      [email],
+    );
+    const r = await this.post("/api/auth/sign-in/email", { email, password: PASSWORD });
+    if (r.status !== 200) throw new Error(`sign-in failed: ${r.status} ${JSON.stringify(r.json)}`);
+    return r;
   }
 }
 

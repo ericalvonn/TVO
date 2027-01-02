@@ -18,7 +18,7 @@ const schema = z.object({
   APP_DATABASE_URL: z.string().url(),
   AUTH_DATABASE_URL: z.string().url(),
   AUTH_SECRET: z.string().min(32, "AUTH_SECRET must be at least 32 characters."),
-  /** Where people sign in to the workspace. Magic links default to this origin. */
+  /** Where people sign in to the workspace. Links in emails to them open here. */
   DASHBOARD_URL: z.string().url(),
   PORTAL_URL: z.string().url(),
   /** Extra origins allowed to use sign-in (client portal subdomains). */
@@ -50,6 +50,8 @@ const schema = z.object({
   TERMS_URL: z.string().url().optional(),
   /** Most roadmap drafts a day; past it the studio drafts by hand. Caps the AI bill. */
   ROADMAP_DAILY_LIMIT: z.coerce.number().int().min(0).max(10_000).default(50),
+  /** Most receipts read automatically for one organization in a day; past it, people type them in. */
+  RECEIPT_DAILY_LIMIT: z.coerce.number().int().min(0).max(10_000).default(100),
   /** Trust X-Forwarded-For from Railway's proxy. */
   TRUST_PROXY: z
     .string()

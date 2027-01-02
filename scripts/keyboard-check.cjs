@@ -71,10 +71,13 @@ async function task(name, fn) {
     await page.goto(`${DASH}/sign-in`);
     await page.getByLabel(/email/i).first().waitFor();
     // The button can be reached and pressed before anything is typed, and says what's missing.
-    await tabTo(page, "dashboard", /email me a sign-in link/i);
+    await tabTo(page, "dashboard", /^sign in$/i);
     await page.keyboard.press("Enter");
     await page.getByText(/enter your email address/i).waitFor({ timeout: 5000 });
     await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Enter");
+    await page.getByRole("heading", { name: "Forgot your password?" }).waitFor({ timeout: 5000 });
+    await tabTo(page, "dashboard", /^email address/i);
     await page.keyboard.type("nobody@example.org");
     await page.keyboard.press("Enter");
     await page.getByText(/check your email/i).waitFor({ timeout: 10000 });
@@ -84,7 +87,7 @@ async function task(name, fn) {
     await page.goto(`${PORTAL}/northside-neighbors/sign-in`);
     await page.getByLabel(/email/i).first().waitFor();
     await tabTo(page, "portal", /email/i);
-    await tabTo(page, "portal", /email me a sign-in link/i);
+    await tabTo(page, "portal", /^sign in$/i);
     // The legal links are checked by the audit (they appear only once PRIVACY_URL and TERMS_URL are set).
   });
 

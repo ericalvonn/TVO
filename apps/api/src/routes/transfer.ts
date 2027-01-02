@@ -303,6 +303,8 @@ export const EXPORT_TABLES = [
   // Communication
   "consents",
   "templates",
+  "newsletters",
+  "newsletter_files",
   "campaigns",
   "campaign_sends",
   "message_threads",
@@ -336,6 +338,9 @@ export const EXPORT_TABLES = [
   "recurring_donations",
   "organization_products",
   "studio_orders",
+  "money_entries",
+  "tax_settings",
+  "tax_entries",
   // Access history
   "support_sessions",
   "audit_log",

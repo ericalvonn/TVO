@@ -3,7 +3,7 @@ import path from "node:path";
 import { test as setup } from "@playwright/test";
 import { DASH, signIn, state } from "../helpers";
 
-// Sign-in links are limited to 5 a minute, so each person signs in once and the
+// Sign-ins are limited to 10 a minute, so each person signs in once and the
 // flows reuse the saved session.
 const people = [
   { who: "studio-admin", email: "avery.admin@proofandbatter.example", home: /^\/studio/ },

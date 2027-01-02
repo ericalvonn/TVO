@@ -78,23 +78,36 @@ export function totp(secret: string) {
 /** Where each person's authenticator setup key is kept, so a reused database still signs in. */
 const keyFile = (email: string) => path.join(import.meta.dirname, ".out", "auth", `${email}.key`);
 
+const PASSWORD = "copper kettle harbor moss";
+
 /**
- * Signs in by magic link, the only way in. People who must use two-factor sign-in
- * set it up on first sign-in, as a real person would, and enter a code after that.
- * Ends when the browser reaches `home`.
+ * Signs in with a password. The first time, creates it the way anyone can: "Forgot
+ * password?", the link in the email, a new password. People who must use two-factor
+ * sign-in set it up on first sign-in, and enter a code after that. Ends when the
+ * browser reaches `home`.
  */
 export async function signIn(page: Page, url: string, email: string, home: RegExp) {
-  const before = emailsTo(email).length;
+  const made = path.join(import.meta.dirname, ".out", "auth", `${email}.password`);
   await page.goto(url);
-  await page.getByLabel(/email/i).first().fill(email);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await expect(page.getByText(/check your email/i)).toBeVisible();
-  const mail = await nextEmail(email, before);
-  await page.goto(firstLink(mail.body));
+  if (!fs.existsSync(made)) {
+    const before = emailsTo(email).length;
+    await page.getByRole("button", { name: "Forgot password?" }).click();
+    await page.getByLabel("Email address").fill(email);
+    await page.getByRole("button", { name: "Email me the link" }).click();
+    await expect(page.getByText(/check your email/i)).toBeVisible();
+    await page.goto(firstLink((await nextEmail(email, before)).body));
+    await page.getByRole("textbox", { name: "New password" }).fill(PASSWORD);
+    await page.getByRole("button", { name: "Save my password" }).click();
+    await expect(page.getByText("Your new password is saved.")).toBeVisible();
+    fs.mkdirSync(path.dirname(made), { recursive: true });
+    fs.writeFileSync(made, "");
+  }
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("textbox", { name: "Password" }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
   const setUp = page.getByRole("heading", { name: "Set up two-factor sign-in" });
   const enter = page.getByRole("heading", { name: "Enter your code" });
-  // Compare the path only: the sign-in link itself carries the destination in its query.
   // Home counts only once its page has rendered: the session check may still send the
   // browser on to two-factor sign-in.
   const atHome = async () =>

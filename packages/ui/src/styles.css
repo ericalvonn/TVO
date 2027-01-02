@@ -189,6 +189,36 @@ a {
   resize: vertical;
 }
 
+.pb-textbutton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pb-link);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.pb-peek {
+  position: relative;
+}
+.pb-peek .pb-input {
+  padding-right: 72px;
+}
+.pb-peek button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  min-width: 64px;
+  min-height: var(--pb-touch);
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--pb-link);
+  font: 600 0.9375rem/1 var(--pb-font-body);
+  cursor: pointer;
+}
+
 .pb-card {
   background: var(--pb-card);
   border: 1px solid var(--pb-line);

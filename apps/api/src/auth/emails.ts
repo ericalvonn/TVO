@@ -1,21 +1,15 @@
 /** Plain-language emails. Outcomes, not mechanics. */
 
-export function magicLinkEmail({ to, name, url }: { to: string; name: string; url: string }) {
+export function resetPasswordEmail({ to, name, url }: { to: string; name: string; url: string }) {
   const hello = name ? `Hi ${name.split(" ")[0]},` : "Hi,";
-  const text = [
-    hello,
-    "",
-    "Here is your sign-in link:",
-    url,
-    "",
-    "It works once and expires in 15 minutes. If you didn't ask for it, you can ignore this email.",
-  ].join("\n");
+  const end =
+    "The link works once and expires in an hour. If you didn't ask for it, you can ignore this email and your password stays the same.";
   return {
     to,
-    subject: "Your sign-in link",
-    text,
-    html: `<p>${escapeHtml(hello)}</p><p><a href="${escapeHtml(url)}">Sign me in</a></p><p>It works once and expires in 15 minutes. If you didn't ask for it, you can ignore this email.</p>`,
-    tags: { kind: "magic_link" },
+    subject: "Create a new password",
+    text: [hello, "", "Create a new password here:", url, "", end].join("\n"),
+    html: `<p>${escapeHtml(hello)}</p><p><a href="${escapeHtml(url)}">Create a new password</a></p><p>${escapeHtml(end)}</p>`,
+    tags: { kind: "password_reset" },
   };
 }
 
@@ -25,22 +19,34 @@ export function invitationEmail(opts: {
   inviterName: string;
   signInUrl: string;
   portal: boolean;
+  /** Null for someone who already has a password of their own. */
+  tempPassword: string | null;
+  tempDays: number;
 }) {
   const what = opts.portal
     ? `${opts.orgName}'s portal`
     : `${opts.orgName}'s workspace on Proof & Batter`;
-  const text = [
-    `${opts.inviterName || "Someone"} added you to ${what}.`,
-    "",
-    `Sign in with this email address here: ${opts.signInUrl}`,
-    "",
-    "We'll email you a one-time link each time you sign in, so there's no password to remember.",
-  ].join("\n");
+  const by = `${opts.inviterName || "Someone"} added you to ${what}.`;
+  const after = opts.tempPassword
+    ? `The first time you sign in, you'll create your own password. The temporary one stops working then, or after ${opts.tempDays} days. If it has run out, choose "Forgot password?" on the sign-in page.`
+    : `Use the password you already have. If you don't remember it, choose "Forgot password?" on the sign-in page.`;
   return {
     to: opts.to,
     subject: `You've been added to ${opts.orgName}`,
-    text,
-    html: `<p>${escapeHtml(opts.inviterName || "Someone")} added you to ${escapeHtml(what)}.</p><p><a href="${escapeHtml(opts.signInUrl)}">Sign in</a> with this email address.</p><p>We'll email you a one-time link each time you sign in, so there's no password to remember.</p>`,
+    text: [
+      by,
+      "",
+      `Sign in here: ${opts.signInUrl}`,
+      `Your email: ${opts.to}`,
+      ...(opts.tempPassword ? [`Your temporary password: ${opts.tempPassword}`] : []),
+      "",
+      after,
+    ].join("\n"),
+    html: `<p>${escapeHtml(by)}</p><p><a href="${escapeHtml(opts.signInUrl)}">Sign in</a></p><p>Your email: ${escapeHtml(opts.to)}${
+      opts.tempPassword
+        ? `<br>Your temporary password: <strong style="font-family:monospace;font-size:18px">${escapeHtml(opts.tempPassword)}</strong>`
+        : ""
+    }</p><p>${escapeHtml(after)}</p>`,
     tags: { kind: "invitation" },
   };
 }

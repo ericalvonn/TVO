@@ -14,7 +14,7 @@ Each client can have its own privacy policy, linked under its widgets and portal
 
 | What                                                                                                                   | From whom                                  | Why                                              |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------ |
-| Name, email, sign-in history, two-factor setup (an encrypted secret and hashed recovery codes)                         | People who sign in                         | Accounts and security                            |
+| Name, email, sign-in history, a hashed password, two-factor setup (an encrypted secret and hashed recovery codes)      | People who sign in                         | Accounts and security                            |
 | IP address and browser, on sign-in, on sensitive views and changes, on form and booking submissions                    | Everyone who uses the apps or widgets      | Security, abuse limits, the audit log            |
 | Contacts: name, email, phone, address, tags, custom fields the client defines, relationships (e.g. guardian and child) | Client staff, forms, imports, bookings     | The client's CRM                                 |
 | Case and request notes, some marked sensitive (internal-only by default)                                               | Client staff                               | The client's services                            |
@@ -28,6 +28,9 @@ Each client can have its own privacy policy, linked under its widgets and portal
 | Diagnostic answers and lead details                                                                                    | Prospective clients                        | Proof & Batter's sales                           |
 | Orders from Proof & Batter: what they asked for, artwork, price and status                                             | Owners and managers                        | Making and billing the order                     |
 | Calendar entries a team adds: a title, day, time and note                                                              | Client staff                               | The team's calendar                              |
+| Expenses and receipts: what, amount, date, type, and the receipt's picture or PDF; money received elsewhere            | Owners and managers                        | Their records and tax folder                     |
+| Tax planning: the rates an owner sets, and money set aside or paid. No tax returns or tax ID numbers.                  | Owners and managers                        | Planning for taxes                               |
+| Newsletter information: words, numbers, photos and files; the finished design                                          | Owners and managers                        | Making their newsletter                          |
 | Monthly report counts (no names or message content)                                                                    | Derived                                    | Owner reports                                    |
 | Monitoring: worker names, webhook sources, route names, error counts                                                   | The platform                               | Keeping it running; no client records            |
 
@@ -45,17 +48,18 @@ Calendar tokens and two-factor secrets are encrypted in the database (AES-256-GC
 
 ## Who processes it (subprocessors)
 
-| Service                         | What it sees                                                                                                                                                    | When                                            |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Railway                         | Everything in the database (hosting)                                                                                                                            | Always                                          |
-| The storage provider (R2/S3/B2) | Uploaded files                                                                                                                                                  | Always                                          |
-| Resend (email)                  | Recipient addresses and email content                                                                                                                           | Each email sent or received                     |
-| Sentry (error tracking)         | Error type, the message with personal details removed, code locations, the page or route pattern. No names, emails, addresses, IP addresses, cookies or content | Each unexpected error, when `SENTRY_DSN` is set |
-| Twilio (texting)                | Phone numbers and text content                                                                                                                                  | Each text, for clients who text                 |
-| Stripe                          | Payer name and email, amount; Stripe collects card details itself                                                                                               | Each payment                                    |
-| Google and Microsoft calendars  | Appointment times and titles written to a connected calendar                                                                                                    | Clients who connect one                         |
-| Anthropic (Claude)              | Diagnostic answers and Operating Profile (roadmap drafts); Proof Room evidence text (answer drafts)                                                             | When drafting is used                           |
-| The uptime checker              | Only whether the health check answers                                                                                                                           | Every few minutes                               |
+| Service                         | What it sees                                                                                                                                                    | When                                                     |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Railway                         | Everything in the database (hosting)                                                                                                                            | Always                                                   |
+| The storage provider (R2/S3/B2) | Uploaded files                                                                                                                                                  | Always                                                   |
+| Resend (email)                  | Recipient addresses and email content                                                                                                                           | Each email sent or received                              |
+| Sentry (error tracking)         | Error type, the message with personal details removed, code locations, the page or route pattern. No names, emails, addresses, IP addresses, cookies or content | Each unexpected error, when `SENTRY_DSN` is set          |
+| Twilio (texting)                | Phone numbers and text content                                                                                                                                  | Each text, for clients who text                          |
+| Stripe                          | Payer name and email, amount; Stripe collects card details itself                                                                                               | Each payment                                             |
+| Google and Microsoft calendars  | Appointment times and titles written to a connected calendar                                                                                                    | Clients who connect one                                  |
+| Anthropic (Claude)              | Diagnostic answers and Operating Profile (roadmap drafts); Proof Room evidence text (answer drafts)                                                             | When drafting is used                                    |
+| Anthropic (Claude), receipts    | The receipt's picture or PDF                                                                                                                                    | Only when `RECEIPT_READER=claude` is set. Off by default |
+| The uptime checker              | Only whether the health check answers                                                                                                                           | Every few minutes                                        |
 
 ## How long it's kept
 

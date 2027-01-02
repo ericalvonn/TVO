@@ -1,6 +1,6 @@
 "use client";
 
-import { LegalFooter } from "@/components/LegalFooter";
+import { AuthScene } from "@/components/AuthScene";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { QrCode } from "@/components/QrCode";
@@ -19,7 +19,8 @@ function TwoFactor() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!me.twoFactor.required || me.twoFactor.verified) router.replace("/");
+    if (me.mustCreatePassword) router.replace("/create-password");
+    else if (!me.twoFactor.required || me.twoFactor.verified) router.replace("/");
   }, [me, router]);
 
   async function begin() {
@@ -173,13 +174,10 @@ function TwoFactor() {
 
 export default function Page() {
   return (
-    <>
-      <main id="main" className="pb-container" style={{ maxWidth: 520, paddingTop: 56 }}>
-        <SessionGate allowUnverified>
-          <TwoFactor />
-        </SessionGate>
-      </main>
-      <LegalFooter />
-    </>
+    <AuthScene>
+      <SessionGate allowUnverified>
+        <TwoFactor />
+      </SessionGate>
+    </AuthScene>
   );
 }
