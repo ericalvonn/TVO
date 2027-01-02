@@ -20,7 +20,7 @@ Do every step below first in a Railway environment named `staging`, with test-mo
 - **`PB_ENVIRONMENT=staging`** on the api service. Production never has it. With it:
   - **Seed data loads once.** The first deploy loads the fictional seed into the empty database; later deploys skip it, so test changes are kept. If the database holds organizations but none from the seed, the deploy stops instead.
   - **Email reaches only `theproofandbatter.com` addresses.** Everything else, including every seed address, is logged as "not sent". Set `STAGING_EMAIL_DOMAINS` to change the list.
-- **Your studio admin address (step 6) must be on `theproofandbatter.com`**, for example `info@`, or the sign-in link is never sent.
+- **Your studio admin address (step 6) must be on `theproofandbatter.com`**, for example `info@`, or the link to create your password is never sent.
 - **To sign in as a seed owner or member,** point two seed people at the forwarders `staging-owner@` and `staging-member@theproofandbatter.com` (Postgres → Data → Query):
 
   ```sql
@@ -191,7 +191,7 @@ INSERT INTO users (email, name, platform_role, email_verified)
 VALUES ('you@<domain>', 'Your Name', 'studio_admin', true);
 ```
 
-Then sign in at `https://app.<domain>` with that email, and set up two-factor when asked.
+Then open `https://app.<domain>`, choose "Forgot password?" and create your password from the emailed link. Sign in with it, and set up two-factor when asked.
 
 **Check:** you're signed in, two-factor is on, and **Studio → System health** shows the background worker checking in.
 
@@ -201,7 +201,7 @@ Then sign in at `https://app.<domain>` with that email, and set up two-factor wh
 
 Do each of these yourself, with test data only:
 
-- [ ] **Email:** you received the sign-in link (step 6). Then in Resend, the webhook shows deliveries.
+- [ ] **Email:** you received the link to create your password (step 6). Then in Resend, the webhook shows deliveries.
 - [ ] **Storage:** upload a file to a test organization's vault, download it, delete it.
 - [ ] **Payments:** connect a test Stripe account to a test organization. Pay a test invoice with card `4242 4242 4242 4242`, then refund it. Both show in the dashboard, and the Stripe webhook page shows the events succeeding.
 - [ ] **Calendars** (if set up): connect one calendar and book a test appointment.

@@ -15,6 +15,8 @@ test("the studio adds an organization and its owner is invited", async ({ page }
   await page.getByLabel("Owner's email").fill(owner);
   await page.getByLabel("Owner's name").fill("Test Owner");
   const before = emailsTo(owner).length;
+  await expect(page.getByRole("button", { name: "Create the organization" })).toBeDisabled();
+  await page.getByLabel("This client is approved and has paid").check();
   await page.getByRole("button", { name: "Create the organization" }).click();
 
   await expect(page).toHaveURL(new RegExp(`/studio/orgs/fictional-test-org-${id}$`));

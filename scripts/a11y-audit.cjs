@@ -6,7 +6,7 @@
  * least 44px tall.
  *
  * Needs the dev stack running against fresh seed data (see README), Playwright
- * with Chromium, and the dev API's console log, where emailed sign-in links land:
+ * with Chromium, and the dev API's console log, where emailed links land:
  *
  *   MAIL_LOG=api.log node scripts/a11y-audit.cjs
  *
@@ -62,13 +62,17 @@ function lastLink(email) {
   return /https?:\/\/\S+/.exec(parts[parts.length - 1].split("\n").slice(2).join("\n"))[0];
 }
 
+const PASSWORD = "copper kettle harbor moss";
+
+/** Creates a password the way anyone can ("Forgot password?"), then signs in with it. */
 async function signIn(page, url, email) {
-  // Sign-in links are limited to 5 a minute from one address; the limit resets
+  // New-password links are limited to 5 a minute from one address; the limit resets
   // after a quiet minute, so wait one out and try again.
   for (let attempt = 0; ; attempt++) {
     await page.goto(url);
-    await page.getByLabel(/email/i).first().fill(email);
-    await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+    await page.getByRole("button", { name: "Forgot password?" }).click();
+    await page.getByLabel("Email address").fill(email);
+    await page.getByRole("button", { name: "Email me the link" }).click();
     const sent = await page
       .getByText(/check your email/i)
       .waitFor({ timeout: 8000 })
@@ -77,14 +81,19 @@ async function signIn(page, url, email) {
         () => false,
       );
     if (sent) break;
-    if (attempt >= 2) throw new Error(`Couldn't send a sign-in link to ${email}`);
-    console.log(`(sign-in limit reached; waiting a minute)`);
+    if (attempt >= 2) throw new Error(`Couldn't send a link to ${email}`);
+    console.log(`(limit reached; waiting a minute)`);
     await sleep(65000);
   }
   await sleep(300);
   await page.goto(lastLink(email));
-  await page.waitForLoadState("load");
-  await sleep(2500);
+  await page.getByRole("textbox", { name: "New password" }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Save my password" }).click();
+  await page.getByText("Your new password is saved.").waitFor();
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("textbox", { name: "Password" }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await sleep(3500);
   if (
     await page
       .getByRole("heading", { name: "Set up two-factor sign-in" })

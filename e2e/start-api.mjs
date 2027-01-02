@@ -15,6 +15,8 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.join(root, "e2e", ".out");
 fs.mkdirSync(out, { recursive: true });
+// The database starts over, so the passwords and sign-ins saved for the last one are no use.
+fs.rmSync(path.join(out, "auth"), { recursive: true, force: true });
 
 const admin = process.env.E2E_DATABASE_ADMIN_URL ?? "postgres://postgres@localhost:5432/postgres";
 const dbUrl = (user, db) => {

@@ -539,10 +539,33 @@ Approved by Erica. The studio adds an address like `portal.example.org` on the c
 
 ### 2027-01-02 — A new look for the dashboard, and ordering from Proof & Batter
 
-Designed with Erica and approved by her as three steps; this is step 1. Steps 2 (newsletters, expenses and receipts, tax estimates, the tax folder) and 3 (editing a website from the dashboard) each need their own approval.
+Designed with Erica and approved by her as three steps; this is step 1. Steps 2 and 3 follow below, each merged on its own approval.
 
 - **Colors:** orange, teal, white and black, with a cream page. Straight edges. Cormorant Garamond for headings, Instrument Sans for everything else. Light by default, with a dark mode remembered in the browser. Only the dashboard changes; portals and widgets keep each organization's colors.
 - **The menu shows every tool at once**, in plain groups, with nothing under Settings. It never scrolls on its own, because a menu that hides its end is easy to get lost in. On phones, four pages sit in a bottom bar and "Everything" opens the rest.
 - **Orders** are priced by hand. Asking charges nothing; only the owner approves a price; approval issues a one-time invoice, due in seven days, and doesn't change the plan. A "full upgrade" is the next plan's tools and studio time for one month. The studio switches the modules on and off by hand, because an automatic end date could take tools away in the middle of a project.
 - **Group texts stay inside the permission people gave**, which is for reminders and updates about what they booked. So a group is one event's or one day's people, never everyone. Texting offers to everyone would need its own yes from each person and its own carrier registration.
 - **The team's calendar entries** are for owners, managers and staff. They stay in the dashboard and aren't copied to Google or Outlook.
+
+### 2027-01-02 — Passwords replace emailed sign-in links
+
+Asked for by Erica. This replaces the magic links chosen on 2026-12-20.
+
+- **Accounts are only ever made by someone else.** Proof & Batter adds a client after approval and payment (the form asks the studio to confirm both). The client then adds its team and its customers. There is no sign-up page, and the sign-up address is closed.
+- **The invitation carries a temporary password** (59 bits, stored hashed, good for seven days). Signing in with it allows one thing: creating a password of their own. The API refuses everything else until then. An invitation never replaces a password someone already made.
+- **Their own password** has at least 12 characters and can't be an easy guess. Ten wrong tries at one account pause it for 15 minutes. "Forgot password?" still works during the pause, so a stranger's guessing can't lock anyone out. That link works once, lasts an hour, and signs the person out everywhere else.
+- **Two-factor sign-in stays** for the studio, owners and managers.
+- **A client's own portal address** accepts a password only from people whose whole account is being that client's customer, the same rule as before. Everyone else is pointed to our portal address.
+- **People who already had accounts** choose "Forgot password?" once to create their password.
+- **The sign-in page** is always dark, with Erica's ampersand rocking on its feet. It stands still for people who ask their device for less motion. Client portals keep each client's own branding.
+
+### 2027-01-02 — Custom newsletters, expenses and taxes
+
+Step 2 of the redesign.
+
+- **Newsletters are designed by hand.** The client sends words, numbers, photos or a finished document. The studio uploads an HTML file or a ZIP. We host its pictures, and check links, names, size, and the unsubscribe link and mailing address the law requires. It becomes a group email, so consent, unsubscribes, limits and the owner's approval work as they already did. The studio can't change one after it's approved.
+- **The client sees the real design before approving**, in a frame that can't run scripts. Asking for a change needs a note, which goes to the studio.
+- **Expenses** come from a receipt or are typed in. A receipt is a draft until a person checks it, and drafts don't count in any total.
+- **Reading receipts automatically costs money, so it's off in production** until Erica turns it on with `RECEIPT_READER=claude`. It then sends the receipt's image to Anthropic. Until then people type the details in.
+- **Estimated taxes are for planning only**, and the page says so. They are money received minus expenses, times rates the owner sets. They don't know about deductions, credits, self-employment tax or filing status. Only businesses see them. Federal due dates move past weekends and holidays; state and sales tax dates aren't guessed.
+- **The year's folder** is made when it's downloaded and isn't kept: income, expenses, receipts, paid invoices and tax payments. A nonprofit's has gifts by donor and a year-end letter for each, to check and send by hand.

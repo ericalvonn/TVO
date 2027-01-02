@@ -54,7 +54,7 @@ export function plainText(html: string): string {
   return out
     .join("")
     .split("\n")
-    .map((l) => l.replace(/[ \t\u00a0\u200c\u034f]+/g, " ").trim())
+    .map((l) => l.replace(/(?:[ \t\u00a0\u200c]|\u034f)+/g, " ").trim())
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
