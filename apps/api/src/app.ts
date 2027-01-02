@@ -1,7 +1,7 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import type pg from "pg";
 import { createDb, sql, withContext, type Db } from "@pb/db";
-import type { Providers } from "@pb/providers";
+import type { EmailProvider, Providers } from "@pb/providers";
 import { createAuth, type Auth, type AuthDeps } from "./auth/better-auth.js";
 import { PasswordService } from "./auth/passwords.js";
 import { TwoFactorService } from "./auth/two-factor.js";
@@ -101,6 +101,7 @@ export interface AppDeps {
 }
 
 export interface App {
+  services: { config: Config; email: EmailProvider; passwords: PasswordService };
   server: FastifyInstance;
   db: Db;
   auth: Auth;
@@ -167,7 +168,6 @@ export function buildApp(deps: AppDeps): App {
     domains,
     config,
     authPool: deps.authPool,
-    email: deps.providers.email,
     rateLimit: deps.rateLimit,
   });
   const encryptor = new Encryptor(config.ENCRYPTION_KEYS);
@@ -336,5 +336,5 @@ export function buildApp(deps: AppDeps): App {
     });
   }
 
-  return { server, db, auth, twoFactor, worker, domains, monitor, routes };
+  return { server, services, db, auth, twoFactor, worker, domains, monitor, routes };
 }

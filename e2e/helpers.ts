@@ -81,27 +81,12 @@ const keyFile = (email: string) => path.join(import.meta.dirname, ".out", "auth"
 const PASSWORD = "copper kettle harbor moss";
 
 /**
- * Signs in with a password. The first time, creates it the way anyone can: "Forgot
- * password?", the link in the email, a new password. People who must use two-factor
+ * Signs in with the password start-api.mjs gave everyone. People who must use two-factor
  * sign-in set it up on first sign-in, and enter a code after that. Ends when the
  * browser reaches `home`.
  */
 export async function signIn(page: Page, url: string, email: string, home: RegExp) {
-  const made = path.join(import.meta.dirname, ".out", "auth", `${email}.password`);
   await page.goto(url);
-  if (!fs.existsSync(made)) {
-    const before = emailsTo(email).length;
-    await page.getByRole("button", { name: "Forgot password?" }).click();
-    await page.getByLabel("Email address").fill(email);
-    await page.getByRole("button", { name: "Email me the link" }).click();
-    await expect(page.getByText(/check your email/i)).toBeVisible();
-    await page.goto(firstLink((await nextEmail(email, before)).body));
-    await page.getByRole("textbox", { name: "New password" }).fill(PASSWORD);
-    await page.getByRole("button", { name: "Save my password" }).click();
-    await expect(page.getByText("Your new password is saved.")).toBeVisible();
-    fs.mkdirSync(path.dirname(made), { recursive: true });
-    fs.writeFileSync(made, "");
-  }
   await page.getByLabel("Email address").fill(email);
   await page.getByRole("textbox", { name: "Password" }).fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();

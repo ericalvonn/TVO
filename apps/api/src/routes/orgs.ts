@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { sql, type MemberRole } from "@pb/db";
+import { sql, type MemberRole, type Tx } from "@pb/db";
 import type { EmailProvider } from "@pb/providers";
 import {
   inOrgContext,
@@ -10,7 +10,7 @@ import {
   type Services,
 } from "../context.js";
 import { ApiError } from "../lib/http.js";
-import { invitationEmail } from "../auth/emails.js";
+import { invitationEmail, tempPasswordEmail } from "../auth/emails.js";
 import type { Config } from "../config.js";
 import { TEMP_DAYS } from "../auth/passwords.js";
 import { auditRow, orgEntitlements } from "./serialize.js";
@@ -18,14 +18,39 @@ import * as S from "./schemas.js";
 
 type Deps = Services & { email: EmailProvider; config: Config };
 
+const signInPage = (s: Deps, slug: string, role: MemberRole) =>
+  role === "member"
+    ? `${s.domains.base(slug)}/${slug}/sign-in`
+    : `${s.config.DASHBOARD_URL.replace(/\/$/, "")}/sign-in`;
+
+/** Emails one person a temporary password that replaces the one they had. The database decides who may. */
+export async function sendTempPassword(s: Deps, tx: Tx, slug: string, membershipId: string) {
+  const who = (
+    await sql<{
+      r: { userId: string; email: string; name: string; role: MemberRole };
+    }>`SELECT app.temp_password_for(${membershipId}::uuid) AS r`.execute(tx)
+  ).rows[0]!.r;
+  return async () => {
+    await s.email.send({
+      ...tempPasswordEmail({
+        to: who.email,
+        name: who.name,
+        signInUrl: signInPage(s, slug, who.role),
+        tempPassword: await s.passwords.replaceWithTemp(who.userId),
+        tempDays: TEMP_DAYS,
+      }),
+      from: s.config.EMAIL_FROM,
+    });
+    return { sentTo: who.email };
+  };
+}
+
 export async function sendInvitation(
   s: Deps,
   o: { to: string; orgName: string; orgSlug: string; inviterName: string; role: MemberRole },
 ) {
   const portal = o.role === "member";
-  const signInUrl = portal
-    ? `${s.domains.base(o.orgSlug)}/${o.orgSlug}/sign-in`
-    : `${s.config.DASHBOARD_URL.replace(/\/$/, "")}/sign-in`;
+  const signInUrl = signInPage(s, o.orgSlug, o.role);
   await s.email.send({
     ...invitationEmail({
       to: o.to,
@@ -155,6 +180,18 @@ export function orgRoutes(app: FastifyInstance, s: Deps) {
         sql`SELECT app.change_member_role(${membershipId}::uuid, ${role}::member_role)`.execute(tx),
       );
       return { updated: true };
+    },
+  );
+
+  app.post<{ Params: { slug: string; id: string } }>(
+    "/api/orgs/:slug/members/:id/temp-password",
+    async (req) => {
+      const id = await requireVerified(s, req);
+      const membershipId = z.string().uuid().parse(req.params.id);
+      const send = await inOrgContext(s, req, id, req.params.slug, (tx) =>
+        sendTempPassword(s, tx, req.params.slug, membershipId),
+      );
+      return send();
     },
   );
 

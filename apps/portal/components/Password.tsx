@@ -60,13 +60,10 @@ export async function authCall(path: string, body: object): Promise<string | nul
     elsewhere?: string;
   } | null;
   if (d?.code === "TOO_MANY_TRIES")
-    return "Too many tries. Wait 15 minutes, or choose “Forgot password?” to create a new one.";
+    return "Too many tries. Wait 15 minutes, or ask the team you work with for a temporary password.";
   if (r?.status === 429) return "Too many tries. Please wait a minute.";
-  if (d?.code === "WEAK_PASSWORD" && d.message) return d.message;
-  if (d?.code === "INVALID_TOKEN")
-    return "That link has run out or was already used. Ask for a new one from the sign-in page.";
   if (r?.status === 401 || d?.code === "INVALID_EMAIL")
-    return `That email and password don't match. A temporary password works for 7 days; after that, choose “Forgot password?”.${
+    return `That email and password don't match. A temporary password works once, within 7 days. If you need a new one, ask the team you work with.${
       d?.elsewhere
         ? ` If you also use another organization's portal, sign in at ${d.elsewhere}`
         : ""

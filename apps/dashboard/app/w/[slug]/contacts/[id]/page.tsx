@@ -499,9 +499,35 @@ function ContactPage({ id }: { id: string }) {
           <section className="pb-card" aria-labelledby="h-portal">
             <h2 id="h-portal">Portal</h2>
             {c.hasPortalAccess ? (
-              <p style={{ margin: 0 }}>
-                They can sign in to see their {ws.labels.items.toLowerCase()} and updates you share.
-              </p>
+              <>
+                <p>
+                  They can sign in to see their {ws.labels.items.toLowerCase()} and updates you
+                  share.
+                </p>
+                {ws.manage && (
+                  <button
+                    type="button"
+                    className="pb-button pb-button--quiet"
+                    disabled={act.busy}
+                    onClick={() => {
+                      if (
+                        confirm(
+                          "Email them a temporary password? Their current password stops working and they're signed out everywhere.",
+                        )
+                      )
+                        void act.run(
+                          () =>
+                            api(`/api/orgs/${ws.slug}/contacts/${c.id}/temp-password`, {
+                              body: {},
+                            }).then(() => undefined),
+                          "Temporary password sent.",
+                        );
+                    }}
+                  >
+                    Send a temporary password
+                  </button>
+                )}
+              </>
             ) : d.can.invite ? (
               <>
                 <p>

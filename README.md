@@ -56,7 +56,13 @@ Start the API, dashboard (http://localhost:3000) and portal (http://localhost:30
 pnpm dev
 ```
 
-Open http://localhost:3000/sign-in, choose "Forgot password?" and enter a seed address such as `avery.admin@proofandbatter.example` (studio admin) or `olivia.owner@northside.example.org` (owner). In development, emails print to the API's log, so copy the link from there.
+Give everyone made up a password (only works on a database whose name ends in `_dev`):
+
+```bash
+DEV_PASSWORD='three or four words of yours' pnpm --filter @pb/api dev:passwords
+```
+
+Then open http://localhost:3000/sign-in and enter a seed address such as `avery.admin@proofandbatter.example` (studio admin) or `olivia.owner@northside.example.org` (owner). In development, emails print to the API's log.
 
 ## Website widgets
 

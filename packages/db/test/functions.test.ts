@@ -212,6 +212,23 @@ describe("changing roles and removing people", () => {
       ).toMatchObject({ code: "PB404" });
     });
   });
+
+  const ask = "SELECT app.temp_password_for($1) AS r";
+  it("a temporary password follows who manages whom, and never crosses organizations", async () => {
+    await scenario(async (s) => {
+      const staff = await membershipOf(s, P.staff);
+      const owner = await membershipOf(s, P.owner);
+      expect(await s.as({ user: P.otherOwner, org: B }, ask, [staff])).toMatchObject({
+        code: "PB404",
+      });
+      expect(await s.as({ user: P.staff, org: A }, ask, [owner])).toMatchObject({ code: "PB403" });
+      expect(await s.as({ user: P.manager, org: A }, ask, [owner])).toMatchObject({
+        code: "PB403",
+      });
+      expect(await s.as({ user: P.owner, org: A }, ask, [owner])).toMatchObject({ code: "PB409" });
+      expect(await s.as({ user: P.manager, org: A }, ask, [staff])).not.toHaveProperty("code");
+    });
+  });
 });
 
 describe("support access", () => {

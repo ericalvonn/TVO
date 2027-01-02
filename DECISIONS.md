@@ -553,10 +553,11 @@ Asked for by Erica. This replaces the magic links chosen on 2026-12-20.
 
 - **Accounts are only ever made by someone else.** Proof & Batter adds a client after approval and payment (the form asks the studio to confirm both). The client then adds its team and its customers. There is no sign-up page, and the sign-up address is closed.
 - **The invitation carries a temporary password** (59 bits, stored hashed, good for seven days). Signing in with it allows one thing: creating a password of their own. The API refuses everything else until then. An invitation never replaces a password someone already made.
-- **Their own password** has at least 12 characters and can't be an easy guess. Ten wrong tries at one account pause it for 15 minutes. "Forgot password?" still works during the pause, so a stranger's guessing can't lock anyone out. That link works once, lasts an hour, and signs the person out everywhere else.
+- **Their own password** has at least 12 characters and can't be an easy guess. Ten wrong tries at one account pause it for 15 minutes.
 - **Two-factor sign-in stays** for the studio, owners and managers.
 - **A client's own portal address** accepts a password only from people whose whole account is being that client's customer, the same rule as before. Everyone else is pointed to our portal address.
-- **People who already had accounts** choose "Forgot password?" once to create their password.
+- **There is no "Forgot password?"** (changed the same day, at Erica's request). The account manager sends a temporary password: an owner or manager for the people they look after, the studio for anyone. It works for one sign-in, within seven days. It replaces the old password, signs the person out everywhere, and is in the activity log. Only the studio can send one to someone who also belongs to another organization, so one client can't interrupt another's.
+- **Studio admins have nobody above them,** so when the API starts it emails one to any admin with no password. The runbook covers a lone admin who is locked out.
 - **The sign-in page** is always dark, with Erica's ampersand rocking on its feet. It stands still for people who ask their device for less motion. Client portals keep each client's own branding.
 
 ### 2027-01-02 — Custom newsletters, expenses and taxes
@@ -591,3 +592,4 @@ Replaces the straight-edged look from step 1. The words on the pages didn't chan
 - **Customer portal:** a menu of what the organization offers, a welcome in the brand's color, and cards. On phones the menu is at the bottom.
 - **Dark portals are worked out from each brand** (`packages/ui/src/portal-theme.ts`): the brand's color is mixed in and moved until it's readable, so clients don't choose a second set of colors.
 - **Booking, events and giving stay light in a dark portal.** They are the same pieces that sit on a client's website, in that website's colors.
+- **The dashboard opens in light,** and each person can choose dark (Erica's choice).

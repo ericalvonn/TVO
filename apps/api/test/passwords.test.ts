@@ -1,8 +1,9 @@
 /**
  * Passwords: an invitation carries a temporary one, the person has to create
- * their own, and "Forgot password?" works for everyone with an account.
+ * their own, and only an account manager can send a new one.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { welcomeAdmins } from "../src/auth/first-admins.js";
 import { passwordProblem } from "../src/auth/passwords.js";
 import { DASHBOARD, Browser, harness, signedIn, type Harness } from "./harness.js";
 import freshDatabase from "./global-setup.js";
@@ -52,20 +53,19 @@ describe("accounts and their passwords", () => {
 
     const b = new Browser(h);
     expect((await enter(b, "nadia@example.org", "not-the-password")).status).toBe(401);
-    const other = new Browser(h);
-    await enter(other, "nadia@example.org", temp!);
     const ok = await enter(b, "nadia@example.org", temp!);
     expect(ok.status).toBe(200);
     expect(ok.json).toEqual({ ok: true });
     expect((await b.get("/api/me")).json.mustCreatePassword).toBe(true);
+    // It works once.
+    expect((await enter(new Browser(h), "nadia@example.org", temp!)).status).toBe(401);
     expect((await b.get(`/api/orgs/${NS}`)).json.error).toBe("password_needed");
 
     expect((await b.post("/api/password", { password: "password1234" })).status).toBe(422);
     expect((await b.post("/api/password", { password: OWN })).status).toBe(200);
     expect((await b.get("/api/me")).json.mustCreatePassword).toBe(false);
     expect((await b.get(`/api/orgs/${NS}`)).status).toBe(200);
-    // The temporary one is done everywhere, and this can't be used to change a password.
-    expect((await other.get("/api/me")).status).toBe(401);
+    // The temporary one is done, and this can't be used to change a password.
     expect((await enter(new Browser(h), "nadia@example.org", temp!)).status).toBe(401);
     expect((await b.post("/api/password", { password: `${OWN} two` })).status).toBe(409);
     expect((await enter(new Browser(h), "NADIA@example.org", OWN)).status).toBe(200);
@@ -82,51 +82,102 @@ describe("accounts and their passwords", () => {
     expect((await enter(new Browser(h), "nadia@example.org", OWN)).status).toBe(200);
   });
 
-  it("stops a temporary password after seven days; the reset link still works", async () => {
+  const send = (by: Browser, id: string) => by.post(`/api/orgs/${NS}/members/${id}/temp-password`);
+  const member = async (email: string) =>
+    (await owner.get(`/api/orgs/${NS}/members`)).json.find(
+      (m: { email: string }) => m.email === email,
+    );
+
+  it("stops an unused temporary password after seven days; the account manager sends another", async () => {
     const { temp } = await invite("rowan@example.org");
     await h.admin.query("UPDATE auth.temp_passwords SET expires_at = now() - interval '1 minute'");
     expect((await enter(new Browser(h), "rowan@example.org", temp!)).status).toBe(401);
     h.email.clear();
+    const r = await send(owner, (await member("rowan@example.org")).id);
+    expect([r.status, r.json]).toEqual([200, { sentTo: "rowan@example.org" }]);
+    const text = h.email.lastTo("rowan@example.org")!.text;
+    const next = /temporary password: (\S+)/.exec(text)![1]!;
+    expect(next).not.toBe(temp);
     const b = new Browser(h);
-    const ask = (email: string) =>
-      b.post("/api/auth/request-password-reset", {
-        email,
-        redirectTo: `${DASHBOARD}/reset-password`,
-      });
-    const sent = await ask("rowan@example.org");
-    const link = /https?:\/\/\S+/.exec(h.email.lastTo("rowan@example.org")!.text)![0];
-    expect(link).toMatch(new RegExp(`^${DASHBOARD}/reset-password#token=`));
-    const token = link.split("token=")[1]!;
-    expect(
-      (await h.admin.query("SELECT identifier FROM auth.verifications")).rows.some(
-        (r: { identifier: string }) => r.identifier.includes(token),
-      ),
-    ).toBe(false);
-    const set = (newPassword: string) => b.post("/api/auth/reset-password", { newPassword, token });
-    expect((await set("password1234")).json.code).toBe("WEAK_PASSWORD");
-    expect((await set(OWN)).status).toBe(200);
-    expect((await set(`${OWN} again`)).status).toBe(400);
-    expect((await enter(b, "rowan@example.org", OWN)).status).toBe(200);
-    expect((await b.get("/api/me")).json.mustCreatePassword).toBe(false);
-    // Someone without an account hears the same thing, and gets nothing.
-    const none = await ask("nobody@example.org");
-    expect([none.status, none.json]).toEqual([sent.status, sent.json]);
-    expect(h.email.lastTo("nobody@example.org")).toBeUndefined();
+    expect((await enter(b, "rowan@example.org", next)).status).toBe(200);
+    expect((await b.post("/api/password", { password: OWN })).status).toBe(200);
   });
 
-  it("limits guesses at one account from anywhere, without locking the person out", async () => {
-    const { temp } = await invite("quinn@example.org");
+  it("replaces a forgotten password, ends their sign-ins and is written down", async () => {
+    const b = new Browser(h);
+    expect((await enter(b, "rowan@example.org", OWN)).status).toBe(200);
+    h.email.clear();
+    expect((await send(owner, (await member("rowan@example.org")).id)).status).toBe(200);
+    expect((await b.get("/api/me")).status).toBe(401);
+    expect((await enter(b, "rowan@example.org", OWN)).status).toBe(401);
+    const temp = /temporary password: (\S+)/.exec(h.email.lastTo("rowan@example.org")!.text)![1]!;
+    expect((await enter(b, "rowan@example.org", temp)).status).toBe(200);
+    const { rows } = await h.admin.query(
+      "SELECT metadata FROM audit_log WHERE action = 'membership.temp_password_sent'",
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    expect(JSON.stringify(rows)).not.toContain(temp);
+  });
+
+  it("is only for the people someone looks after", async () => {
+    const quinn = await invite("quinn@example.org", "manager");
+    const q = new Browser(h);
+    await enter(q, "quinn@example.org", quinn.temp!);
+    await q.post("/api/password", { password: OWN });
+    const manager = await signedIn(h, "quinn@example.org");
+    const olivia = await member("olivia.owner@northside.example.org");
+    expect((await send(manager, olivia.id)).status).toBe(403);
+    expect((await send(owner, olivia.id)).json.error).toBe("own_temp_password");
+    const rowan = await member("rowan@example.org");
+    const sam = await signedIn(h, "sam.staff@northside.example.org");
+    expect((await send(sam, rowan.id)).status).toBe(403);
+    expect((await send(manager, rowan.id)).status).toBe(200);
+    // Someone another organization also relies on is the studio's to help.
+    await h.admin.query(
+      `INSERT INTO memberships (org_id, user_id, role, status)
+       SELECT o.id, u.id, 'staff', 'active' FROM organizations o, users u
+       WHERE o.slug = 'crumb-and-copper' AND u.email = 'rowan@example.org'`,
+    );
+    expect((await send(owner, rowan.id)).json.error).toBe("belongs_elsewhere");
+    const avery = await signedIn(h, "avery.admin@proofandbatter.example");
+    expect((await send(avery, rowan.id)).status).toBe(200);
+    expect((await send(avery, olivia.id)).status).toBe(200);
+  });
+
+  it("pauses an account after ten wrong guesses; a new temporary password ends the pause", async () => {
+    owner = await signedIn(h, "olivia.owner@northside.example.org");
+    const { temp } = await invite("casey.g@example.org");
     for (let i = 0; i < 10; i++)
-      expect((await enter(new Browser(h), "quinn@example.org", `guess number ${i}`)).status).toBe(
+      expect((await enter(new Browser(h), "casey.g@example.org", `guess number ${i}`)).status).toBe(
         401,
       );
-    expect((await enter(new Browser(h), "quinn@example.org", temp!)).status).toBe(429);
-    const b = new Browser(h);
+    expect((await enter(new Browser(h), "casey.g@example.org", temp!)).status).toBe(429);
     h.email.clear();
-    await b.post("/api/auth/request-password-reset", { email: "quinn@example.org" });
-    const token = h.email.lastTo("quinn@example.org")!.text.split("token=")[1]!.split("\n")[0]!;
-    await b.post("/api/auth/reset-password", { newPassword: OWN, token });
-    expect((await enter(new Browser(h), "quinn@example.org", OWN)).status).toBe(200);
+    await send(owner, (await member("casey.g@example.org")).id);
+    const next = /temporary password: (\S+)/.exec(h.email.lastTo("casey.g@example.org")!.text)![1]!;
+    expect((await enter(new Browser(h), "casey.g@example.org", next)).status).toBe(200);
+  });
+
+  it("emails a studio admin with no password one when the API starts, once", async () => {
+    await h.admin.query(
+      `INSERT INTO users (email, name, platform_role, email_verified)
+       VALUES ('first.admin@studio-test.com', 'First Admin', 'studio_admin', true),
+              ('made.up@studio.example', 'Made Up', 'studio_admin', true)`,
+    );
+    h.email.clear();
+    const live = {
+      ...h.app.services,
+      config: { ...h.app.services.config, NODE_ENV: "production" },
+    };
+    expect(await welcomeAdmins(live as typeof h.app.services)).toBe(1);
+    const text = h.email.lastTo("first.admin@studio-test.com")!.text;
+    const temp = /temporary password: (\S+)/.exec(text)![1]!;
+    expect(h.email.lastTo("made.up@studio.example")).toBeUndefined();
+    expect(await welcomeAdmins(live as typeof h.app.services)).toBe(0);
+    const b = new Browser(h);
+    expect((await enter(b, "first.admin@studio-test.com", temp)).status).toBe(200);
+    expect((await b.post("/api/password", { password: OWN })).status).toBe(200);
+    expect(await welcomeAdmins(live as typeof h.app.services)).toBe(0);
   });
 
   it("still asks an owner for their code after the password", async () => {
@@ -150,6 +201,11 @@ describe("accounts and their passwords", () => {
     const text = h.email.lastTo("casey@example.org")!.text;
     expect(text).toContain(`/${NS}/sign-in`);
     expect(text).toMatch(/temporary password: \S+/);
+    h.email.clear();
+    expect(
+      (await owner.post(`/api/orgs/${NS}/contacts/${c.rows[0].id}/temp-password`)).status,
+    ).toBe(200);
+    expect(h.email.lastTo("casey@example.org")!.text).toContain(`/${NS}/sign-in`);
   });
 
   it("gives nobody a way to make an account", async () => {
@@ -160,6 +216,8 @@ describe("accounts and their passwords", () => {
       "change-password",
       "set-password",
       "verify-password",
+      "request-password-reset",
+      "reset-password",
     ])
       expect(
         (

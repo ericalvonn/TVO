@@ -74,13 +74,6 @@ async function task(name, fn) {
     await tabTo(page, "dashboard", /^sign in$/i);
     await page.keyboard.press("Enter");
     await page.getByText(/enter your email address/i).waitFor({ timeout: 5000 });
-    await page.keyboard.press("Shift+Tab");
-    await page.keyboard.press("Enter");
-    await page.getByRole("heading", { name: "Forgot your password?" }).waitFor({ timeout: 5000 });
-    await tabTo(page, "dashboard", /^email address/i);
-    await page.keyboard.type("nobody@example.org");
-    await page.keyboard.press("Enter");
-    await page.getByText(/check your email/i).waitFor({ timeout: 10000 });
   });
 
   await task("Portal sign-in", async (page) => {

@@ -4,7 +4,6 @@
  * the address can act only on its own portal, and emailed links follow it.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { signInLink } from "../src/lib/portal-domains.js";
 import freshDatabase from "./global-setup.js";
 import { Browser, PORTAL, harness, signedIn, type Harness, PASSWORD } from "./harness.js";
 
@@ -41,17 +40,10 @@ afterAll(async () => {
 
 const host = async (x: string) =>
   (await avery.get(`/api/public/portal-host?host=${encodeURIComponent(x)}`)).json;
-/** Asks for a new password at an address and returns the link emailed. */
-const linkFor = async (email: string, origin: string, slug = NS) => {
-  h.email.clear();
-  const b = new Browser(h, origin);
-  const r = await b.post("/api/auth/request-password-reset", {
-    email,
-    redirectTo: `${origin}/${slug}/reset-password`,
-  });
-  const text = h.email.lastTo(email)?.text ?? "";
-  return { b, status: r.status, link: /https?:\/\/\S*#token=\S*/.exec(text)?.[0] };
-};
+/** Tries to sign in from an address. */
+const tryAt = async (email: string, origin: string) =>
+  (await new Browser(h, origin).post("/api/auth/sign-in/email", { email, password: PASSWORD }))
+    .status;
 
 describe("setting up an address", () => {
   it("is the studio's, for plans with a portal, and never one of ours", async () => {
@@ -91,7 +83,7 @@ describe("setting up an address", () => {
       problem: "wrong_record",
     });
     expect(await host(HOST)).toEqual({ kind: "unknown" });
-    expect((await linkFor(MARIA, OWN)).status).toBe(403);
+    expect(await tryAt(MARIA, OWN)).toBe(403);
   });
 
   it("the proof turns it on, and reaching the portal makes it live", async () => {
@@ -119,9 +111,12 @@ describe("setting up an address", () => {
 describe("signing in on a client's address", () => {
   let maria: Browser;
 
-  it("a customer signs in there, and a new-password link opens there", async () => {
-    const { link } = await linkFor(MARIA, OWN);
-    expect(link).toMatch(new RegExp(`^${OWN}/${NS}/reset-password#token=`));
+  it("a customer signs in there, and a temporary password leads there", async () => {
+    const who = (await olivia.get(`/api/orgs/${NS}/members`)).json.find(
+      (m: { email: string }) => m.email === MARIA,
+    );
+    expect((await olivia.post(`/api/orgs/${NS}/members/${who.id}/temp-password`)).status).toBe(200);
+    expect(h.email.lastTo(MARIA)!.text).toContain(`${OWN}/${NS}/sign-in`);
     maria = new Browser(h, OWN);
     await maria.signIn(MARIA);
     expect((await maria.get(`/api/portal/${NS}/home`)).status).toBe(200);
@@ -140,8 +135,6 @@ describe("signing in on a client's address", () => {
       });
       expect(r.status, email).toBe(401);
       expect(r.json.elsewhere).toBe(`${PORTAL}/${NS}/sign-in`);
-      const { link } = await linkFor(email, OWN);
-      expect(link, email).toMatch(new RegExp(`^${PORTAL}/${NS}/reset-password#token=`));
     }
   });
 
@@ -169,37 +162,11 @@ describe("signing in on a client's address", () => {
     expect((await avery.request("DELETE", path())).json.domain).toBeNull();
     expect(await host(HOST)).toEqual({ kind: "unknown" });
     expect(h.app.domains.base(NS)).toBe(PORTAL);
-    expect((await linkFor(MARIA, OWN)).status).toBe(403);
+    expect(await tryAt(MARIA, OWN)).toBe(403);
     expect((await maria.post(`/api/portal/${NS}/messages`, { body: "Hi" })).status).toBe(403);
     const { rows } = await h.admin.query(
       "SELECT action FROM audit_log WHERE action LIKE 'portal_domain.%' ORDER BY id",
     );
     expect(rows.map((r) => r.action)).toEqual(["portal_domain.added", "portal_domain.removed"]);
-  });
-});
-
-describe("signInLink", () => {
-  const o = {
-    ours: ["https://app.pb.example", "https://portal.pb.example"],
-    portalUrl: "https://portal.pb.example",
-    slugOf: (x: string) => (x === "https://portal.client.example" ? "client" : null),
-  };
-  const url = (cb: string) =>
-    `https://app.pb.example/api/auth/magic-link/verify?token=t&callbackURL=${encodeURIComponent(cb)}`;
-
-  it("never leads from our address to a client's", () => {
-    const l = new URL(
-      signInLink(url("https://portal.client.example/client"), "https://app.pb.example", {
-        ...o,
-        ownAllowed: true,
-      }),
-    );
-    expect(l.origin).toBe("https://app.pb.example");
-    expect(l.searchParams.get("callbackURL")).toBe("https://portal.pb.example/client");
-  });
-
-  it("ignores an address it doesn't know", () => {
-    const l = new URL(signInLink(url("/x"), "https://evil.example", { ...o, ownAllowed: true }));
-    expect(l.origin).toBe("https://app.pb.example");
   });
 });
