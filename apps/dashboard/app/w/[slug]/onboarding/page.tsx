@@ -97,7 +97,11 @@ function SetupChecklist({ profileDone }: { profileDone: boolean }) {
       href: `${ws.base}/texting`,
     });
   return (
-    <section className="pb-card pb-stack" aria-labelledby="setup-h" style={{ marginTop: 24 }}>
+    <section
+      className="pb-card pb-stack d-teal"
+      aria-labelledby="setup-h"
+      style={{ marginTop: 24 }}
+    >
       <h2 id="setup-h" style={{ margin: 0 }}>
         Setup checklist
       </h2>
@@ -164,7 +168,7 @@ function Onboarding() {
             &ldquo;{ws.labels.items}&rdquo;.
           </Alert>
         ) : null}
-        <ul className="pb-list" style={{ marginTop: 16 }}>
+        <ul className="pb-list pb-card" style={{ marginTop: 16 }}>
           {qs.map((x) => {
             const a = p.answers[x.id];
             const shown = Array.isArray(a)
@@ -188,7 +192,7 @@ function Onboarding() {
         <SetupChecklist profileDone={Boolean(p.completedAt)} />
         <p style={{ marginTop: 24 }}>
           <Link className="pb-button" href={ws.base}>
-            Go to my briefing
+            Go to my home page
           </Link>
         </p>
       </>

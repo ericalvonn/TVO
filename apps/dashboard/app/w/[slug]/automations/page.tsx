@@ -3,18 +3,17 @@
 import { use } from "react";
 import { RECIPE, type Recipe } from "@/components/Texting";
 import { WorkspacePage, useWs } from "@/components/Workspace";
-import { Alert, useApi } from "@/components/ui";
+import { Alert, useApi, PageHead } from "@/components/ui";
 
 function AutomationsPage() {
   const ws = useWs();
   const r = useApi<{ recipes: Recipe[] }>(`/api/ws/${ws.slug}/automations`);
   return (
     <div className="pb-stack">
-      <h1>Automations</h1>
-      <p className="pb-muted" style={{ margin: 0, maxWidth: 680 }}>
+      <PageHead title="Automatic messages">
         What goes out for you without anyone lifting a finger. The studio sets these up and changes
-        the wording with you; ask in Studio work if you&apos;d like one changed.
-      </p>
+        the wording with you; ask the studio if you&apos;d like one changed.
+      </PageHead>
       {r.error && <Alert kind="error">{r.error.message}</Alert>}
       <ul className="pb-list pb-stack" style={{ padding: 0 }}>
         {r.data?.recipes.map((rc) => (

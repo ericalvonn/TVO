@@ -194,8 +194,10 @@ export function EmailPreview({
           width: "100%",
           minHeight: 520,
           border: "1px solid var(--pb-line, #d9d2c7)",
-          borderRadius: 12,
+
           background: "#fff",
+          // An email keeps its own white page, in the dark too.
+          colorScheme: "light",
         }}
       />
     </div>
@@ -239,8 +241,11 @@ const STATUS_WORDS: Record<string, string> = {
 export function ContactMessages({
   contactId,
   onChanged,
+  prefer = "",
 }: {
   contactId: string;
+  /** What to write by, when they can get it. */
+  prefer?: "email" | "sms" | "";
   onChanged?: () => void;
 }) {
   const ws = useWs();
@@ -266,8 +271,11 @@ export function ContactMessages({
     );
   if (!data) return <p role="status">Loading messages…</p>;
   const canText = Boolean(data.channels.sms?.ready && data.channels.sms.to);
+  const wanted =
+    prefer === "sms" && canText ? "sms" : prefer === "email" && data.channels.email ? "email" : "";
   const choice =
     channel ||
+    wanted ||
     (data.channels.email ? "email" : data.channels.portal ? "portal" : canText ? "sms" : "");
   const options = [data.channels.email, data.channels.portal, canText].filter(Boolean).length;
   const first = data.contact.name.split(" ")[0];

@@ -536,3 +536,13 @@ Approved by Erica. The studio adds an address like `portal.example.org` on the c
 - **The address is a signpost, not a key.** It shows one organization's pages, and can act only on that organization's portal. Who sees what is still decided by sign-in and row security. Paths keep the organization's name (`portal.example.org/their-name`), so every link works on both addresses.
 - **Sign-in links.** Whoever controls an address could read a link that opens on it. So a link opens on a client's address only for someone whose whole account is being that client's customer. Studio admins, staff, owners and people with two organizations get a link to our own portal address.
 - **By hand:** adding the address in Railway (20 per service; past that, Cloudflare for SaaS is its own decision). Storage needs no change, because the portal doesn't upload.
+
+### 2027-01-02 — A new look for the dashboard, and ordering from Proof & Batter
+
+Designed with Erica and approved by her as three steps; this is step 1. Steps 2 (newsletters, expenses and receipts, tax estimates, the tax folder) and 3 (editing a website from the dashboard) each need their own approval.
+
+- **Colors:** orange, teal, white and black, with a cream page. Straight edges. Cormorant Garamond for headings, Instrument Sans for everything else. Light by default, with a dark mode remembered in the browser. Only the dashboard changes; portals and widgets keep each organization's colors.
+- **The menu shows every tool at once**, in plain groups, with nothing under Settings. It never scrolls on its own, because a menu that hides its end is easy to get lost in. On phones, four pages sit in a bottom bar and "Everything" opens the rest.
+- **Orders** are priced by hand. Asking charges nothing; only the owner approves a price; approval issues a one-time invoice, due in seven days, and doesn't change the plan. A "full upgrade" is the next plan's tools and studio time for one month. The studio switches the modules on and off by hand, because an automatic end date could take tools away in the middle of a project.
+- **Group texts stay inside the permission people gave**, which is for reminders and updates about what they booked. So a group is one event's or one day's people, never everyone. Texting offers to everyone would need its own yes from each person and its own carrier registration.
+- **The team's calendar entries** are for owners, managers and staff. They stay in the dashboard and aren't copied to Google or Outlook.

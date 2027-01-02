@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   useCallback,
   useEffect,
@@ -86,6 +87,81 @@ export function Alert({
   return (
     <div className={`pb-alert pb-alert--${kind}`} role={kind === "error" ? "alert" : "status"}>
       {children}
+    </div>
+  );
+}
+
+/** A page's name, one line about it, and its main action. */
+export function PageHead({
+  title,
+  children,
+  actions,
+}: {
+  title: ReactNode;
+  children?: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <div className="d-head">
+      <div>
+        <h1>{title}</h1>
+        {children && <p>{children}</p>}
+      </div>
+      {actions && <div className="pb-row">{actions}</div>}
+    </div>
+  );
+}
+
+/** One number in a row of them, each in its own color. */
+export function Stat({
+  label,
+  value,
+  note,
+  tone,
+  href,
+}: {
+  label: string;
+  value: ReactNode;
+  note?: ReactNode;
+  tone?: "teal" | "orange" | "black";
+  href?: string;
+}) {
+  const inside = (
+    <>
+      <span>{label}</span>
+      <strong>{value}</strong>
+      <span>{note ?? "\u00a0"}</span>
+    </>
+  );
+  const cls = `d-stat${tone ? ` d-${tone}` : ""}`;
+  return href ? (
+    <Link className={cls} href={href}>
+      {inside}
+    </Link>
+  ) : (
+    <div className={cls}>{inside}</div>
+  );
+}
+
+/** A choice between two or three views, as joined buttons. */
+export function Toggle<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: [T, string][];
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div className="d-toggle d-card-toggle" role="group" aria-label={label}>
+      {options.map(([v, text]) => (
+        <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}>
+          {text}
+        </button>
+      ))}
     </div>
   );
 }

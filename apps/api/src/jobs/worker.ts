@@ -32,6 +32,8 @@ import {
   disputeEmail,
   donationReceipt,
   hoursAlertEmail,
+  orderEmail,
+  type OrderDetails,
   invoicePaidReceipt,
   invoiceToken,
   invoiceUrl,
@@ -249,6 +251,9 @@ export class JobWorker {
         return this.report(String(job.payload.orgId), String(job.payload.month));
       case "billing.issued":
         return this.billingIssued(String(job.payload.invoiceId));
+      case "order.requested":
+      case "order.priced":
+        return this.order(job);
       case "hours.alert":
         return this.hoursAlert(job);
       case "receipt.send":
@@ -290,6 +295,32 @@ export class JobWorker {
       await this.d.email.send({
         ...billingEmail("issued", { ...b, to }, link, this.d.config.EMAIL_FROM),
         idempotencyKey: `billing-issued:${invoiceId}:${to}`,
+      });
+  }
+
+  /** An order: the studio hears it was asked for; the owners hear it has a price. */
+  private async order(job: Job) {
+    const id = String(job.payload.orderId);
+    const o = await this.tx(
+      async (tx) =>
+        (
+          await sql<{
+            r: OrderDetails | null;
+          }>`SELECT app.order_details(${id}::uuid) AS r`.execute(tx)
+        ).rows[0]!.r,
+    );
+    const asked = job.kind === "order.requested";
+    // Answered, cancelled or priced again since: that email isn't true any more.
+    if (!o || o.status !== (asked ? "requested" : "priced")) throw new Skip();
+    if (!asked && o.priceCents !== job.payload.priceCents) throw new Skip();
+    const { DASHBOARD_URL, ALERT_EMAILS, EMAIL_FROM } = this.d.config;
+    const link = asked
+      ? `${DASHBOARD_URL}/studio/orders`
+      : `${DASHBOARD_URL}/w/${o.orgSlug}/orders`;
+    for (const to of asked ? (ALERT_EMAILS.length ? ALERT_EMAILS : o.studio) : o.owners)
+      await this.d.email.send({
+        ...orderEmail(asked ? "requested" : "priced", o, to, link, EMAIL_FROM),
+        idempotencyKey: `order:${job.id}:${to}`,
       });
   }
 

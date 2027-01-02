@@ -1,10 +1,18 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Manrope } from "next/font/google";
+import { Cormorant_Garamond, Fraunces, Instrument_Sans } from "next/font/google";
 import "@pb/ui/styles.css";
-import { LegalFooter } from "@/components/LegalFooter";
+import "./dashboard.css";
+import { THEME_SCRIPT } from "@/lib/theme";
 
-const display = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", display: "swap" });
-const body = Manrope({ subsets: ["latin"], variable: "--font-manrope", display: "swap" });
+const display = Cormorant_Garamond({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-display",
+  display: "swap",
+});
+const body = Instrument_Sans({ subsets: ["latin"], variable: "--font-body", display: "swap" });
+// Only for the Proof & Batter name.
+const logo = Fraunces({ subsets: ["latin"], variable: "--font-logo", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "Proof & Batter", template: "%s · Proof & Batter" },
@@ -14,15 +22,23 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${body.variable}`}>
+    // The theme script below may add data-theme before React starts.
+    <html
+      lang="en"
+      className={`${display.variable} ${body.variable} ${logo.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body
         style={{
-          ["--pb-font-display" as string]: "var(--font-fraunces), Georgia, serif",
-          ["--pb-font-body" as string]: "var(--font-manrope), system-ui, sans-serif",
+          ["--pb-font-display" as string]: "var(--font-display), Georgia, serif",
+          ["--pb-font-body" as string]: "var(--font-body), system-ui, sans-serif",
+          ["--d-font-logo" as string]: "var(--font-logo), Georgia, serif",
         }}
       >
         {children}
-        <LegalFooter />
       </body>
     </html>
   );

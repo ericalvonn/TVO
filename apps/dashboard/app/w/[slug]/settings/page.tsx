@@ -2,7 +2,16 @@
 
 import { use, useRef, useState } from "react";
 import { WorkspacePage, useWs } from "@/components/Workspace";
-import { Alert, Checkbox, Field, Messages, Select, useAction, useApi } from "@/components/ui";
+import {
+  Alert,
+  Checkbox,
+  Field,
+  Messages,
+  Select,
+  useAction,
+  useApi,
+  PageHead,
+} from "@/components/ui";
 import { api, ApiFailure } from "@/lib/api";
 import type { Pipeline, Stage } from "@/lib/types";
 
@@ -190,7 +199,11 @@ function Settings() {
 
   return (
     <>
-      <h1>Settings</h1>
+      <PageHead
+        title={ws.info.org.type === "nonprofit" ? "Organization details" : "Business details"}
+      >
+        Your steps, your words and your records.
+      </PageHead>
       <Messages error={act.error} done={act.done} />
       <div className="pb-stack" style={{ marginTop: 16 }}>
         {pipelines.data?.map((p) => (
@@ -354,7 +367,7 @@ function Settings() {
             </div>
           </div>
         </section>
-        <section className="pb-card" aria-labelledby="h-export">
+        <section className="pb-card d-black" aria-labelledby="h-export">
           <h2 id="h-export">Download everything</h2>
           <p>
             A zip of all your records and files, as spreadsheets and as JSON, for your own backup or

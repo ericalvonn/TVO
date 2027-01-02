@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Shell } from "@/components/Shell";
-import { Alert, EmptyState, Select, formatDay, useApi } from "@/components/ui";
+import { Alert, EmptyState, Select, formatDay, useApi, PageHead } from "@/components/ui";
 import { SessionGate } from "@/lib/session";
 
 interface Lead {
@@ -34,17 +34,12 @@ function Leads() {
   const { data, error } = useApi<{ leads: Lead[] }>(`/api/studio/leads?status=${filter}`);
   return (
     <Shell>
-      <p>
-        <Link href="/studio">← Organizations</Link>
-      </p>
-      <p className="pb-eyebrow">Studio</p>
-      <h1>Diagnostic leads</h1>
-      <p className="pb-muted">
+      <PageHead title="Leads">
         People who took the public diagnostic and asked for their roadmap. We promised each one a
         personal roadmap within 7 business days. Review the drafts, approve, send, and convert them
         when they sign up.
-      </p>
-      <div className="pb-row" style={{ alignItems: "flex-end" }}>
+      </PageHead>
+      <div className="pb-row" style={{ alignItems: "flex-end", marginBottom: 16 }}>
         <div style={{ minWidth: 220 }}>
           <Select label="Show" value={filter} onChange={(e) => setFilter(e.target.value)}>
             <option value="open">Waiting on us</option>
@@ -53,11 +48,7 @@ function Leads() {
             <option value="all">Everyone</option>
           </Select>
         </div>
-        <Link
-          className="pb-button pb-button--quiet"
-          href="/studio/diagnostic"
-          style={{ marginBottom: 16 }}
-        >
+        <Link className="pb-button pb-button--quiet" href="/studio/diagnostic">
           Edit the questions
         </Link>
       </div>

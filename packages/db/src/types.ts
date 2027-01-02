@@ -439,6 +439,20 @@ export interface AvailabilityRulesTable {
   created_at: Timestamp;
 }
 
+export interface CalendarEntriesTable {
+  id: G<string>;
+  org_id: string;
+  kind: "bill" | "other";
+  title: string;
+  on_date: ColumnType<string, string, string>;
+  start_time: string | null;
+  end_time: string | null;
+  note: G<string>;
+  created_by: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
 export interface BlackoutDatesTable {
   id: G<string>;
   org_id: string;
@@ -1472,7 +1486,41 @@ export interface OrgDomainsTable {
   updated_at: Ro<Date>;
 }
 
+export type StudioOrderStatus =
+  "requested" | "priced" | "approved" | "in_progress" | "done" | "declined" | "cancelled";
+
+/** A one-time upgrade or merchandise asked for. Changed only by the order functions. */
+export interface StudioOrdersTable {
+  id: Ro<string>;
+  org_id: Ro<string>;
+  kind: Ro<"full_upgrade" | "partial_upgrade" | "merchandise">;
+  title: Ro<string>;
+  plan_code: Ro<string | null>;
+  product_codes: Ro<string[]>;
+  merch_type: Ro<"shirts" | "drinkware" | "stickers" | "banners" | "cards" | "other" | null>;
+  quantity: Ro<number | null>;
+  needed_on: Ro<string | null>;
+  details: Ro<string>;
+  artwork_key: Ro<string | null>;
+  artwork_name: Ro<string | null>;
+  artwork_type: Ro<string | null>;
+  status: Ro<StudioOrderStatus>;
+  price_cents: Ro<number | null>;
+  price_note: Ro<string>;
+  priced_by: Ro<string | null>;
+  priced_at: Ro<Date | null>;
+  approved_by: Ro<string | null>;
+  approved_at: Ro<Date | null>;
+  invoice_id: Ro<string | null>;
+  paid_at: Ro<Date | null>;
+  closed_reason: Ro<string | null>;
+  requested_by: Ro<string | null>;
+  created_at: Ro<Date>;
+  updated_at: Ro<Date>;
+}
+
 export interface Database {
+  studio_orders: StudioOrdersTable;
   org_domains: OrgDomainsTable;
   plans: PlansTable;
   organizations: OrganizationsTable;
@@ -1501,6 +1549,7 @@ export interface Database {
   service_staff: ServiceStaffTable;
   availability_rules: AvailabilityRulesTable;
   blackout_dates: BlackoutDatesTable;
+  calendar_entries: CalendarEntriesTable;
   calendar_connections: CalendarConnectionsTable;
   calendar_busy_blocks: CalendarBusyBlocksTable;
   appointments: AppointmentsTable;

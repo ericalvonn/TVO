@@ -382,7 +382,7 @@ function CreditPage() {
       {c && (
         <div className="pb-split" style={{ marginTop: 16 }}>
           <div className="pb-stack">
-            <section className="pb-card" aria-labelledby="h-progress">
+            <section className="pb-card d-teal" aria-labelledby="h-progress">
               <h2 id="h-progress" style={{ marginTop: 0 }}>
                 {c.progress.ready
                   ? "You have enough reporting accounts"

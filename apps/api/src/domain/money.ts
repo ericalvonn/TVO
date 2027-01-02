@@ -202,6 +202,52 @@ export function billingEmail(
   };
 }
 
+export interface OrderDetails {
+  title: string;
+  status: string;
+  priceCents: number | null;
+  priceNote: string;
+  neededOn: string | null;
+  orgName: string;
+  orgSlug: string;
+  owners: string[];
+  studio: string[];
+}
+
+/** An order from Proof & Batter: asked for (to the studio), or priced (to the owners). */
+export function orderEmail(
+  kind: "requested" | "priced",
+  o: OrderDetails,
+  to: string,
+  link: string,
+  from: string,
+): EmailMessage {
+  const price = money(o.priceCents ?? 0);
+  return {
+    ...render({
+      to,
+      subject:
+        kind === "requested" ? `New order from ${o.orgName}` : `Your price is ready: ${price}`,
+      hello: "Hi,",
+      paragraphs:
+        kind === "requested"
+          ? [
+              `${o.orgName} asked for a price. ${o.title}.`,
+              ...(o.neededOn ? [`They need it by ${day(o.neededOn)}.`] : []),
+            ]
+          : [
+              `We priced your order for ${o.orgName} at ${price}. ${o.title}.`,
+              ...(o.priceNote ? [o.priceNote] : []),
+              "Nothing is charged until you approve it. Then we send the invoice, and start once it's paid.",
+            ],
+      links: [{ label: kind === "requested" ? "Send a price" : "See it and decide", href: link }],
+      signoff: "Proof & Batter",
+      kind: `order_${kind}`,
+    }),
+    from,
+  };
+}
+
 /** Hours of a prepaid block or a retainer's month: 75%, 90% and 100% used. */
 export function hoursAlertEmail(
   a: {

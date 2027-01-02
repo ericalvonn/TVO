@@ -17,6 +17,14 @@
   --pb-accent-text: var(--pb-ink);
   --pb-link: var(--pb-orange-dark);
   --pb-surface: var(--pb-cream);
+  /* Everything drawn in a fixed color, so an app can offer a dark mode.
+     --pb-button, --pb-button-text and --pb-field-text follow ink and paper unless set. */
+  --pb-card: #fff;
+  --pb-field: #fff;
+  --pb-field-line: #8a8174;
+  --pb-button-hover: #2c2620;
+  --pb-error-surface: #fdf3f2;
+  --pb-success-surface: #f1f7f2;
   --pb-font-display: "Fraunces", Georgia, "Times New Roman", serif;
   --pb-font-body: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
   --pb-radius: 10px;
@@ -117,16 +125,16 @@ a {
   gap: 8px;
   min-height: var(--pb-touch);
   padding: 10px 18px;
-  border: 2px solid var(--pb-ink);
+  border: 2px solid var(--pb-button, var(--pb-ink));
   border-radius: 999px;
-  background: var(--pb-ink);
-  color: var(--pb-paper);
+  background: var(--pb-button, var(--pb-ink));
+  color: var(--pb-button-text, var(--pb-paper));
   font: 700 0.95rem/1.2 var(--pb-font-body);
   text-decoration: none;
   cursor: pointer;
 }
 .pb-button:hover {
-  background: #2c2620;
+  background: var(--pb-button-hover);
 }
 .pb-button[disabled] {
   opacity: 0.55;
@@ -138,6 +146,7 @@ a {
   color: var(--pb-accent-text);
 }
 .pb-button--quiet {
+  border-color: var(--pb-ink);
   background: transparent;
   color: var(--pb-ink);
 }
@@ -169,10 +178,10 @@ a {
   min-height: var(--pb-touch);
   width: 100%;
   padding: 10px 12px;
-  border: 1.5px solid #8a8174;
+  border: 1.5px solid var(--pb-field-line);
   border-radius: 8px;
-  background: #fff;
-  color: var(--pb-ink);
+  background: var(--pb-field);
+  color: var(--pb-field-text, var(--pb-ink));
   font: 1rem/1.4 var(--pb-font-body);
 }
 .pb-textarea {
@@ -181,7 +190,7 @@ a {
 }
 
 .pb-card {
-  background: #fff;
+  background: var(--pb-card);
   border: 1px solid var(--pb-line);
   border-radius: var(--pb-radius);
   padding: 20px;
@@ -199,12 +208,12 @@ a {
 .pb-alert--error {
   border-color: var(--pb-danger);
   color: var(--pb-danger);
-  background: #fdf3f2;
+  background: var(--pb-error-surface);
 }
 .pb-alert--success {
   border-color: var(--pb-success);
   color: var(--pb-success);
-  background: #f1f7f2;
+  background: var(--pb-success-surface);
 }
 .pb-alert--info {
   border-color: var(--pb-line);
@@ -344,7 +353,7 @@ a {
   justify-content: space-between;
 }
 .pb-board__card {
-  background: #fff;
+  background: var(--pb-card);
   border: 1px solid var(--pb-line);
   border-radius: 8px;
   padding: 12px;

@@ -26,6 +26,8 @@ Each client can have its own privacy policy, linked under its widgets and portal
 | Invoices, estimates, payments and gifts: amounts, dates, status, receipt numbers. **No card or bank numbers.**         | Client staff, customers, donors            | Billing and receipts                             |
 | Proof Room: documents, outcomes, testimonials, business credit details (DUNS number, vendor accounts' payment history) | Client staff                               | Grant and contract applications; business credit |
 | Diagnostic answers and lead details                                                                                    | Prospective clients                        | Proof & Batter's sales                           |
+| Orders from Proof & Batter: what they asked for, artwork, price and status                                             | Owners and managers                        | Making and billing the order                     |
+| Calendar entries a team adds: a title, day, time and note                                                              | Client staff                               | The team's calendar                              |
 | Monthly report counts (no names or message content)                                                                    | Derived                                    | Owner reports                                    |
 | Monitoring: worker names, webhook sources, route names, error counts                                                   | The platform                               | Keeping it running; no client records            |
 

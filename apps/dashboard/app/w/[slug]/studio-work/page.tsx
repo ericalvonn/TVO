@@ -14,6 +14,7 @@ import {
   formatMoney,
   useAction,
   useApi,
+  PageHead,
 } from "@/components/ui";
 import { api } from "@/lib/api";
 import {
@@ -89,11 +90,10 @@ function StudioWork() {
   if (!ws.manage) return <Alert kind="info">Your owner or manager asks the studio for work.</Alert>;
   return (
     <>
-      <h1>Studio work</h1>
-      <p className="pb-muted">
-        Ask Proof &amp; Batter for changes to your site and tools. We tell you how long it&apos;ll
-        take before we start, and we never go past your plan without your written approval.
-      </p>
+      <PageHead title="Ask the studio">
+        Send us a change, a fix or an idea. We tell you how long it&apos;ll take before we start,
+        and never go past your plan without your written approval.
+      </PageHead>
       {error && <Alert kind="error">{error.message}</Alert>}
       <div className="pb-split" style={{ marginTop: 16 }}>
         <div className="pb-stack">
@@ -196,7 +196,7 @@ function StudioWork() {
         </div>
         <div className="pb-stack">
           {data && (
-            <section className="pb-card" aria-labelledby="h-allow">
+            <section className="pb-card d-teal" aria-labelledby="h-allow">
               <h2 id="h-allow">This month</h2>
               <StudioMeter s={data.summary} />
             </section>

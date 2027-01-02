@@ -19,12 +19,12 @@ interface Member {
  */
 export function MembersPanel({
   slug,
-  headingLevel = 2,
+  heading = "People",
   assignable,
   onChange,
 }: {
-  /** 1 when the panel is the whole page. */
-  headingLevel?: 1 | 2;
+  /** Null when the page already says it. */
+  heading?: string | null;
   slug: string;
   assignable: string[];
   onChange?: () => void;
@@ -69,8 +69,8 @@ export function MembersPanel({
   };
 
   return (
-    <section aria-labelledby="people-h" className="pb-stack">
-      {headingLevel === 1 ? <h1 id="people-h">People</h1> : <h2 id="people-h">People</h2>}
+    <section aria-label="People" className="pb-stack">
+      {heading && <h2>{heading}</h2>}
       {message && <Alert kind={message.kind}>{message.text}</Alert>}
       {members && (
         <table className="pb-table pb-table--stack">
@@ -161,7 +161,7 @@ export function MembersPanel({
         </table>
       )}
       {assignable.length > 0 && (
-        <form onSubmit={invite} className="pb-card pb-stack" noValidate>
+        <form onSubmit={invite} className="pb-card pb-stack d-teal" noValidate>
           <h3>Invite someone</h3>
           <Field
             label="Email address"

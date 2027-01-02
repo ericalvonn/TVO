@@ -6,6 +6,10 @@ import { api, ApiFailure, type Me } from "./api";
 
 const SessionContext = createContext<{ me: Me; refresh: () => Promise<void> } | null>(null);
 
+// Kept between pages so the frame doesn't blink; every page still checks again.
+// Signing out reloads the browser, which empties it.
+let last: Me | null = null;
+
 /**
  * Loads the signed-in person. Sends them to sign in, or to two-factor, before
  * rendering anything that needs either.
@@ -18,19 +22,23 @@ export function SessionGate({
   allowUnverified?: boolean;
 }) {
   const router = useRouter();
-  const [me, setMe] = useState<Me | null>(null);
+  const [me, setMe] = useState<Me | null>(last);
 
   const refresh = useCallback(async () => {
     try {
       const m = await api<Me>("/api/me");
       if (!allowUnverified && m.twoFactor.required && !m.twoFactor.verified) {
+        last = null;
         router.replace("/two-factor");
         return;
       }
+      last = !m.twoFactor.required || m.twoFactor.verified ? m : null;
       setMe(m);
     } catch (e) {
-      if (e instanceof ApiFailure && e.status === 401) router.replace("/sign-in");
-      else throw e;
+      if (e instanceof ApiFailure && e.status === 401) {
+        last = null;
+        router.replace("/sign-in");
+      } else throw e;
     }
   }, [router, allowUnverified]);
 

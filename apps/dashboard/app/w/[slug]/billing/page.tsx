@@ -5,7 +5,7 @@ import { use, useEffect, useState } from "react";
 import { BillingInvoices } from "@/components/BillingInvoices";
 import { HoursSummary } from "@/components/StudioProducts";
 import { WorkspacePage, useWs } from "@/components/Workspace";
-import { Alert, formatDay, formatMoney, useAction, useApi } from "@/components/ui";
+import { Alert, formatDay, formatMoney, useAction, useApi, PageHead } from "@/components/ui";
 import { api } from "@/lib/api";
 import { PRODUCT_STATUS, TERMS, annualText, type Billing, type OrgProduct } from "@/lib/money";
 
@@ -21,11 +21,10 @@ function BillingPage() {
   const sub = b?.subscription && b.subscription.status !== "ended" ? b.subscription : null;
   return (
     <div className="pb-stack">
-      <h1>Billing</h1>
-      <p className="pb-muted" style={{ margin: 0, maxWidth: 680 }}>
-        Your Proof &amp; Batter plan and invoices. Payments go through a secure payment page; we
-        never see or keep your card number.
-      </p>
+      <PageHead title="Plan and billing">
+        Your plan, and your invoices from us. Payments go through a secure payment page; we never
+        see or keep your card number.
+      </PageHead>
       {paid && (
         <Alert kind="success">
           Thank you. Your payment shows here once the payment processor confirms it, usually within
@@ -36,7 +35,7 @@ function BillingPage() {
       {b && (
         <>
           {sub ? (
-            <section className="pb-card pb-stack" aria-labelledby="plan-h">
+            <section className="pb-card pb-stack d-teal" aria-labelledby="plan-h">
               <h2 id="plan-h" style={{ margin: 0 }}>
                 {sub.planName} plan
               </h2>

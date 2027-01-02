@@ -105,7 +105,7 @@ function EmailSettings() {
   return (
     <div className="pb-stack">
       <p style={{ margin: 0 }}>
-        <Link href={`${ws.base}/campaigns`}>Back to email campaigns</Link>
+        <Link href={`${ws.base}/campaigns`}>← Back to Email</Link>
       </p>
       <h1 style={{ margin: 0 }}>Sender and address</h1>
       {settings.data ? <SettingsForm initial={settings.data} /> : <p role="status">Loading…</p>}

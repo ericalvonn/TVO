@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { use, useState } from "react";
 import { WorkspacePage, useWs } from "@/components/Workspace";
-import { Alert, EmptyState, useApi } from "@/components/ui";
+import { Alert, EmptyState, useApi, PageHead } from "@/components/ui";
 import type { EventRow } from "@/lib/scheduling";
 
 const STATUS: Record<EventRow["status"], string> = {
@@ -27,14 +27,18 @@ function Events() {
   if (!past) rows.reverse();
   return (
     <div className="pb-stack">
-      <div className="pb-row" style={{ justifyContent: "space-between" }}>
-        <h1 style={{ margin: 0 }}>Events</h1>
-        {data?.manage && (
-          <Link href={`${ws.base}/events/new`} className="pb-button pb-button--accent">
-            Plan an event
-          </Link>
-        )}
-      </div>
+      <PageHead
+        title="Events"
+        actions={
+          data?.manage && (
+            <Link href={`${ws.base}/events/new`} className="pb-button pb-button--accent">
+              Plan an event
+            </Link>
+          )
+        }
+      >
+        Classes, camps and pop-ups people sign up for.
+      </PageHead>
       <div className="pb-row" role="group" aria-label="Which events">
         {[false, true].map((p) => (
           <button

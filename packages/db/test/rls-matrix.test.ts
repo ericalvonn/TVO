@@ -89,6 +89,10 @@ const B_READS: Record<string, string> = {
   "B's texting status": "SELECT app.sms_status($1) AS r",
   // Pricing (2026-12-27)
   org_domains: "SELECT * FROM org_domains WHERE org_id = $1",
+  studio_orders: "SELECT * FROM studio_orders WHERE org_id = $1",
+  calendar_entries: "SELECT * FROM calendar_entries WHERE org_id = $1",
+  "B's money received": "SELECT * FROM app.money_received($1, 'month')",
+  "B's next plan": "SELECT app.next_plan($1) AS p WHERE app.next_plan($1) IS NOT NULL",
   organization_products: "SELECT * FROM organization_products WHERE org_id = $1",
   studio_internal_rates: "SELECT * FROM studio_internal_rates WHERE $1::uuid IS NOT NULL",
   "B's product hours": "SELECT app.product_hours($1, app.today()) AS r",
@@ -278,6 +282,16 @@ const B_WRITES: Record<string, string> = {
     "INSERT INTO organization_products (org_id, product_code) VALUES ($1, 'dva') RETURNING id",
   "add a portal address for B":
     "INSERT INTO org_domains (org_id, hostname) VALUES ($1, 'portal.b.example') RETURNING id",
+  "order for B":
+    'SELECT app.place_order($1, \'{"kind": "merchandise", "merchType": "shirts", "quantity": 1}\')',
+  "price B's order":
+    "SELECT app.price_order(o.id, 100, '') FROM studio_orders o WHERE o.org_id = $1",
+  "approve B's order":
+    "SELECT app.answer_order(o.id, true, 100, '') FROM studio_orders o WHERE o.org_id = $1",
+  "add to B's calendar":
+    "INSERT INTO calendar_entries (org_id, kind, title, on_date) VALUES ($1, 'other', 'x', '2027-01-04') RETURNING id",
+  "insert an order for B":
+    "INSERT INTO studio_orders (org_id, kind, title, merch_type, quantity) VALUES ($1, 'merchandise', 'x', 'shirts', 1) RETURNING id",
   "edit B's products":
     "UPDATE organization_products SET price_cents = 0 WHERE org_id = $1 RETURNING id",
 };
@@ -394,6 +408,8 @@ describe("no identity or no organization means no rows", () => {
     "organization_products",
     "studio_internal_rates",
     "org_domains",
+    "studio_orders",
+    "calendar_entries",
   ];
   for (const table of ALL) {
     it(`anonymous sees nothing in ${table}`, async () => {

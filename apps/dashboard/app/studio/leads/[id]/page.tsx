@@ -76,7 +76,7 @@ function Convert({ d, onDone }: { d: Detail; onDone: () => void }) {
       <p className="pb-muted">
         Creates the {d.lead.type === "nonprofit" ? "nonprofit" : "business"}, invites {d.lead.name}{" "}
         ({d.lead.email}) as its owner, and moves their diagnostic and roadmap over. Approved steps
-        appear on their briefing.
+        appear on their home page.
       </p>
       <Field
         label="Organization name"
@@ -130,7 +130,7 @@ function Lead({ id }: { id: string }) {
   return (
     <Shell>
       <p>
-        <Link href="/studio/leads">← Diagnostic leads</Link>
+        <Link href="/studio/leads">← All leads</Link>
       </p>
       <p className="pb-eyebrow">Diagnostic lead</p>
       <h1>{l.businessName || l.name}</h1>
