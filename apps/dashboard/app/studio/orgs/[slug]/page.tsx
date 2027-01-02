@@ -8,6 +8,7 @@ import { Shell } from "@/components/Shell";
 import { Alert, Field, Select, formatDate } from "@/components/ui";
 import { api, ApiFailure } from "@/lib/api";
 import { SessionGate } from "@/lib/session";
+import { StudioPortalDomain } from "@/components/StudioPortalDomain";
 import { StudioOrgExtras } from "@/components/StudioOrgExtras";
 import { StudioBilling } from "@/components/StudioBilling";
 import { StudioTexting } from "@/components/Texting";
@@ -282,6 +283,8 @@ function OrgDetail({ slug }: { slug: string }) {
       )}
 
       <StudioTexting slug={slug} />
+
+      <StudioPortalDomain slug={slug} />
 
       <section className="pb-stack" aria-labelledby="modules-h" style={{ marginTop: 32 }}>
         <h2 id="modules-h">Modules</h2>

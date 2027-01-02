@@ -96,7 +96,7 @@ Steps 1 to 8 can be done now. Step 9, the first deploy, waits for part 1's pull 
    ]
    ```
 
-   Each branded client portal domain gets added to this list later; part 6 lists that step on the studio screen.
+   Clients' own portal addresses (part 6) don't go in this list: the portal only downloads files, and browsers upload from the dashboard.
 
 3. R2 → **Manage API tokens** → **Create API token** → **Object Read & Write**, applied to **`pb-staging-files` only**. Copy the Access Key ID and Secret Access Key.
 4. Create a **second** token: **Object Read only**, `pb-staging-files` only. The backup job uses it, so it can never change your files. Copy both values.

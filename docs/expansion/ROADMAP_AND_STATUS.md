@@ -12,9 +12,10 @@ Statuses: Not Started, Awaiting Approval, In Progress, Implemented, Tested, Bloc
 - **Part 3 done** (#13, #14, #15). The staging `backup` service ran on 2026-12-31: the encrypted dump reached B2, and the B2 drill restored it into a new Postgres 18 service and passed (86 tables, 420 rows, walls between organizations hold). Erica decided to rely on the B2 drill: Railway restores its own backups only in place, so they're for recovery, not drills. Still open: the B2 lifecycle rules on `Proof-and-Batter` (Erica).
 - **Staging is up (2027-01-01):** api, dashboard and portal are healthy at the three `staging-` addresses, and merges to `main` deploy by themselves (Railway's GitHub app, with auto-deploy on each service).
 - **Part 2, mostly done (2027-01-01):** sign-in by email with two-factor, R2 upload and download, a client connecting its own Stripe account (Accounts v2, #18), a customer paying a client, a client paying the studio, and a refund, all in test mode. Left: partial refunds (after part 5) and deleting a file.
-- **Part 5 built (2027-01-01):** partial refunds, disputes with emails, refunds of studio invoices, and a clean disconnect (migration 0018). Left: a dispute and a partial refund in Stripe test mode on staging, with Erica.
+- **Part 5 done (2027-01-02):** partial refunds, disputes with emails, refunds of studio invoices, and a clean disconnect (migration 0018). On staging in Stripe test mode, a partial refund, a dispute opening and a lost dispute all showed and emailed correctly. A disconnect has only automated tests so far.
+- **Part 6 built (2027-01-02):** clients' own portal addresses (migration 0019). Left: a try on staging with `demo-portal.theproofandbatter.com`.
 - **Part 4, Sentry built (2027-01-01):** error reports from all three apps with personal details removed, and a page for when a screen breaks. The three UptimeRobot monitors reach staging.
-- **Next task:** the part 5 checks on staging, then part 6 (branded portal domains). Erica: the B2 lifecycle rules.
+- **Next task:** the part 6 check on staging, then parts 7 and 8. Erica: the B2 lifecycle rules.
 
 ## Phase 9 status
 
@@ -48,7 +49,7 @@ Kept current; nothing here is done until it is checked off.
 | 2   | Resend domain verified and a sign-in link received in staging                     | Erica                       | Not Started                                           |
 | 3   | Storage bucket: one upload and download in staging                                | Erica                       | Not Started                                           |
 | 4   | Stripe test mode: one payment, refund and both webhooks in staging                | Erica                       | Not Started                                           |
-| 5   | Stripe Connect disputes and partial refunds handled (5.18)                        | Claude, Phase 10            | Built, to test                                        |
+| 5   | Stripe Connect disputes and partial refunds handled (5.18)                        | Claude, Phase 10            | Done                                                  |
 | 6   | Restore drill on staging                                                          | Claude, Phase 10            | Not Started                                           |
 | 7   | Privacy policy and terms URLs set (the monitor alerts daily until then)           | Erica                       | Pages live; URLs go into Railway at staging (plan B8) |
 | 8   | First studio admin with two-factor (runbook step 6)                               | Erica                       | Not Started                                           |
@@ -79,7 +80,7 @@ Section 1's starting facts have changed:
 
 - `main` is already the default and protected (approved earlier).
 - The runbook is merged.
-- There are 18 migrations and 80 application tables (plus 6 auth tables).
+- There are 19 migrations and 81 application tables (plus 6 auth tables).
 
 ## Baseline (2026-12-28, `main` at `6e113fc`)
 

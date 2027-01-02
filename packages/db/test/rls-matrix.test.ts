@@ -88,6 +88,7 @@ const B_READS: Record<string, string> = {
   report_snapshots: "SELECT * FROM report_snapshots WHERE org_id = $1",
   "B's texting status": "SELECT app.sms_status($1) AS r",
   // Pricing (2026-12-27)
+  org_domains: "SELECT * FROM org_domains WHERE org_id = $1",
   organization_products: "SELECT * FROM organization_products WHERE org_id = $1",
   studio_internal_rates: "SELECT * FROM studio_internal_rates WHERE $1::uuid IS NOT NULL",
   "B's product hours": "SELECT app.product_hours($1, app.today()) AS r",
@@ -275,6 +276,8 @@ const B_WRITES: Record<string, string> = {
     "SELECT app.log_product_time($1, 'va_hours', NULL, 10, app.today(), 'x')",
   "insert a product for B":
     "INSERT INTO organization_products (org_id, product_code) VALUES ($1, 'dva') RETURNING id",
+  "add a portal address for B":
+    "INSERT INTO org_domains (org_id, hostname) VALUES ($1, 'portal.b.example') RETURNING id",
   "edit B's products":
     "UPDATE organization_products SET price_cents = 0 WHERE org_id = $1 RETURNING id",
 };
@@ -390,6 +393,7 @@ describe("no identity or no organization means no rows", () => {
     "plan_products",
     "organization_products",
     "studio_internal_rates",
+    "org_domains",
   ];
   for (const table of ALL) {
     it(`anonymous sees nothing in ${table}`, async () => {

@@ -23,7 +23,7 @@ export async function sendInvitation(
 ) {
   const portal = o.role === "member";
   const signInUrl = portal
-    ? `${s.config.PORTAL_URL.replace(/\/$/, "")}/${o.orgSlug}/sign-in`
+    ? `${s.domains.base(o.orgSlug)}/${o.orgSlug}/sign-in`
     : `${s.config.DASHBOARD_URL.replace(/\/$/, "")}/sign-in`;
   await s.email.send({
     ...invitationEmail({

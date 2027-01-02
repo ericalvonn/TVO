@@ -469,7 +469,7 @@ export function itemRoutes(app: FastifyInstance, s: Deps) {
             ref: e.ref,
             title: e.title,
             status: e.label,
-            portalUrl: e.portal ? `${s.config.PORTAL_URL.replace(/\/$/, "")}/${e.org.slug}` : null,
+            portalUrl: e.portal ? `${s.domains.base(e.org.slug)}/${e.org.slug}` : null,
           }),
           from: s.config.EMAIL_FROM,
         });

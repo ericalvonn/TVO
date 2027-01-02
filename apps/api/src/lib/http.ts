@@ -99,6 +99,10 @@ const MESSAGES: Record<string, string> = {
   invalid_amount: "That amount doesn't match what's due.",
   payments_not_set_up: "Online payments aren't set up for this organization yet.",
   cannot_pay_online: "This can't be paid online. The business will tell you how to pay.",
+  portal_not_in_plan: "This plan has no portal. Portals start with the Foundation plan.",
+  domain_taken: "That address is already used by another organization.",
+  domain_exists: "This organization already has an address. Remove it first.",
+  domain_ours: "That address belongs to Proof & Batter's own apps.",
   already_connected: "Your payment account is already connected.",
   stop_at_processor:
     "We're no longer connected to the account this gift is charged in. Stop it in your Stripe dashboard.",

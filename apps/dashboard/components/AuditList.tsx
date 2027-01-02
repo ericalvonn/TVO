@@ -47,6 +47,8 @@ const ACTIONS: Record<string, string> = {
   "invoice.voided": "Invoice voided",
   "estimate.invoiced": "Estimate turned into an invoice",
   "donation.recorded": "Gift recorded",
+  "portal_domain.added": "Portal address added",
+  "portal_domain.removed": "Portal address removed",
   "payments_account.connect_started": "Payment account connection started",
   "payments_account.disconnected": "Payment account disconnected",
   "subscription.started": "Plan started",

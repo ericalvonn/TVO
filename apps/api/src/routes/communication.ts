@@ -519,7 +519,7 @@ export function communicationRoutes(app: FastifyInstance, s: Deps) {
           vars,
           orgName: w.org.name,
           mailingAddress: settings.mailing_address || "Your mailing address goes here",
-          unsubscribeUrl: `${s.config.PORTAL_URL}/${w.org.slug}/unsubscribe`,
+          unsubscribeUrl: `${s.domains.base(w.org.slug)}/${w.org.slug}/unsubscribe`,
           reason: `You're getting this because you joined the ${w.org.name} email list.`,
         });
         return {
@@ -547,7 +547,7 @@ export function communicationRoutes(app: FastifyInstance, s: Deps) {
           vars: { first_name: w.id.name.split(" ")[0] ?? "" },
           orgName: w.org.name,
           mailingAddress: settings.mailing_address,
-          unsubscribeUrl: `${s.config.PORTAL_URL}/${w.org.slug}/unsubscribe`,
+          unsubscribeUrl: `${s.domains.base(w.org.slug)}/${w.org.slug}/unsubscribe`,
           reason: "This is a test. Unsubscribe links in tests do nothing.",
         });
         return {
@@ -1147,7 +1147,7 @@ export function communicationRoutes(app: FastifyInstance, s: Deps) {
         ).rows[0]!.r;
       });
       if (r?.send && r.email && r.orgSlug) {
-        const link = `${s.config.PORTAL_URL}/${r.orgSlug}/confirm#token=${t.token}`;
+        const link = `${s.domains.base(r.orgSlug)}/${r.orgSlug}/confirm#token=${t.token}`;
         const out = renderEmail({
           subject: `Confirm your subscription to ${r.orgName}`,
           blocks: [

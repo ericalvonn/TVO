@@ -49,7 +49,7 @@ export interface Harness {
 }
 
 export async function harness(
-  opts: Partial<Pick<AppDeps, "rateLimit" | "report">> & {
+  opts: Partial<Pick<AppDeps, "rateLimit" | "report" | "domainLookup">> & {
     /** Adds test-only routes before the server is ready. */
     routes?: (server: App["server"]) => void;
   } = {},
@@ -80,6 +80,8 @@ export async function harness(
     now: () => clock.now,
     rateLimit: opts.rateLimit ?? { window: 60, max: 10_000, magicLinkMax: 10_000 },
     report: opts.report,
+    // No test asks real DNS.
+    domainLookup: opts.domainLookup ?? { txt: async () => null, reaches: async () => false },
   });
   opts.routes?.(app.server);
   await app.server.ready();

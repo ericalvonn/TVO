@@ -3,12 +3,15 @@ import { magicLink } from "better-auth/plugins/magic-link";
 import type pg from "pg";
 import type { EmailProvider } from "@pb/providers";
 import { trustedOrigins, type Config } from "../config.js";
+import { signInLink, type PortalDomains } from "../lib/portal-domains.js";
 import { magicLinkEmail } from "./emails.js";
 
 export interface AuthDeps {
   config: Config;
   authPool: pg.Pool;
   email: EmailProvider;
+  /** Clients' own portal addresses, once verified. */
+  domains: PortalDomains;
   /** Sign-in request limits; tests lower them to prove they work. */
   rateLimit?: { window: number; max: number; magicLinkMax: number };
 }
@@ -19,7 +22,7 @@ export interface AuthDeps {
  * (see two-factor.ts) because Better Auth's plugin only challenges password
  * sign-ins.
  */
-export function createAuth({ config, authPool, email, rateLimit }: AuthDeps) {
+export function createAuth({ config, authPool, email, domains, rateLimit }: AuthDeps) {
   const origins = trustedOrigins(config);
   const limits = rateLimit ?? { window: 60, max: 100, magicLinkMax: 5 };
 
@@ -29,7 +32,7 @@ export function createAuth({ config, authPool, email, rateLimit }: AuthDeps) {
     basePath: "/api/auth",
     secret: config.AUTH_SECRET,
     database: authPool,
-    trustedOrigins: origins,
+    trustedOrigins: () => [...origins, ...domains.origins()],
     emailAndPassword: { enabled: false },
     user: {
       modelName: "users",
@@ -107,14 +110,23 @@ export function createAuth({ config, authPool, email, rateLimit }: AuthDeps) {
 
           // Send people back to the app they asked from (dashboard or portal).
           const origin = ctx?.request?.headers.get("origin");
-          const link = new URL(url);
-          if (origin && origins.includes(origin)) {
-            const o = new URL(origin);
-            link.protocol = o.protocol;
-            link.host = o.host;
-          }
+          const slug = origin ? domains.slugOf(origin) : null;
+          const ownAllowed =
+            !!slug &&
+            (
+              await authPool.query<{ ok: boolean }>(
+                "SELECT app.portal_sign_in_allowed($1, $2) AS ok",
+                [slug, to],
+              )
+            ).rows[0]!.ok;
+          const link = signInLink(url, origin ?? null, {
+            ours: origins,
+            portalUrl: config.PORTAL_URL,
+            slugOf: (o) => domains.slugOf(o),
+            ownAllowed,
+          });
           await email.send({
-            ...magicLinkEmail({ to, name: rows[0].name, url: link.toString() }),
+            ...magicLinkEmail({ to, name: rows[0].name, url: link }),
             from: config.EMAIL_FROM,
           });
         },

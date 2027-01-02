@@ -1101,7 +1101,11 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
       customerLink:
         i.status === "draft"
           ? null
-          : invoiceUrl(s.config.PORTAL_URL, w.org.slug, invoiceToken(s.config.AUTH_SECRET, i.id)),
+          : invoiceUrl(
+              s.domains.base(w.org.slug),
+              w.org.slug,
+              invoiceToken(s.config.AUTH_SECRET, i.id),
+            ),
     };
   };
 
@@ -1214,7 +1218,7 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
         };
       });
       const link = invoiceUrl(
-        s.config.PORTAL_URL,
+        s.domains.base(out.org.slug),
         out.org.slug,
         invoiceToken(s.config.AUTH_SECRET, out.i.id),
       );
@@ -1332,7 +1336,7 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
     if (ctx.reuse && ctx.reuse.amountCents === due) return { url: ctx.reuse.url };
     if (!ctx.account || ctx.account.provider !== payments.name)
       throw new ApiError(409, "payments_not_set_up");
-    const back = invoiceUrl(s.config.PORTAL_URL, v.orgSlug, req.params.token);
+    const back = invoiceUrl(s.domains.base(v.orgSlug), v.orgSlug, req.params.token);
     const link = await payments.createPaymentLink({
       amountCents: due,
       currency: "usd",
@@ -1566,7 +1570,7 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
       );
     });
     if (g.provider !== payments.name) throw new ApiError(409, "payments_not_set_up");
-    const page = `${s.config.PORTAL_URL}/${req.params.slug}/give`;
+    const page = `${s.domains.base(req.params.slug)}/${req.params.slug}/give`;
     const link = await payments.createPaymentLink({
       amountCents: g.amountCents,
       currency: "usd",
@@ -1627,7 +1631,11 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
       return {
         invoices: invoices.map((i) => ({
           ...invoiceJson(i as InvoiceRow),
-          link: invoiceUrl(s.config.PORTAL_URL, org.slug, invoiceToken(s.config.AUTH_SECRET, i.id)),
+          link: invoiceUrl(
+            s.domains.base(org.slug),
+            org.slug,
+            invoiceToken(s.config.AUTH_SECRET, i.id),
+          ),
         })),
         gifts: gifts.map((g) => ({
           id: g.id,
