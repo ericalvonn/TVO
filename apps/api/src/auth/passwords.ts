@@ -28,7 +28,7 @@ export function passwordProblem(password: string, email = ""): string | null {
   return null;
 }
 
-// A temporary password or a reset link only ever arrives in their inbox, so the address is theirs.
+// A temporary password only ever arrives in their inbox, so the address is theirs.
 const PROVEN = "UPDATE users SET email_verified = true, updated_at = now() WHERE id = $1";
 
 /** Temporary passwords, first passwords, and the limit on guesses. */
@@ -72,12 +72,29 @@ export class PasswordService {
     return true;
   }
 
-  /** They chose a password with a reset link, so the temporary one is done. */
-  async settled(userId: string) {
-    await this.pool.query("DELETE FROM auth.temp_passwords WHERE user_id = $1", [userId]);
-    await this.pool.query(PROVEN, [userId]);
-    // Too many wrong guesses never keep out someone who can open their own email.
-    await this.signedIn(userId);
+  /**
+   * A new temporary password in place of whatever they had, sent by their account
+   * manager. Ends every sign-in, and clears the count of wrong guesses.
+   */
+  async replaceWithTemp(userId: string): Promise<string> {
+    const temp = newTemp();
+    await this.save(userId, temp, true);
+    await this.pool.query("DELETE FROM auth.sessions WHERE user_id = $1", [userId]);
+    await this.clearTries(userId);
+    return temp;
+  }
+
+  /** Studio admins who have no way in yet: nobody else could send them a temporary password. */
+  async adminsWithout(): Promise<{ id: string; email: string; name: string }[]> {
+    const { rows } = await this.pool.query<{ id: string; email: string; name: string }>(
+      `SELECT u.id, u.email, u.name FROM users u
+       WHERE u.platform_role = 'studio_admin' AND u.disabled_at IS NULL
+         AND NOT EXISTS (SELECT 1 FROM auth.temp_passwords t WHERE t.user_id = u.id AND t.expires_at > now())
+         AND (EXISTS (SELECT 1 FROM auth.temp_passwords t WHERE t.user_id = u.id)
+              OR NOT EXISTS (SELECT 1 FROM auth.accounts a WHERE a.user_id = u.id
+                               AND a.provider_id = 'credential' AND a.password IS NOT NULL))`,
+    );
+    return rows;
   }
 
   /** Before each try: counts it, and takes back a temporary password that has run out. */
@@ -99,8 +116,17 @@ export class PasswordService {
     return rows[0]!.count > MAX_TRIES ? "too_many" : "ok";
   }
 
-  /** They got in: start counting again, and forget old counts. */
+  /** They got in: a temporary password is now used up, and the count of guesses starts again. */
   async signedIn(userId: string) {
+    await this.pool.query(
+      `UPDATE auth.accounts SET password = NULL WHERE user_id = $1 AND provider_id = 'credential'
+         AND EXISTS (SELECT 1 FROM auth.temp_passwords t WHERE t.user_id = $1)`,
+      [userId],
+    );
+    await this.clearTries(userId);
+  }
+
+  private async clearTries(userId: string) {
     const { rows } = await this.pool.query<{ email: string }>(
       "SELECT email FROM users WHERE id = $1",
       [userId],

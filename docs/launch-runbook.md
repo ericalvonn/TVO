@@ -191,7 +191,16 @@ INSERT INTO users (email, name, platform_role, email_verified)
 VALUES ('you@<domain>', 'Your Name', 'studio_admin', true);
 ```
 
-Then open `https://app.<domain>`, choose "Forgot password?" and create your password from the emailed link. Sign in with it, and set up two-factor when asked.
+Then redeploy **api**. When it starts, it emails a one-time temporary password to any studio admin who has no password. Sign in at `https://app.<domain>` with it, create your own password, and set up two-factor when asked.
+
+**If you're ever locked out:** another studio admin can send you a temporary password from the studio's own page under **Clients**. If you are the only admin, run this with your email and redeploy **api**; it emails you a new one:
+
+```sql
+DELETE FROM auth.accounts WHERE provider_id = 'credential'
+  AND user_id = (SELECT id FROM users WHERE email = 'you@<domain>' AND platform_role = 'studio_admin');
+DELETE FROM auth.temp_passwords
+  WHERE user_id = (SELECT id FROM users WHERE email = 'you@<domain>' AND platform_role = 'studio_admin');
+```
 
 **Check:** you're signed in, two-factor is on, and **Studio → System health** shows the background worker checking in.
 
@@ -201,7 +210,7 @@ Then open `https://app.<domain>`, choose "Forgot password?" and create your pass
 
 Do each of these yourself, with test data only:
 
-- [ ] **Email:** you received the link to create your password (step 6). Then in Resend, the webhook shows deliveries.
+- [ ] **Email:** you received your temporary password (step 6). Then in Resend, the webhook shows deliveries.
 - [ ] **Storage:** upload a file to a test organization's vault, download it, delete it.
 - [ ] **Payments:** connect a test Stripe account to a test organization. Pay a test invoice with card `4242 4242 4242 4242`, then refund it. Both show in the dashboard, and the Stripe webhook page shows the events succeeding.
 - [ ] **Calendars** (if set up): connect one calendar and book a test appointment.

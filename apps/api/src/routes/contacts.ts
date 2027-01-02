@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { sql, type Tx } from "@pb/db";
 import { ApiError } from "../lib/http.js";
-import { sendInvitation } from "./orgs.js";
+import { sendInvitation, sendTempPassword } from "./orgs.js";
 import { audit, displayName, itemRef, uuid, workspace, type Deps } from "./ws.js";
 import * as S from "./schemas.js";
 
@@ -648,6 +648,33 @@ export function contactRoutes(app: FastifyInstance, s: Deps) {
         role: "member",
       });
       return { invited: true };
+    },
+  );
+
+  /** A customer who can't get in asks the business, which sends a temporary password. */
+  app.post<{ Params: { slug: string; id: string } }>(
+    "/api/orgs/:slug/contacts/:id/temp-password",
+    async (req) => {
+      const contactId = uuid(req.params.id);
+      const send = await workspace(
+        s,
+        req,
+        req.params.slug,
+        async ({ tx, org }) => {
+          const m = await tx
+            .selectFrom("contacts as c")
+            .innerJoin("memberships as m", "m.user_id", "c.portal_user_id")
+            .select("m.id")
+            .where("c.id", "=", contactId)
+            .where("m.org_id", "=", org.id)
+            .where("m.status", "<>", "removed")
+            .executeTakeFirst();
+          if (!m) throw new ApiError(404, "not_found");
+          return sendTempPassword(s, tx, org.slug, m.id);
+        },
+        { manage: true },
+      );
+      return send();
     },
   );
 

@@ -34,9 +34,9 @@ export default function CreatePassword({ params }: { params: Promise<{ org: stri
     setBusy(false);
   }
   return (
-    <BrandedPage slug={slug}>
+    <BrandedPage slug={slug} bar={<span className="p-gap" />}>
       {() => (
-        <main id="main" className="pb-container" style={{ maxWidth: 440, paddingTop: 40 }}>
+        <main id="main" className="pb-card p-auth">
           <h1>Create your password</h1>
           <form onSubmit={submit} className="pb-stack" noValidate>
             <p>

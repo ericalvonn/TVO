@@ -56,12 +56,9 @@ export async function authCall(path: string, body: object): Promise<string | nul
   if (r?.ok) return null;
   const d = (await r?.json().catch(() => null)) as { code?: string; message?: string } | null;
   if (d?.code === "TOO_MANY_TRIES")
-    return "Too many tries. Wait 15 minutes, or choose “Forgot password?” to create a new one.";
+    return "Too many tries. Wait 15 minutes, or ask your account manager for a temporary password.";
   if (r?.status === 429) return "Too many tries. Please wait a minute.";
-  if (d?.code === "WEAK_PASSWORD" && d.message) return d.message;
-  if (d?.code === "INVALID_TOKEN")
-    return "That link has run out or was already used. Ask for a new one from the sign-in page.";
   if (r?.status === 401 || d?.code === "INVALID_EMAIL")
-    return "That email and password don't match. A temporary password works for 7 days; after that, choose “Forgot password?”.";
+    return "That email and password don't match. A temporary password works once, within 7 days. If you need a new one, ask your account manager.";
   return "That didn't work. Please try again.";
 }

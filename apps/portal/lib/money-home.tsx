@@ -15,7 +15,7 @@ export function MyMoneySummary({ slug }: { slug: string }) {
   const due = m.invoices.filter((i) => i.status === "sent" && i.kind !== "estimate");
   const owed = due.reduce((t, i) => t + i.totalCents - i.amountPaidCents, 0);
   return (
-    <section aria-labelledby="h-money" className="pb-card pb-stack" style={{ marginTop: 24 }}>
+    <section aria-labelledby="h-money" className="pb-card pb-stack">
       <h2 id="h-money" style={{ margin: 0 }}>
         {m.invoices.length ? "Invoices and receipts" : "Your gifts"}
       </h2>

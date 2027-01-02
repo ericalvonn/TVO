@@ -126,4 +126,21 @@ test("someone added to the team gets a temporary password and creates their own"
   await field.fill("lantern orchard velvet tide");
   await page.getByRole("button", { name: "Save my password" }).click();
   await expect(page).toHaveURL(/\/w\/northside-neighbors/);
+
+  // Later they forget it: there's no link to ask for, and their account manager sends another.
+  const before = emailsTo(email).length;
+  owner.on("dialog", (d) => void d.accept());
+  await owner.reload();
+  await owner
+    .getByRole("row", { name: new RegExp(email) })
+    .getByRole("button", { name: "Send a temporary password" })
+    .click();
+  await expect(owner.getByText(`Temporary password sent to ${email}.`)).toBeVisible();
+  const next = /temporary password: (\S+)/.exec((await nextEmail(email, before)).body)![1]!;
+  await page.goto(`${DASH}/sign-in`);
+  await expect(page.getByText(/forgot/i)).toHaveCount(0);
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("textbox", { name: "Password" }).fill(next);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Create your password." })).toBeVisible();
 });

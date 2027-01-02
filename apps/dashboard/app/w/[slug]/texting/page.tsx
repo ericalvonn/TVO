@@ -149,10 +149,11 @@ function TextingPage() {
               This month
             </h2>
             <div className="d-stats">
-              <Stat tone="black" label="Texts sent" value={d.log.month.sent} />
-              <Stat label="Texts received" value={d.log.month.received} />
-              <Stat label="Asked to stop" value={d.log.month.optOuts} />
+              <Stat icon="send" label="Texts sent" value={d.log.month.sent} />
+              <Stat icon="mail" label="Texts received" value={d.log.month.received} />
+              <Stat icon="shield" label="Asked to stop" value={d.log.month.optOuts} />
               <Stat
+                icon="card"
                 label="Cost so far"
                 value={formatMoney(Math.round(Number(d.log.month.costCents) * 1.2))}
                 note="With our 20%"

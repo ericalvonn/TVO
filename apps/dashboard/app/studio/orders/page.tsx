@@ -198,17 +198,18 @@ function StudioOrders() {
       {r.data && (
         <div className="pb-stack">
           <div className="d-stats">
-            <Stat tone="orange" label="Need a price" value={n((o) => o.status === "requested")} />
+            <Stat icon="bill" label="Need a price" value={n((o) => o.status === "requested")} />
             <Stat
-              tone="teal"
+              icon="card"
               label="Paid, ready to start"
               value={n((o) => o.status === "approved" && o.paid)}
             />
             <Stat
+              icon="clock"
               label="Waiting on the client"
               value={n((o) => o.status === "priced" || (o.status === "approved" && !o.paid))}
             />
-            <Stat label="Being made" value={n((o) => o.status === "in_progress")} />
+            <Stat icon="box" label="Being made" value={n((o) => o.status === "in_progress")} />
           </div>
           {open.length ? (
             <section className="pb-card" aria-labelledby="open-h">

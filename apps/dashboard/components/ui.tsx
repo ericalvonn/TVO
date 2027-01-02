@@ -12,6 +12,7 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import { api, ApiFailure } from "@/lib/api";
+import { Icon, type IconName } from "./Icon";
 
 export function Field({
   label,
@@ -112,34 +113,40 @@ export function PageHead({
   );
 }
 
-/** One number in a row of them, each in its own color. */
+/** One number in a row of them, with its icon. */
 export function Stat({
   label,
   value,
   note,
-  tone,
+  icon,
   href,
 }: {
   label: string;
   value: ReactNode;
   note?: ReactNode;
-  tone?: "teal" | "orange" | "black";
+  icon?: IconName;
   href?: string;
 }) {
   const inside = (
     <>
-      <span>{label}</span>
+      <span>
+        {label}
+        {icon && (
+          <span className="d-tile">
+            <Icon name={icon} />
+          </span>
+        )}
+      </span>
       <strong>{value}</strong>
       <span>{note ?? "\u00a0"}</span>
     </>
   );
-  const cls = `d-stat${tone ? ` d-${tone}` : ""}`;
   return href ? (
-    <Link className={cls} href={href}>
+    <Link className="d-stat" href={href}>
       {inside}
     </Link>
   ) : (
-    <div className={cls}>{inside}</div>
+    <div className="d-stat">{inside}</div>
   );
 }
 

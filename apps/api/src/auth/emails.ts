@@ -1,15 +1,32 @@
 /** Plain-language emails. Outcomes, not mechanics. */
 
-export function resetPasswordEmail({ to, name, url }: { to: string; name: string; url: string }) {
-  const hello = name ? `Hi ${name.split(" ")[0]},` : "Hi,";
-  const end =
-    "The link works once and expires in an hour. If you didn't ask for it, you can ignore this email and your password stays the same.";
+/** A new way in, sent by the person's account manager. */
+export function tempPasswordEmail(opts: {
+  to: string;
+  name: string;
+  signInUrl: string;
+  tempPassword: string;
+  tempDays: number;
+}) {
+  const hello = opts.name ? `Hi ${opts.name.split(" ")[0]},` : "Hi,";
+  const what = "Here is a temporary password for your account.";
+  const after = `It works once. When you sign in with it, you'll create your own password. If you don't use it within ${opts.tempDays} days, ask your account manager for a new one. Any password you had before no longer works.`;
   return {
-    to,
-    subject: "Create a new password",
-    text: [hello, "", "Create a new password here:", url, "", end].join("\n"),
-    html: `<p>${escapeHtml(hello)}</p><p><a href="${escapeHtml(url)}">Create a new password</a></p><p>${escapeHtml(end)}</p>`,
-    tags: { kind: "password_reset" },
+    to: opts.to,
+    subject: "Your temporary password",
+    text: [
+      hello,
+      "",
+      what,
+      "",
+      `Sign in here: ${opts.signInUrl}`,
+      `Your email: ${opts.to}`,
+      `Your temporary password: ${opts.tempPassword}`,
+      "",
+      after,
+    ].join("\n"),
+    html: `<p>${escapeHtml(hello)}</p><p>${what}</p><p><a href="${escapeHtml(opts.signInUrl)}">Sign in</a></p><p>Your email: ${escapeHtml(opts.to)}<br>Your temporary password: <strong style="font-family:monospace;font-size:18px">${escapeHtml(opts.tempPassword)}</strong></p><p>${escapeHtml(after)}</p>`,
+    tags: { kind: "temporary_password" },
   };
 }
 
@@ -28,8 +45,8 @@ export function invitationEmail(opts: {
     : `${opts.orgName}'s workspace on Proof & Batter`;
   const by = `${opts.inviterName || "Someone"} added you to ${what}.`;
   const after = opts.tempPassword
-    ? `The first time you sign in, you'll create your own password. The temporary one stops working then, or after ${opts.tempDays} days. If it has run out, choose "Forgot password?" on the sign-in page.`
-    : `Use the password you already have. If you don't remember it, choose "Forgot password?" on the sign-in page.`;
+    ? `The temporary password works once. When you sign in with it, you'll create your own. If you don't use it within ${opts.tempDays} days, ask your account manager for a new one.`
+    : `Use the password you already have. If you don't remember it, ask your account manager for a temporary one.`;
   return {
     to: opts.to,
     subject: `You've been added to ${opts.orgName}`,

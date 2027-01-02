@@ -1,16 +1,13 @@
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import type pg from "pg";
-import type { EmailProvider } from "@pb/providers";
 import { trustedOrigins, type Config } from "../config.js";
-import { signInLink, type PortalDomains } from "../lib/portal-domains.js";
-import { resetPasswordEmail } from "./emails.js";
-import { MAX_PASSWORD, MIN_PASSWORD, passwordProblem, type PasswordService } from "./passwords.js";
+import type { PortalDomains } from "../lib/portal-domains.js";
+import { MAX_PASSWORD, MIN_PASSWORD, type PasswordService } from "./passwords.js";
 
 export interface AuthDeps {
   config: Config;
   authPool: pg.Pool;
-  email: EmailProvider;
   /** Clients' own portal addresses, once verified. */
   domains: PortalDomains;
   passwords: PasswordService;
@@ -24,7 +21,7 @@ export interface AuthDeps {
  * password (see passwords.ts). Two-factor step-up is ours (see two-factor.ts)
  * because Better Auth's plugin only challenges password sign-ins.
  */
-export function createAuth({ config, authPool, email, domains, passwords, rateLimit }: AuthDeps) {
+export function createAuth({ config, authPool, domains, passwords, rateLimit }: AuthDeps) {
   const origins = trustedOrigins(config);
   const limits = rateLimit ?? { window: 60, max: 100, tries: 10 };
 
@@ -36,15 +33,6 @@ export function createAuth({ config, authPool, email, domains, passwords, rateLi
         to,
       ])
     ).rows[0]!.ok;
-  const moved = async (url: string, origin: string | null, to: string) => {
-    const slug = origin ? domains.slugOf(origin) : null;
-    return signInLink(url, origin, {
-      ours: origins,
-      portalUrl: config.PORTAL_URL,
-      slugOf: (o) => domains.slugOf(o),
-      ownAllowed: await ownAllowed(slug, to),
-    });
-  };
   const active = async (to: string) =>
     (
       await authPool.query<{ name: string }>(
@@ -70,40 +58,19 @@ export function createAuth({ config, authPool, email, domains, passwords, rateLi
       disableSignUp: true,
       minPasswordLength: MIN_PASSWORD,
       maxPasswordLength: MAX_PASSWORD,
-      resetPasswordTokenExpiresIn: 60 * 60,
-      revokeSessionsOnPasswordReset: true,
-      async sendResetPassword({ user, url, token }, request) {
-        const who = await active(user.email);
-        if (!who) return;
-        // The link opens our page in the app they asked from. The code sits after
-        // the #, so it never reaches a server log.
-        const link = new URL(
-          await moved(url, request?.headers.get("origin") ?? null, user.email),
-        ).searchParams.get("callbackURL");
-        const page = new URL(link || "/reset-password", config.DASHBOARD_URL);
-        page.hash = `token=${token}`;
-        await email.send({
-          ...resetPasswordEmail({ to: user.email, name: who.name, url: page.toString() }),
-          from: config.EMAIL_FROM,
-        });
-      },
-      async onPasswordReset({ user }) {
-        await passwords.settled(user.id);
-        await authPool.query(
-          "SELECT app.write_auth_audit($1, 'auth.password_reset', '{}', NULL, NULL)",
-          [user.id],
-        );
-      },
     },
-    // Nobody signs up, and a password changes only by creating the first one or by an emailed link.
-    disabledPaths: ["/sign-up/email", "/change-password", "/verify-password", "/set-password"],
+    // Nobody signs up. A password changes only by creating your own after a temporary one.
+    disabledPaths: [
+      "/sign-up/email",
+      "/change-password",
+      "/verify-password",
+      "/set-password",
+      "/request-password-reset",
+      "/reset-password",
+      "/reset-password/:token",
+    ],
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path === "/reset-password" && typeof ctx.body?.newPassword === "string") {
-          const problem = passwordProblem(ctx.body.newPassword);
-          if (problem)
-            throw new APIError("BAD_REQUEST", { code: "WEAK_PASSWORD", message: problem });
-        }
         if (ctx.path !== "/sign-in/email" || typeof ctx.body?.email !== "string") return;
         const to = ctx.body.email.trim().toLowerCase();
         if ((await passwords.beforeTry(to)) === "too_many")
@@ -157,8 +124,6 @@ export function createAuth({ config, authPool, email, domains, passwords, rateLi
     },
     verification: {
       modelName: "verifications",
-      // Codes in emailed links are stored as fingerprints, so reading the table gives nobody a way in.
-      storeIdentifier: { default: "plain", overrides: { "reset-password": "hashed" } },
       fields: { expiresAt: "expires_at", createdAt: "created_at", updatedAt: "updated_at" },
     },
     rateLimit: {
@@ -169,9 +134,7 @@ export function createAuth({ config, authPool, email, domains, passwords, rateLi
       window: limits.window,
       max: limits.max,
       customRules: {
-        "/request-password-reset": { window: 60, max: Math.ceil(limits.tries / 2) },
         "/sign-in/email": { window: 60, max: limits.tries },
-        "/reset-password": { window: 60, max: limits.tries },
       },
     },
     advanced: {

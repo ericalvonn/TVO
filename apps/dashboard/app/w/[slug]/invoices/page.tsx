@@ -111,13 +111,13 @@ function InvoicesPage() {
           )}
           <div className="d-stats">
             <Stat
-              tone="teal"
+              icon="bill"
               label="Waiting to be paid"
               value={formatMoney(d.totals.openCents)}
               note={d.totals.overdue ? `${d.totals.overdue} past due` : "None past due"}
             />
             <Stat
-              tone="black"
+              icon="chart"
               label="Paid this month"
               value={formatMoney(d.totals.paidThisMonthCents)}
             />

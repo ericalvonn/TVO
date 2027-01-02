@@ -84,16 +84,6 @@ describe("sign-in", () => {
     expect(res.status).toBe(403);
   });
 
-  it("refuses a new-password link that leads to another site", async () => {
-    h.email.clear();
-    const res = await new Browser(h).post("/api/auth/request-password-reset", {
-      email: STAFF,
-      redirectTo: "https://evil.example/steal",
-    });
-    expect(res.status).toBe(403);
-    expect(h.email.outbox).toHaveLength(0);
-  });
-
   it("first sign-in turns an invitation into an active membership, and is audited", async () => {
     const owner = await signedIn(h, OWNER);
     const invite = await owner.post("/api/orgs/northside-neighbors/members", {

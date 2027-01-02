@@ -15,6 +15,7 @@ import {
   useAction,
   useApi,
 } from "@/components/ui";
+import { Icon } from "@/components/Icon";
 import { api } from "@/lib/api";
 import { addDays, type CalendarFeed } from "@/lib/calendar";
 import type { InvoiceList } from "@/lib/money";
@@ -74,7 +75,7 @@ function NextStep({ step, onChanged }: { step: Entry; onChanged: () => void }) {
     );
   return (
     <li>
-      <h3 style={{ fontSize: "2rem" }}>{step.title}</h3>
+      <h3>{step.title}</h3>
       {step.why && <p className="pb-muted">{step.why}</p>}
       {guide && (
         <div className="pb-card pb-card--cream" style={{ marginBottom: 12 }}>
@@ -183,7 +184,7 @@ function Briefing() {
             </section>
           )}
           <div className="d-cols">
-            <section className="pb-card d-wide" aria-labelledby="h-decisions">
+            <section className="pb-card d-wide d-orange" aria-labelledby="h-decisions">
               <h2 id="h-decisions">Needs your decision</h2>
               {b.decisions.length ? (
                 <ul className="pb-list">
@@ -213,8 +214,11 @@ function Briefing() {
                 </p>
               )}
             </section>
-            <section className="pb-card d-narrow d-orange" aria-labelledby="h-next">
-              <h2 id="h-next" style={{ font: "600 1rem/1.4 var(--pb-font-body)" }}>
+            <section className="pb-card d-narrow d-teal d-plain d-assist" aria-labelledby="h-next">
+              <h2 id="h-next">
+                <span className="d-tile">
+                  <Icon name="spark" />
+                </span>
                 Your next best step
               </h2>
               {b.nextSteps.length ? (
@@ -229,7 +233,7 @@ function Briefing() {
                 </ul>
               ) : (
                 <>
-                  <h3 style={{ fontSize: "2rem" }}>Nothing pressing</h3>
+                  <h3>Nothing pressing</h3>
                   <p style={{ margin: 0 }}>
                     We&apos;ll suggest one clear next step at a time as your workspace grows.
                   </p>
@@ -241,7 +245,7 @@ function Briefing() {
             {invoices.data && (
               <>
                 <Stat
-                  tone="teal"
+                  icon="bill"
                   label="Waiting to be paid"
                   value={whole(invoices.data.totals.openCents)}
                   note={
@@ -252,7 +256,7 @@ function Briefing() {
                   href={link("invoices")}
                 />
                 <Stat
-                  tone="black"
+                  icon="chart"
                   label="Paid this month"
                   value={whole(invoices.data.totals.paidThisMonthCents)}
                   note="From invoices"
@@ -262,7 +266,7 @@ function Briefing() {
             )}
             {counts.data && (
               <Stat
-                tone={invoices.data ? undefined : "teal"}
+                icon="box"
                 label={`Open ${ws.labels.items.toLowerCase()}`}
                 value={counts.data.openItems}
                 note={
@@ -275,6 +279,7 @@ function Briefing() {
             )}
             {b.studio?.launched && (
               <Stat
+                icon="clock"
                 label="Studio time left"
                 value={formatMinutes(b.studio.remainingMinutes)}
                 note={`of ${formatMinutes(b.studio.allowanceMinutes)} this month`}

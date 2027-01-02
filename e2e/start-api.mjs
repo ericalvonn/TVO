@@ -75,6 +75,15 @@ const setup = spawnSync("pnpm", ["--filter", "@pb/db", "run", "setup"], {
 });
 if (setup.status !== 0) process.exit(setup.status ?? 1);
 
+// Everyone made up starts with the same password (e2e/helpers.ts). Invitations and
+// temporary passwords have their own test.
+const people = spawnSync("npx", ["tsx", "scripts/dev-passwords.ts"], {
+  cwd: path.join(root, "apps", "api"),
+  env: { ...env, DEV_PASSWORD: "copper kettle harbor moss" },
+  stdio: "inherit",
+});
+if (people.status !== 0) process.exit(people.status ?? 1);
+
 // The API serves the widget scripts from packages/widgets/dist, which is not
 // committed. Railway builds it (apps/api/railway.json); so must a test run.
 const widgets = spawnSync("pnpm", ["--filter", "@pb/widgets", "build"], {

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Alert, Field, Select } from "./ui";
 import { api, ApiFailure, ROLE_LABELS } from "@/lib/api";
+import { useSession } from "@/lib/session";
 
 interface Member {
   id: string;
@@ -29,6 +30,7 @@ export function MembersPanel({
   assignable: string[];
   onChange?: () => void;
 }) {
+  const { me } = useSession();
   const [members, setMembers] = useState<Member[] | null>(null);
   const [form, setForm] = useState({
     email: "",
@@ -134,6 +136,29 @@ export function MembersPanel({
                     )}
                   </td>
                   <td>
+                    {canEdit && m.email !== me.user.email && (
+                      <button
+                        type="button"
+                        className="pb-button pb-button--quiet"
+                        style={{ margin: "0 8px 8px 0" }}
+                        onClick={() => {
+                          if (
+                            confirm(
+                              `Email ${m.name || m.email} a temporary password? Their current password stops working and they're signed out everywhere.`,
+                            )
+                          )
+                            void act(
+                              () =>
+                                api(`/api/orgs/${slug}/members/${m.id}/temp-password`, {
+                                  body: {},
+                                }),
+                              `Temporary password sent to ${m.email}.`,
+                            );
+                        }}
+                      >
+                        Send a temporary password
+                      </button>
+                    )}
                     {canEdit && (
                       <button
                         type="button"

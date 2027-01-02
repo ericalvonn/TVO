@@ -8,7 +8,7 @@
  * Needs the dev stack running against fresh seed data (see README), Playwright
  * with Chromium, and the dev API's console log, where emailed links land:
  *
- *   MAIL_LOG=api.log node scripts/a11y-audit.cjs
+ *   node scripts/a11y-audit.cjs
  *
  * SITE_URL is optional: a folder of test pages that embed each widget the way a
  * client's website would. The portal's public pages already embed the booking,
@@ -24,7 +24,6 @@ const fs = require("node:fs");
 const DASH = process.env.DASHBOARD_URL ?? "http://localhost:3000";
 const PORTAL = process.env.PORTAL_URL ?? "http://localhost:3001";
 const SITE = process.env.SITE_URL ?? "";
-const MAIL_LOG = process.env.MAIL_LOG ?? "api.log";
 const MAX_PAGES = Number(process.env.MAX_PAGES ?? 120);
 const OUT = process.env.OUT ?? "a11y-report.json";
 
@@ -53,43 +52,11 @@ function totp(secret) {
     (((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3]) % 1e6,
   ).padStart(6, "0");
 }
-function lastLink(email) {
-  const parts = fs
-    .readFileSync(MAIL_LOG, "utf8")
-    .split("[email ")
-    .filter((p) => p.includes(`to=${email}`));
-  if (!parts.length) throw new Error(`No email for ${email} in ${MAIL_LOG}`);
-  return /https?:\/\/\S+/.exec(parts[parts.length - 1].split("\n").slice(2).join("\n"))[0];
-}
-
 const PASSWORD = "copper kettle harbor moss";
 
-/** Creates a password the way anyone can ("Forgot password?"), then signs in with it. */
+/** Signs in with the password everyone made up has (e2e/start-api.mjs). */
 async function signIn(page, url, email) {
-  // New-password links are limited to 5 a minute from one address; the limit resets
-  // after a quiet minute, so wait one out and try again.
-  for (let attempt = 0; ; attempt++) {
-    await page.goto(url);
-    await page.getByRole("button", { name: "Forgot password?" }).click();
-    await page.getByLabel("Email address").fill(email);
-    await page.getByRole("button", { name: "Email me the link" }).click();
-    const sent = await page
-      .getByText(/check your email/i)
-      .waitFor({ timeout: 8000 })
-      .then(
-        () => true,
-        () => false,
-      );
-    if (sent) break;
-    if (attempt >= 2) throw new Error(`Couldn't send a link to ${email}`);
-    console.log(`(limit reached; waiting a minute)`);
-    await sleep(65000);
-  }
-  await sleep(300);
-  await page.goto(lastLink(email));
-  await page.getByRole("textbox", { name: "New password" }).fill(PASSWORD);
-  await page.getByRole("button", { name: "Save my password" }).click();
-  await page.getByText("Your new password is saved.").waitFor();
+  await page.goto(url);
   await page.getByLabel("Email address").fill(email);
   await page.getByRole("textbox", { name: "Password" }).fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();

@@ -23,7 +23,10 @@ const MESSAGES: Record<string, string> = {
     "That request came from another website, so it was refused. Please try again from the dashboard.",
   password_needed: "Create your own password to continue.",
   password_exists:
-    'You already have a password. To change it, choose "Forgot password?" on the sign-in page.',
+    "You already have a password. To change it, ask your account manager for a temporary one.",
+  own_temp_password: "You can't send one to yourself. Ask another owner, or Proof & Batter.",
+  belongs_elsewhere:
+    "This person also belongs to another organization, so Proof & Batter has to send it. Please ask us.",
   two_factor_required: "Enter the code from your authenticator app to continue.",
   two_factor_setup_required: "Set up two-factor sign-in to continue.",
   not_allowed: "You don't have access to do that.",

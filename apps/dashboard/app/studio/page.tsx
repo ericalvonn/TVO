@@ -174,13 +174,13 @@ function StudioDashboard() {
         <div className="pb-stack">
           <section aria-label="Totals" className="d-stats">
             <Stat
-              tone="teal"
+              icon="chart"
               label="Monthly revenue"
               value={formatMoney(d.mrrCents).replace(/\.00$/, "")}
               note={`${d.paying} paying of ${d.clients} clients`}
             />
             <Stat
-              tone="black"
+              icon="clock"
               label="Studio hours this month"
               value={formatMinutes(d.hours.usedMinutes)}
               note={`of ${formatMinutes(d.hours.allowanceMinutes)}${
@@ -190,6 +190,7 @@ function StudioDashboard() {
               }`}
             />
             <Stat
+              icon="people"
               label="Clients who may leave"
               value={d.atRisk}
               note={`${d.churned90Days} left in the last 90 days`}

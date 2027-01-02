@@ -13,6 +13,15 @@ test("a member signs in to the portal and messages the organization @phone", asy
   );
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
+  // The menu leads everywhere this organization offers, and dark mode is remembered.
+  const menu = page.getByRole("navigation", { name: "Portal" });
+  await expect(menu.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+  await page.getByRole("button", { name: "Dark" }).click();
+  await menu.getByRole("link", { name: "Events" }).click();
+  await expect(page).toHaveURL(/\/northside-neighbors\/events$/);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(menu.getByRole("link", { name: "Events" })).toHaveAttribute("aria-current", "page");
+
   const text = `Question about the workshop (${Date.now().toString(36)})`;
   await page.goto(`${PORTAL}/northside-neighbors/messages`);
   await expect(

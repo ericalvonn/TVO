@@ -158,7 +158,7 @@ export function MyAppointments({ slug }: { slug: string }) {
   const upcoming = data.appointments.filter((a) => a.upcoming).reverse();
   const past = data.appointments.filter((a) => !a.upcoming).slice(0, 5);
   return (
-    <section aria-labelledby="h-appts" className="pb-card" style={{ marginTop: 24 }}>
+    <section aria-labelledby="h-appts" className="pb-card">
       <div className="pb-row" style={{ justifyContent: "space-between" }}>
         <h2 id="h-appts" style={{ margin: 0 }}>
           Your appointments
@@ -224,7 +224,7 @@ export function MyRegistrations({ slug }: { slug: string }) {
   const status = (r: MyReg) =>
     ({ confirmed: "Registered", waitlisted: "On the waitlist", cancelled: "Cancelled" })[r.status];
   return (
-    <section aria-labelledby="h-regs" className="pb-card" style={{ marginTop: 24 }}>
+    <section aria-labelledby="h-regs" className="pb-card">
       <div className="pb-row" style={{ justifyContent: "space-between" }}>
         <h2 id="h-regs" style={{ margin: 0 }}>
           Your event registrations

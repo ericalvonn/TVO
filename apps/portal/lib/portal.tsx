@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { forgetAreas, useAreas, type Areas } from "./areas";
 import { BrandedPage, type PublicOrg } from "./brand";
+import { Icon, type IconName } from "./icon";
 
 export class PortalError extends Error {
   constructor(
@@ -54,6 +57,7 @@ export function usePortal<T>(slug: string, path: string) {
 }
 
 async function signOut(slug: string) {
+  forgetAreas(slug);
   await fetch("/api/auth/sign-out", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -62,39 +66,61 @@ async function signOut(slug: string) {
   window.location.href = `/${slug}/sign-in`;
 }
 
+/** The menu: what this organization offers, and the way out. */
+export function PortalMenu({ slug, areas }: { slug: string; areas: Areas | null }) {
+  const pathname = usePathname();
+  const home = `/${slug}`;
+  const links: [string, string, IconName][] = [[home, "Home", "home"]];
+  if (areas?.booking) links.push([`${home}/book`, "Book a time", "calendar"]);
+  if (areas?.events) links.push([`${home}/events`, "Events", "flag"]);
+  if (areas?.invoices || areas?.donations)
+    links.push([`${home}/money`, areas.invoices ? "Invoices" : "Gifts", "bill"]);
+  if (areas?.messages) links.push([`${home}/messages`, "Messages", "mail"]);
+  return (
+    <>
+      <nav aria-label="Portal" className="p-tabs">
+        {links.map(([href, label, icon]) => (
+          <Link
+            key={href}
+            href={href}
+            aria-current={
+              pathname === href || (href !== home && pathname.startsWith(`${href}/`))
+                ? "page"
+                : undefined
+            }
+          >
+            <Icon name={icon} />
+            {label}
+          </Link>
+        ))}
+      </nav>
+      <button
+        type="button"
+        className="pb-button pb-button--quiet p-out"
+        onClick={() => void signOut(slug)}
+      >
+        Sign out
+      </button>
+    </>
+  );
+}
+
 export function PortalPage({
   slug,
+  wide = false,
   children,
 }: {
   slug: string;
+  wide?: boolean;
   children: (org: PublicOrg) => ReactNode;
 }) {
+  const areas = useAreas(slug, true);
   return (
-    <BrandedPage slug={slug}>
+    <BrandedPage slug={slug} bar={<PortalMenu slug={slug} areas={areas} />}>
       {(org) => (
-        <>
-          <nav
-            aria-label="Portal"
-            className="pb-container pb-row"
-            style={{ justifyContent: "space-between", marginTop: 8 }}
-          >
-            <Link href={`/${slug}`}>Your {org.labels.items?.toLowerCase() ?? "requests"}</Link>
-            <button
-              type="button"
-              className="pb-button pb-button--quiet"
-              onClick={() => void signOut(slug)}
-            >
-              Sign out
-            </button>
-          </nav>
-          <main
-            id="main"
-            className="pb-container"
-            style={{ paddingTop: 24, paddingBottom: 64, maxWidth: 760 }}
-          >
-            {children(org)}
-          </main>
-        </>
+        <main id="main" className={`p-main${wide ? " p-wide" : ""}`} data-menu>
+          {children(org)}
+        </main>
       )}
     </BrandedPage>
   );

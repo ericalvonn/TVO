@@ -133,13 +133,14 @@ function DonationsPage() {
         <>
           <div className="d-stats">
             <Stat
-              tone="teal"
+              icon="heart"
               label="This year"
               value={formatMoney(d.totals.thisYearCents)}
               note={`from ${d.totals.donorsThisYear} ${d.totals.donorsThisYear === 1 ? "donor" : "donors"}`}
             />
-            <Stat tone="black" label="This month" value={formatMoney(d.totals.thisMonthCents)} />
+            <Stat icon="calendar" label="This month" value={formatMoney(d.totals.thisMonthCents)} />
             <Stat
+              icon="repeat"
               label="Monthly givers"
               value={formatMoney(d.totals.monthlyCents)}
               note="a month"

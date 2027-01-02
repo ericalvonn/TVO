@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, type ReactNode } from "react";
+import { useAreas } from "./areas";
 import { BrandedPage, type PublicOrg } from "./brand";
+import { PortalMenu } from "./portal";
 
 /** A branded page anyone can open, signed in or not. */
 export function PublicPage({
@@ -12,18 +14,20 @@ export function PublicPage({
   slug: string;
   children: (org: PublicOrg) => ReactNode;
 }) {
+  const areas = useAreas(slug, false);
   return (
-    <BrandedPage slug={slug}>
+    <BrandedPage
+      slug={slug}
+      bar={areas ? <PortalMenu slug={slug} areas={areas} /> : <span className="p-gap" />}
+    >
       {(org) => (
-        <main
-          id="main"
-          className="pb-container"
-          style={{ paddingTop: 24, paddingBottom: 64, maxWidth: 760 }}
-        >
+        <main id="main" className="p-main" data-menu={areas ? true : undefined}>
           {children(org)}
-          <p className="pb-muted" style={{ marginTop: 32, fontSize: "0.875rem" }}>
-            Have an account with {org.name}? <Link href={`/${slug}`}>Go to your portal</Link>.
-          </p>
+          {!areas && (
+            <p className="pb-muted" style={{ marginTop: 32, fontSize: "0.875rem" }}>
+              Have an account with {org.name}? <Link href={`/${slug}`}>Go to your portal</Link>.
+            </p>
+          )}
         </main>
       )}
     </BrandedPage>
@@ -52,7 +56,7 @@ export function Widget({
   }, [name, key]);
   const data: Record<string, string> = { [`data-pb-${name}`]: "" };
   for (const [k, v] of Object.entries(attrs)) if (v) data[`data-${k}`] = v;
-  return <div key={key} ref={host} {...data} />;
+  return <div key={key} ref={host} className="p-widget" {...data} />;
 }
 
 /** The manage token rides in the URL fragment, so it never reaches server logs. */

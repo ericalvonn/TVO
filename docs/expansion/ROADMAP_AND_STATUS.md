@@ -209,3 +209,4 @@ Approved by Erica in three steps, each with its own pull request and approval:
 | 1    | New look, menu, light and dark; home, month calendar, money by month or year; group and one-person messages; orders (0020 and 0021) | Built, for staging                   |
 | 2    | Custom newsletters, expenses and receipts, tax estimates, the tax folder; passwords and the new sign-in page (0022 to 0024)         | Built, waiting for approval to merge |
 | 3    | Editing a website's words and photos from the dashboard (0025)                                                                      | Built, waiting for approval to merge |
+| 4    | Erica's prototype design, for the dashboard and the customer portal, light and dark; one-time temporary passwords (0026)            | Built, waiting for approval to merge |
