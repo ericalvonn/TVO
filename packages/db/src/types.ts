@@ -1453,7 +1453,27 @@ export interface ReportSnapshotsTable {
   created_at: Ro<Date>;
 }
 
+/** An organization's own portal address. Its status is changed only by app.record_domain_check. */
+export interface OrgDomainsTable {
+  id: Ro<string>;
+  org_id: ColumnType<string, string, never>;
+  hostname: ColumnType<string, string, never>;
+  verify_token: Ro<string>;
+  cname_target: string | null;
+  railway_verify: string | null;
+  status: Ro<"pending" | "verified" | "live">;
+  verified_at: Ro<Date | null>;
+  last_checked_at: Ro<Date | null>;
+  missed_proof: Ro<number>;
+  missed_portal: Ro<number>;
+  last_problem: Ro<"no_record" | "wrong_record" | "dns_unavailable" | "portal_unreachable" | null>;
+  created_by: ColumnType<string | null, string, never>;
+  created_at: Ro<Date>;
+  updated_at: Ro<Date>;
+}
+
 export interface Database {
+  org_domains: OrgDomainsTable;
   plans: PlansTable;
   organizations: OrganizationsTable;
   users: UsersTable;

@@ -39,6 +39,7 @@ import {
   type DonationReceipt,
 } from "../domain/money.js";
 import type { Encryptor } from "../lib/crypto.js";
+import { checkDomain, type DomainLookup, type PortalDomains } from "../lib/portal-domains.js";
 import type { Report } from "../lib/reporting.js";
 import {
   appointmentEmail,
@@ -52,6 +53,9 @@ import {
 
 export interface WorkerDeps {
   db: Db;
+  /** Which address each organization's portal is on. */
+  domains: PortalDomains;
+  domainLookup: DomainLookup;
   email: EmailProvider;
   /** Texting; without one, texts are never queued for sending here. */
   sms?: SmsProvider;
@@ -149,6 +153,10 @@ export class JobWorker {
       await sql`SELECT app.enqueue_billing_daily()`.execute(tx);
       await sql`SELECT app.enqueue_reports_monthly()`.execute(tx);
     });
+    await this.d.domains.fresh();
+    await this.checkDomains().catch((e) =>
+      this.d.log?.("checking portal domains failed", { error: String(e) }),
+    );
     await this.priceTexts().catch((e) =>
       this.d.log?.("pricing texts failed", { error: String(e) }),
     );
@@ -186,6 +194,23 @@ export class JobWorker {
       ),
     );
     return done;
+  }
+
+  /** Looks for the DNS proof of clients' portal addresses, and whether the portal answers there. */
+  private async checkDomains() {
+    const due = await this.tx(
+      async (tx) =>
+        (
+          await sql<{
+            id: string;
+            hostname: string;
+            verify_token: string;
+          }>`SELECT * FROM app.domains_due()`.execute(tx)
+        ).rows,
+    );
+    if (!due.length) return;
+    await Promise.all(due.map((d) => checkDomain(this.d.db, this.d.domainLookup, d)));
+    await this.d.domains.refresh();
   }
 
   private async handle(job: Job) {
@@ -387,7 +412,7 @@ export class JobWorker {
       }>("invoice", id);
       if (!i || i.status !== "paid" || !i.email || i.minor) throw new Skip();
       const link = invoiceUrl(
-        this.d.config.PORTAL_URL,
+        this.d.domains.base(i.orgSlug),
         i.orgSlug,
         invoiceToken(this.d.config.AUTH_SECRET, id),
       );
@@ -606,7 +631,7 @@ export class JobWorker {
     const token = openManageToken(this.d.encryptor, "appointment", a.manageTokenEnc);
     const msg = appointmentEmail("reminder", a, {
       from: this.d.config.EMAIL_FROM,
-      manage: manageUrl(this.d.config.PORTAL_URL, a.org.slug, "appointment", token),
+      manage: manageUrl(this.d.domains.base(a.org.slug), a.org.slug, "appointment", token),
       minutesBefore: Number(job.payload.minutesBefore),
     });
     if (msg) await this.d.email.send({ ...msg, from: this.d.config.EMAIL_FROM });
@@ -624,7 +649,7 @@ export class JobWorker {
     const startsAt = new Date(a.startsAt);
     await this.tx((tx) =>
       sql`SELECT app.queue_sms(${a.org.id}::uuid, ${a.contact.id}::uuid, 'reminder',
-            ${reminderText(a, minutes, manageUrl(this.d.config.PORTAL_URL, a.org.slug, "appointment", token))},
+            ${reminderText(a, minutes, manageUrl(this.d.domains.base(a.org.slug), a.org.slug, "appointment", token))},
             now(), ${new Date(startsAt.getTime() - 15 * 60_000)}::timestamptz,
             ${`reminder-text:${a.id}:${minutes}:${Math.floor(startsAt.getTime() / 1000)}`})`.execute(
         tx,
@@ -779,7 +804,7 @@ export class JobWorker {
     const token = openManageToken(this.d.encryptor, "registration", r.manageTokenEnc);
     const msg = registrationEmail("promoted", r, {
       from: this.d.config.EMAIL_FROM,
-      manage: manageUrl(this.d.config.PORTAL_URL, r.org.slug, "registration", token),
+      manage: manageUrl(this.d.domains.base(r.org.slug), r.org.slug, "registration", token),
     });
     if (msg) await this.d.email.send({ ...msg, from: this.d.config.EMAIL_FROM });
   }
@@ -849,7 +874,11 @@ export class JobWorker {
       );
       if (!batch.length) break;
       for (const r of batch) {
-        const links = unsubscribeLinks(this.d.config.PORTAL_URL, c.orgSlug, r.unsubscribe_token);
+        const links = unsubscribeLinks(
+          this.d.domains.base(c.orgSlug),
+          c.orgSlug,
+          r.unsubscribe_token,
+        );
         const out = renderEmail({
           subject: c.subject,
           preheader: c.preheader,

@@ -7,11 +7,18 @@ import { TwoFactorService } from "./auth/two-factor.js";
 import { trustedOrigins, type Config } from "./config.js";
 import { Encryptor } from "./lib/crypto.js";
 import { ApiError, errorHandler } from "./lib/http.js";
+import {
+  PortalDomains,
+  checkDomain,
+  networkLookup,
+  type DomainLookup,
+} from "./lib/portal-domains.js";
 import type { Report } from "./lib/reporting.js";
 import { FORBIDDEN_NUMBER_MESSAGE, looksLikeForbiddenNumber } from "./lib/least-data.js";
 import { meRoutes } from "./routes/me.js";
 import { orgRoutes } from "./routes/orgs.js";
 import { publicRoutes } from "./routes/public.js";
+import { portalDomainRoutes } from "./routes/portal-domains.js";
 import { studioRoutes } from "./routes/studio.js";
 import { contactRoutes } from "./routes/contacts.js";
 import { formRoutes } from "./routes/forms.js";
@@ -79,6 +86,8 @@ export interface AppDeps {
   /** Run background jobs in this process (the server does; tests call worker.runOnce()). */
   runWorker?: boolean;
   kickJobs?: () => void;
+  /** DNS and web checks of clients' portal addresses; tests replace them. */
+  domainLookup?: DomainLookup;
 }
 
 export interface App {
@@ -87,6 +96,7 @@ export interface App {
   auth: Auth;
   twoFactor: TwoFactorService;
   worker: JobWorker;
+  domains: PortalDomains;
   monitor: Monitor;
   /** Every route the API serves, for the security tests. */
   routes: { method: string; url: string }[];
@@ -103,9 +113,13 @@ export function buildApp(deps: AppDeps): App {
   server.addHook("onRoute", (r) => {
     for (const m of [r.method].flat()) if (m !== "HEAD") routes.push({ method: m, url: r.url });
   });
+  const db = createDb(deps.appPool);
+  const domains = new PortalDomains(db, config, (msg, extra) => server.log.warn(extra ?? {}, msg));
+  const lookup = deps.domainLookup ?? networkLookup;
   const allowedOrigins = new Set(trustedOrigins(config));
   server.addHook("onRequest", async (req) => {
     if (req.method === "OPTIONS") return;
+    await domains.fresh();
     const path = req.url.split("?")[0]!;
     if (PUBLIC_ROUTES.some(([re]) => re.test(path))) return;
     if (!SESSION_COOKIE.test(req.headers.cookie ?? "")) throw new ApiError(401, "not_signed_in");
@@ -113,7 +127,11 @@ export function buildApp(deps: AppDeps): App {
     // from another site borrowing the session cookie (cross-site request forgery).
     if (req.method !== "GET" && req.method !== "HEAD") {
       const origin = req.headers.origin;
-      if (!origin || !allowedOrigins.has(origin)) throw new ApiError(403, "cross_site_request");
+      if (!origin) throw new ApiError(403, "cross_site_request");
+      // A client's own portal address may act only on that client's portal.
+      const own = domains.slugOf(origin);
+      if (!allowedOrigins.has(origin) && !(own && path.startsWith(`/api/portal/${own}/`)))
+        throw new ApiError(403, "cross_site_request");
     }
   });
   // Least data, everywhere people type: notes, messages, texts, answers, the
@@ -130,8 +148,8 @@ export function buildApp(deps: AppDeps): App {
           .map((p) => ({ path: p.replace(/^answers\./, ""), message: FORBIDDEN_NUMBER_MESSAGE })),
       });
   });
-  const db = createDb(deps.appPool);
   const auth = createAuth({
+    domains,
     config,
     authPool: deps.authPool,
     email: deps.providers.email,
@@ -141,6 +159,8 @@ export function buildApp(deps: AppDeps): App {
   const twoFactor = new TwoFactorService(deps.authPool, encryptor, deps.now);
   const worker = new JobWorker({
     db,
+    domains,
+    domainLookup: lookup,
     email: deps.providers.email,
     sms: deps.providers.sms,
     calendars: deps.providers.calendars,
@@ -155,6 +175,8 @@ export function buildApp(deps: AppDeps): App {
   let kick: NodeJS.Timeout | null = null;
   const services = {
     db,
+    domains,
+    checkDomain: (d: Parameters<typeof checkDomain>[2]) => checkDomain(db, lookup, d),
     auth,
     twoFactor,
     email: deps.providers.email,
@@ -223,6 +245,7 @@ export function buildApp(deps: AppDeps): App {
   publicRoutes(server, services);
   meRoutes(server, services);
   studioRoutes(server, services);
+  portalDomainRoutes(server, services);
   orgRoutes(server, services);
   workspaceRoutes(server, services);
   contactRoutes(server, services);
@@ -278,5 +301,5 @@ export function buildApp(deps: AppDeps): App {
     });
   }
 
-  return { server, db, auth, twoFactor, worker, monitor, routes };
+  return { server, db, auth, twoFactor, worker, domains, monitor, routes };
 }

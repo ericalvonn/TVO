@@ -3,6 +3,7 @@ import { sql, withContext, type Db, type MemberRole, type Tx } from "@pb/db";
 import type { Auth } from "./auth/better-auth.js";
 import type { TwoFactorService, TwoFactorStatus } from "./auth/two-factor.js";
 import { ApiError } from "./lib/http.js";
+import type { PortalDomains } from "./lib/portal-domains.js";
 
 export interface Identity {
   userId: string;
@@ -26,6 +27,8 @@ export interface Services {
   db: Db;
   auth: Auth;
   twoFactor: TwoFactorService;
+  /** Which address each organization's portal is on. */
+  domains: PortalDomains;
 }
 
 function webHeaders(req: FastifyRequest): Headers {

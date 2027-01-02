@@ -201,7 +201,7 @@ Status key: **Complete** (exists and meets the requirement), **Partial** (exists
   - Deletion is a worker job that keeps invoices and the audit log.
 - **Risks:** deletion is irreversible. It needs Erica's approval, a backup check and a dry-run listing.
 
-### 5.17 Branded portal domains: **New + Integrate**
+### 5.17 Branded portal domains: **Built in Phase 10 part 6**
 
 - **Exists:** portal on one domain with `/[org]` paths, per-org branding, `TRUSTED_ORIGINS` for sign-in.
 - **Constraint found:** Railway allows 20 custom domains per service on Pro and won't raise that much for multi-tenant use ([forum](https://station.railway.com/questions/custom-domain-limit-20-service-multi-b14ad23b), checked 2026-12-28). Cloudflare for SaaS includes 100 custom hostnames, then $0.10 each a month ([plans](https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/plans/), checked 2026-12-28).

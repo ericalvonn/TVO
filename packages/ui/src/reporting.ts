@@ -144,5 +144,8 @@ export const REPORTING_OPTIONS = {
     urlQueryParams: false,
   },
   beforeSend: scrubReport,
+  // Tracing is off; if it were ever turned on, this still sends nothing. Sentry
+  // skips beforeSendTransaction unless the lifecycle is "static".
+  traceLifecycle: "static" as const,
   beforeSendTransaction: () => null,
 };

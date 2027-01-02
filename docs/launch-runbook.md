@@ -172,8 +172,8 @@ Each service's key goes only into Railway's variables, never into a file or a me
 
 ## 5. First deploy (this runs the production migrations)
 
-1. Deploy **api**. Its pre-deploy step creates the database roles and applies all 18 migrations, each in its own transaction. Seed data is never loaded in production (on staging, see "Staging" below).
-2. Watch the deploy log. You should see `applied 0001_…` through `applied 0018_…`, then `Applied 18 migration(s).` and `Not a staging environment: seed skipped.`
+1. Deploy **api**. Its pre-deploy step creates the database roles and applies all 19 migrations, each in its own transaction. Seed data is never loaded in production (on staging, see "Staging" below).
+2. Watch the deploy log. You should see `applied 0001_…` through `applied 0019_…`, then `Applied 19 migration(s).` and `Not a staging environment: seed skipped.`
 3. Deploy **dashboard** and **portal**.
 
 **Check:** `https://api.<domain>/api/health` answers, and `https://api.<domain>/api/health/ready` answers OK (if it names a problem, fix that before going on).

@@ -527,3 +527,12 @@ Approved by Erica. Money that came back is counted on the payment: refunds plus 
 - **Disputes** are answered in Stripe, not here. The owners and the studio are emailed when one opens and when it's decided, without the customer's name. A disputed plan payment goes to the studio only. Customers don't see the word "Disputed". A bank inquiry that closes without becoming a dispute counts as won.
 - **Disconnecting** closes the payment pages customers have open, within a minute or so. If the client removed the connection in Stripe we can't reach those pages any more; Stripe closes them within a day. Connecting again after that makes a new Stripe account, because we can't get back into the old one. Archiving an organization disconnects its account.
 - **Monthly gifts keep running after a disconnect.** They're charged in the organization's own account and donors agreed to them, so the Money page says how many there are and where to stop them, rather than cancelling them silently.
+
+### 2027-01-02 — Clients' own portal addresses (Phase 10 part 6)
+
+Approved by Erica. The studio adds an address like `portal.example.org` on the client's page; plans with the Portal module (Foundation and up) can have one. Three records go to the client: our proof (TXT at `_pb-portal.`) and Railway's two.
+
+- **Waiting, verified, live.** The proof record turns the address on. Links in emails use it only once we've opened the portal through it. Three bad checks in a row turn it back off, and a DNS outage on our side changes nothing.
+- **The address is a signpost, not a key.** It shows one organization's pages, and can act only on that organization's portal. Who sees what is still decided by sign-in and row security. Paths keep the organization's name (`portal.example.org/their-name`), so every link works on both addresses.
+- **Sign-in links.** Whoever controls an address could read a link that opens on it. So a link opens on a client's address only for someone whose whole account is being that client's customer. Studio admins, staff, owners and people with two organizations get a link to our own portal address.
+- **By hand:** adding the address in Railway (20 per service; past that, Cloudflare for SaaS is its own decision). Storage needs no change, because the portal doesn't upload.

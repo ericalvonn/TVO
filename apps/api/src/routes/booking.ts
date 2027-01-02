@@ -72,7 +72,7 @@ export async function requireModule(tx: Tx, orgId: string, key: string) {
 /** Emails the booker about their appointment (and returns add-to-calendar links). */
 async function notify(s: Deps, kind: AppointmentMail, a: AppointmentJson, token?: string | null) {
   const t = token ?? openManageToken(s.encryptor, "appointment", a.manageTokenEnc);
-  const manage = manageUrl(s.config.PORTAL_URL, a.org.slug, "appointment", t);
+  const manage = manageUrl(s.domains.base(a.org.slug), a.org.slug, "appointment", t);
   const msg = appointmentEmail(kind, a, { from: s.config.EMAIL_FROM, manage });
   if (msg) await s.email.send({ ...msg, from: s.config.EMAIL_FROM });
   return { manage, ...appointmentLinks(a, s.config.EMAIL_FROM, manage) };
@@ -244,7 +244,7 @@ export function bookingRoutes(app: FastifyInstance, s: Deps) {
       await throttle(tx, s, requestMeta(req).ip, "appointment-lookup", 60);
       return byToken(tx, token);
     });
-    const manage = manageUrl(s.config.PORTAL_URL, a.org.slug, "appointment", token);
+    const manage = manageUrl(s.domains.base(a.org.slug), a.org.slug, "appointment", token);
     const links = appointmentLinks(a, s.config.EMAIL_FROM, manage);
     return {
       appointment: publicAppointment(a),

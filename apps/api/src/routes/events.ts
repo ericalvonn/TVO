@@ -101,7 +101,7 @@ export function eventRoutes(app: FastifyInstance, s: Deps) {
 
   async function notify(kind: RegistrationMail, r: RegistrationJson, token?: string | null) {
     const t = token ?? openManageToken(s.encryptor, "registration", r.manageTokenEnc);
-    const manage = manageUrl(s.config.PORTAL_URL, r.org.slug, "registration", t);
+    const manage = manageUrl(s.domains.base(r.org.slug), r.org.slug, "registration", t);
     const note =
       kind === "registered" && r.status === "confirmed"
         ? (
@@ -207,7 +207,7 @@ export function eventRoutes(app: FastifyInstance, s: Deps) {
     const links = registrationLinks(
       r,
       s.config.EMAIL_FROM,
-      manageUrl(s.config.PORTAL_URL, r.org.slug, "registration", token),
+      manageUrl(s.domains.base(r.org.slug), r.org.slug, "registration", token),
     );
     return {
       registration: publicRegistration(r),

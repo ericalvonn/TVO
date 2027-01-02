@@ -342,6 +342,7 @@ export const EXPORT_TABLES = [
 /** Tables with an org_id that stay out, and why. */
 export const EXPORT_EXCLUDED: Record<string, string> = {
   memberships: "exported as people, with names and emails instead of user ids",
+  org_domains: "how the studio set up their portal's address, with its proof key",
   jobs: "the platform's internal work queue",
   calendar_busy_blocks: "a cached copy of busy times from their own calendar",
 };
