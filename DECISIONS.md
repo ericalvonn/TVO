@@ -585,7 +585,7 @@ Step 3 of the redesign.
 
 Replaces the straight-edged look from step 1. The words on the pages didn't change.
 
-- **Dashboard:** white rounded cards on cream, one plain font, a white menu, and a bar across the top with the page's name, a contact search, the inbox and the light and dark switch. Orange leads, teal helps, black is for buttons. In the dark, the main button is orange.
+- **Dashboard:** white rounded cards on cream, one plain font, a white menu, and a bar across the top with the page's name, a contact search, the inbox and the light and dark switch. Orange leads, teal helps, black is for buttons. The dashboard carries the sign-in page's feel: its warm black in the dark, its orange glow, its orange main button, and Erica's ampersand in the name.
 - **Nothing invented.** The prototype shows tools we don't have (tasks, projects, documents, an assistant). Their places hold what's real: decisions, the next best step, money and the week.
 - **Tablets get a strip of icons,** as in the prototype, plus an "Everything" button that opens the menu with its words. Icons alone would lose people.
 - **Customer portal:** a menu of what the organization offers, a welcome in the brand's color, and cards. On phones the menu is at the bottom.

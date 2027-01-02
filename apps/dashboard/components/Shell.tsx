@@ -21,7 +21,7 @@ import {
 const Brand = () => (
   <Link href="/" className="d-brand">
     <span>Proof</span>
-    <i>&amp;</i>
+    <img src="/ampersand-small.webp" alt="&amp;" width={96} height={90} />
     <span>Batter</span>
   </Link>
 );

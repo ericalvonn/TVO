@@ -46,49 +46,53 @@
   --d-assist-button-hover: #0f4f4a;
   --d-invert: #202322;
   --d-invert-text: #ffffff;
+  --d-glow: rgb(255 138 61 / 20%);
+  /* The sign-in page's button, on every page's main action. */
+  --d-main: linear-gradient(90deg, #ffb877, #ff8a3d 45%, #e66b31);
   --d-logo: Georgia, "Times New Roman", serif;
   color-scheme: light;
 }
 :root[data-theme="dark"] {
-  --pb-ink: #f4f0e8;
-  --pb-paper: #171b1b;
-  --pb-card: #222828;
-  --pb-cream: #2b3231;
-  --pb-line: #3b4543;
-  --pb-muted: #b3b9b5;
+  --pb-ink: #fbf5f0;
+  --pb-paper: #120c0a;
+  --pb-card: #1f1613;
+  --pb-cream: #2b1f1a;
+  --pb-line: #45342b;
+  --pb-muted: #cfc3bb;
   --pb-link: #83d0c4;
   --pb-orange-dark: #ffb58a;
   --pb-danger: #ffb58a;
   --pb-success: #83d0c4;
-  --pb-field: #1b2121;
-  --pb-field-text: #f4f0e8;
-  --pb-field-line: #84908c;
-  --pb-button: #f18b54;
-  --pb-button-text: #1b1714;
-  --pb-button-hover: #ffa777;
-  --pb-error-surface: #33261f;
-  --pb-success-surface: #24332f;
-  --d-edge: #3b4543;
+  --pb-field: #1a120f;
+  --pb-field-text: #fbf5f0;
+  --pb-field-line: #a8806a;
+  --pb-button: #ff8a3d;
+  --pb-button-text: #140d0a;
+  --pb-button-hover: #ffb877;
+  --pb-error-surface: #331d12;
+  --pb-success-surface: #1a2a27;
+  --d-edge: #45342b;
   --d-bar: #75c6b9;
   --d-shadow: none;
-  --d-side: #111616;
-  --d-on: #412d24;
+  --d-side: #0f0a08;
+  --d-on: #4a2a19;
   --d-on-text: #ffb58a;
   --d-on-icon: #ffb58a;
-  --d-hover: #222828;
-  --d-count: #343b38;
-  --d-warm: #492f22;
+  --d-hover: #1f1613;
+  --d-count: #3a2a23;
+  --d-warm: #4f2d1b;
   --d-warm-text: #ffc19a;
   --d-cool: #2b4540;
   --d-cool-text: #a0ded1;
-  --d-assist: #24332f;
-  --d-assist-edge: #3d625b;
+  --d-assist: #1a2a27;
+  --d-assist-edge: #36574f;
   --d-assist-button: #93d4c7;
   --d-assist-button-text: #122724;
   --d-assist-button-hover: #b4e4db;
-  --d-invert: #f4f0e8;
-  --d-invert-text: #171b1b;
+  --d-invert: #fbf5f0;
+  --d-invert-text: #140d0a;
   color-scheme: dark;
+  --d-glow: rgb(232 103 31 / 26%);
 }
 
 /* ---- Accents: most cards are plain. These mark the few that lead a page. */
@@ -175,12 +179,12 @@ h3 {
   font-weight: 650;
 }
 .pb-button--accent {
-  background: var(--pb-button);
-  border-color: var(--pb-button);
-  color: var(--pb-button-text);
+  border-color: transparent;
+  background: var(--d-main) border-box;
+  color: #140d0a;
 }
 .pb-button--accent:hover {
-  background: var(--pb-button-hover);
+  background: #ffb877;
 }
 .pb-button--quiet {
   border-color: var(--pb-line);
@@ -435,14 +439,11 @@ input[type="range"] {
   color: inherit;
   text-decoration: none;
 }
-.d-brand i {
-  margin: 0 0.04em;
-  font-style: normal;
-  font-weight: 400;
-  font-size: 1.6em;
-  line-height: 1;
-  letter-spacing: 0;
-  color: var(--pb-orange);
+.d-brand img {
+  width: 1.5em;
+  height: auto;
+  margin: 0 0.08em;
+  filter: drop-shadow(0 0 7px rgb(232 103 31 / 45%));
 }
 .d-side .d-brand {
   padding: 0 6px;
@@ -602,6 +603,7 @@ input[type="range"] {
   cursor: pointer;
 }
 .d-main {
+  background: radial-gradient(900px 520px at 100% 66px, var(--d-glow), transparent 70%) no-repeat;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -850,19 +852,17 @@ input[type="range"] {
   overflow: hidden;
 }
 .d-assist::after {
-  content: "&";
+  content: "";
   position: absolute;
-  right: 6px;
-  bottom: -34px;
+  right: -14px;
+  bottom: -22px;
   z-index: -1;
-  font: 400 9rem/1 var(--d-logo);
-  color: transparent;
-  -webkit-text-stroke: 1px var(--pb-teal);
+  width: 130px;
+  aspect-ratio: 1;
+  background: url("/ampersand.webp") center / contain no-repeat;
   opacity: 0.16;
+  transform: rotate(-9deg);
   pointer-events: none;
-}
-:root[data-theme="dark"] .d-assist::after {
-  -webkit-text-stroke-color: #93d4c7;
 }
 .d-assist > h2 {
   display: flex;
@@ -1565,7 +1565,8 @@ a.d-stat:hover {
     clip: rect(0 0 0 0);
     white-space: nowrap;
   }
-  .d-side[data-open="false"] .d-brand i {
+  .d-side[data-open="false"] .d-brand img {
+    width: 38px;
     margin: 0;
   }
   .d-side[data-open="false"] .d-place {

@@ -23,7 +23,7 @@ export function AuthScene({ children }: { children: ReactNode }) {
         <main id="main" className="a-main">
           <p className="d-brand" style={{ margin: 0 }}>
             <span>Proof</span>
-            <i>&amp;</i>
+            <img src="/ampersand-small.webp" alt="&amp;" width={96} height={90} />
             <span>Batter</span>
           </p>
           {children}
