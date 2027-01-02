@@ -65,9 +65,13 @@ const TYPED_INPUT = /^\/api\/(orgs|ws|portal|public|studio|me)\//;
 /** Fields that are identifiers, not something a person typed about themselves. */
 const ID_FIELD = /(^id$|Ids?$|Sid$|Ref$|Token$|^token$|^code$|^dunsNumber$|Url$|^url$|^key$)/;
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 /** Paths of string values in a request body that look like an SSN, bank or card number. */
 export function forbiddenNumberPaths(body: unknown, path = ""): string[] {
-  if (typeof body === "string") return looksLikeForbiddenNumber(body) ? [path] : [];
+  if (typeof body === "string")
+    // One of our own record ids can hold enough digits in a row to look like a card.
+    return !UUID.test(body) && looksLikeForbiddenNumber(body) ? [path] : [];
   if (Array.isArray(body))
     return body.flatMap((v, i) => forbiddenNumberPaths(v, path ? `${path}.${i}` : String(i)));
   if (body && typeof body === "object")
