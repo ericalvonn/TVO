@@ -13,7 +13,8 @@ export default function ResetPassword() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    setToken(new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "");
+    const found = new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "";
+    setToken((was) => was ?? found);
     // Out of the address bar and the browser's history.
     window.history.replaceState(null, "", window.location.pathname);
   }, []);

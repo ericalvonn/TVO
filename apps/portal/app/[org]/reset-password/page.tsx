@@ -10,11 +10,10 @@ export default function ResetPassword({ params }: { params: Promise<{ org: strin
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [token, setToken] = useState("");
+  const [token, setToken] = useState<string | null>(null);
   useEffect(() => {
-    const t = new URLSearchParams(window.location.hash.slice(1)).get("token");
-    if (t) setToken(t);
-    else setError("This page opens from the link in your email.");
+    const found = new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "";
+    setToken((was) => was ?? found);
     // Out of the address bar and the browser's history.
     window.history.replaceState(null, "", window.location.pathname);
   }, []);
@@ -34,6 +33,11 @@ export default function ResetPassword({ params }: { params: Promise<{ org: strin
           <h1>Create a new password</h1>
           <form onSubmit={submit} className="pb-stack" noValidate>
             <p>Choose the password you&apos;ll use from now on.</p>
+            {token === "" && (
+              <div className="pb-alert pb-alert--error" role="alert">
+                This page opens from the link in your email.
+              </div>
+            )}
             {error && (
               <div className="pb-alert pb-alert--error" role="alert">
                 {error}
@@ -46,7 +50,7 @@ export default function ResetPassword({ params }: { params: Promise<{ org: strin
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-            <button className="pb-button pb-button--accent" type="submit" disabled={busy}>
+            <button className="pb-button pb-button--accent" type="submit" disabled={busy || !token}>
               {busy ? "Saving…" : "Save my password"}
             </button>
           </form>

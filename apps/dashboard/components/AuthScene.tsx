@@ -1,11 +1,8 @@
 import type { ReactNode } from "react";
 import { LegalFooter } from "./LegalFooter";
 
-/** How deep the ampersand is: one copy of the letter for each slice. */
-const SLICES = 22;
-
 /**
- * The way in: a glowing ampersand teetering on its edge, beside the form on a
+ * The way in: our glowing ampersand teetering on its feet, beside the form on a
  * computer and above it on a phone. Always dark, whatever the dashboard is set to.
  */
 export function AuthScene({ children }: { children: ReactNode }) {
@@ -13,18 +10,11 @@ export function AuthScene({ children }: { children: ReactNode }) {
     <div className="a-scene">
       <div className="a-stage" aria-hidden="true">
         <div className="a-halo" />
-        <div className="a-teeter">
-          <div className="a-glow">&amp;</div>
-          <div className="a-solid">
-            {Array.from({ length: SLICES }, (_, i) => (
-              <span
-                key={i}
-                className={i === SLICES - 1 ? "a-face" : undefined}
-                style={{ ["--z" as string]: i - SLICES / 2 }}
-              >
-                &amp;
-              </span>
-            ))}
+        {/* Two hinges: it tips left on one foot and right on the other. */}
+        <div className="a-tip a-tip--left">
+          <div className="a-tip a-tip--right">
+            <img className="a-glow" src="/ampersand.webp" alt="" width={1000} height={940} />
+            <img src="/ampersand.webp" alt="" width={1000} height={940} fetchPriority="high" />
           </div>
         </div>
         <div className="a-floor" />
