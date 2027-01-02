@@ -223,6 +223,20 @@ export function workspaceRoutes(app: FastifyInstance, s: Deps) {
               href: "studio-work",
             });
         }
+        const site = await sql<{ n: string; what: string | null }>`
+          SELECT count(*) AS n, min(what) AS what FROM site_changes
+          WHERE org_id = ${org.id}::uuid AND status = 'waiting'`.execute(tx);
+        const nSite = Number(site.rows[0]?.n ?? 0);
+        if (nSite)
+          decisions.push({
+            kind: "approve_website",
+            title:
+              nSite === 1
+                ? "A website change is waiting for your OK"
+                : `${nSite} website changes are waiting for your OK`,
+            detail: `${nSite === 1 ? `${site.rows[0]!.what}. ` : ""}Nothing shows on your website until you publish it.`,
+            href: "website",
+          });
         if (role === "owner") {
           const offers = await tx
             .selectFrom("organization_products as op")

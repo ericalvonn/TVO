@@ -73,6 +73,15 @@ export function orgRoutes(app: FastifyInstance, s: Deps) {
           branding: org.branding,
         },
         ...(await orgEntitlements(tx, org)),
+        /** Whether its website can be changed from the dashboard. */
+        website:
+          (
+            await tx
+              .selectFrom("sites")
+              .select("is_on")
+              .where("org_id", "=", ref.id)
+              .executeTakeFirst()
+          )?.is_on ?? false,
         myRole: ref.role,
         supportSessionId: support,
       };

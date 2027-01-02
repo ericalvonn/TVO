@@ -37,6 +37,8 @@ import {
   donationReceipt,
   hoursAlertEmail,
   newsletterEmail,
+  websiteWaitingEmail,
+  type WebsiteChangeDetails,
   type NewsletterDetails,
   orderEmail,
   type OrderDetails,
@@ -260,6 +262,8 @@ export class JobWorker {
         return this.report(String(job.payload.orgId), String(job.payload.month));
       case "billing.issued":
         return this.billingIssued(String(job.payload.invoiceId));
+      case "website.waiting":
+        return this.websiteWaiting(String(job.payload.changeId), job.id);
       case "newsletter.sent_in":
       case "newsletter.ready":
       case "newsletter.changes":
@@ -310,6 +314,25 @@ export class JobWorker {
       await this.d.email.send({
         ...billingEmail("issued", { ...b, to }, link, this.d.config.EMAIL_FROM),
         idempotencyKey: `billing-issued:${invoiceId}:${to}`,
+      });
+  }
+
+  /** Someone on staff changed the website: owners and managers hear it's waiting for them. */
+  private async websiteWaiting(id: string, job: string | number) {
+    const c = await this.tx(
+      async (tx) =>
+        (
+          await sql<{
+            r: WebsiteChangeDetails | null;
+          }>`SELECT app.site_change_details(${id}::uuid) AS r`.execute(tx)
+        ).rows[0]!.r,
+    );
+    if (!c || c.status !== "waiting") throw new Skip();
+    const { DASHBOARD_URL, EMAIL_FROM } = this.d.config;
+    for (const to of c.to)
+      await this.d.email.send({
+        ...websiteWaitingEmail(c, to, `${DASHBOARD_URL}/w/${c.orgSlug}/website`, EMAIL_FROM),
+        idempotencyKey: `website-waiting:${job}:${to}`,
       });
   }
 

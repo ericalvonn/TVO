@@ -303,6 +303,39 @@ export function newsletterEmail(
   };
 }
 
+export interface WebsiteChangeDetails {
+  status: string;
+  what: string;
+  by: string;
+  orgName: string;
+  orgSlug: string;
+  to: string[];
+}
+
+/** A staff member's website change is waiting for an owner or manager. */
+export function websiteWaitingEmail(
+  c: WebsiteChangeDetails,
+  to: string,
+  link: string,
+  from: string,
+): EmailMessage {
+  return {
+    ...render({
+      to,
+      subject: "A website change is waiting for your OK",
+      hello: "Hi,",
+      paragraphs: [
+        `${c.by} changed something on the ${c.orgName} website: ${c.what}.`,
+        "Nothing shows on the website until you publish it.",
+      ],
+      links: [{ label: "Look at the change", href: link }],
+      signoff: "Proof & Batter",
+      kind: "website_waiting",
+    }),
+    from,
+  };
+}
+
 /** Hours of a prepaid block or a retainer's month: 75%, 90% and 100% used. */
 export function hoursAlertEmail(
   a: {

@@ -1264,3 +1264,38 @@ input[type="range"] {
   margin-bottom: 8px;
   font-weight: 700;
 }
+
+/* ---- Website editing */
+.d-thumb {
+  width: 132px;
+  height: 99px;
+  object-fit: cover;
+  background: var(--pb-cream);
+  border: 1px solid var(--pb-line);
+}
+.d-thumb--none {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--pb-muted);
+}
+.d-photo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+}
+.d-spot + .d-spot {
+  padding-top: 20px;
+  border-top: 1px solid var(--pb-line);
+}
+.d-code {
+  margin: 0;
+  padding: 12px;
+  background: var(--pb-cream);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}

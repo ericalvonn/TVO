@@ -113,6 +113,11 @@ export function workspaceMenu(
             also: [`${base}/newsletters`],
           },
         has("sms") && manage && { href: `${base}/texting`, label: "Texting", icon: "chat" },
+        (manage || (info.myRole === "staff" && info.website)) && {
+          href: `${base}/website`,
+          label: "Website",
+          icon: "globe",
+        },
         manage && { href: `${base}/automations`, label: "Automatic messages", icon: "repeat" },
       ],
     },
