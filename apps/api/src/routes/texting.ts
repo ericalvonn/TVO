@@ -5,7 +5,7 @@ import { SmsWebhookError, type SmsWebhook } from "@pb/providers";
 import { inOrgContext, requireStudioAdmin, type Identity, type OrgRef } from "../context.js";
 import { monthName, reportHeadline, reportSections, type ReportData } from "../domain/texting.js";
 import { ApiError } from "../lib/http.js";
-import { workspace, type Deps } from "./ws.js";
+import { audit, workspace, type Deps } from "./ws.js";
 
 /**
  * Texting (carrier registration, the log, the provider's webhook), the
@@ -144,6 +144,109 @@ export function textingRoutes(app: FastifyInstance, s: Deps) {
       { manage: true },
     ),
   );
+
+  /**
+   * People to text together about something they signed up for: one event, or one
+   * day's appointments. Their yes to texts covers reminders and updates about what
+   * they booked, so there's no "text everyone": news and offers go by email.
+   */
+  const groupQuery = (tx: Tx, org: { id: string; timezone: string }, only?: string) =>
+    sql<{
+      key: string;
+      kind: "event" | "day";
+      label: string;
+      starts_at: Date;
+      people: string[];
+      reachable: string[];
+    }>`
+    WITH mine AS (
+      SELECT 'event:' || v.id AS key, 'event' AS kind, v.title AS label, v.starts_at, r.registrant_contact_id AS contact_id
+      FROM events v JOIN registrations r ON r.event_id = v.id AND r.status = 'confirmed'
+      WHERE v.org_id = ${org.id}::uuid AND v.status = 'published' AND v.ends_at > now()
+        AND v.starts_at < now() + interval '90 days'
+      UNION ALL
+      SELECT 'day:' || to_char(a.starts_at AT TIME ZONE ${org.timezone}, 'YYYY-MM-DD'), 'day', '',
+             min(a.starts_at) OVER (PARTITION BY (a.starts_at AT TIME ZONE ${org.timezone})::date), a.contact_id
+      FROM appointments a
+      WHERE a.org_id = ${org.id}::uuid AND a.status = 'booked' AND a.ends_at > now()
+        AND a.starts_at < now() + interval '14 days')
+    SELECT m.key, m.kind, m.label, min(m.starts_at) AS starts_at,
+           array_agg(DISTINCT c.id::text) AS people,
+           coalesce(array_agg(DISTINCT c.id::text) FILTER (WHERE NOT c.is_minor AND (
+             SELECT k.status = 'granted' AND app.e164(k.address::text) IS NOT NULL FROM consents k
+             WHERE k.contact_id = c.id AND k.channel = 'sms' AND k.purpose = 'service'
+             ORDER BY k.created_at DESC, k.id DESC LIMIT 1)), '{}') AS reachable
+    FROM mine m JOIN contacts c ON c.id = m.contact_id AND c.merged_into IS NULL
+    WHERE ${only ?? null}::text IS NULL OR m.key = ${only ?? null}
+    GROUP BY m.key, m.kind, m.label ORDER BY min(m.starts_at), m.key LIMIT 60`.execute(tx);
+
+  app.get<{ Params: { slug: string } }>("/api/ws/:slug/texting/groups", async (req) =>
+    workspace(
+      s,
+      req,
+      req.params.slug,
+      async ({ tx, org }) => ({
+        timezone: org.timezone,
+        groups: (await groupQuery(tx, org)).rows.map((g) => ({
+          key: g.key,
+          kind: g.kind,
+          label: g.label,
+          startsAt: g.starts_at,
+          people: g.people.length,
+          reachable: g.reachable.length,
+        })),
+      }),
+      { manage: true },
+    ),
+  );
+
+  app.post<{ Params: { slug: string } }>("/api/ws/:slug/texting/groups", async (req, reply) => {
+    const b = z
+      .object({
+        group: z.string().regex(/^(event:[0-9a-f-]{36}|day:\d{4}-\d{2}-\d{2})$/, "Choose a group."),
+        body: z.string().trim().min(1, "Write a message.").max(640, "Keep it to 640 characters."),
+        // How many people the sender was shown. If that changed, they look again.
+        people: z.number().int().min(1, "Nobody in this group said yes to texts."),
+      })
+      .strict()
+      .parse(req.body);
+    const sent = await workspace(
+      s,
+      req,
+      req.params.slug,
+      async ({ tx, org }) => {
+        // One group text at a time here, so a second click finds the first one's texts.
+        await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`group-text:${org.id}`}, 0))`.execute(
+          tx,
+        );
+        const g = (await groupQuery(tx, org, b.group)).rows[0];
+        if (!g) throw new ApiError(404, "not_found");
+        if (g.reachable.length !== b.people) throw new ApiError(409, "group_changed");
+        if (g.reachable.length > 500) throw new ApiError(422, "group_too_big");
+        const again = new Set(
+          (
+            await sql<{ contact_id: string }>`
+              SELECT DISTINCT t.contact_id FROM messages m JOIN message_threads t ON t.id = m.thread_id
+              WHERE m.org_id = ${org.id}::uuid AND m.channel = 'sms' AND m.direction = 'outbound'
+                AND m.body_text = ${b.body} AND m.created_at > now() - interval '10 minutes'
+                AND t.contact_id = ANY(${g.reachable}::uuid[])`.execute(tx)
+          ).rows.map((r) => r.contact_id),
+        );
+        const to = g.reachable.filter((c) => !again.has(c));
+        if (!to.length) throw new ApiError(409, "group_already_texted");
+        for (const c of to)
+          await sql`SELECT app.send_message(${c}::uuid, 'sms', '', ${b.body})`.execute(tx);
+        await audit(tx, org.id, "texting.group", "messages", null, {
+          group: b.group,
+          people: to.length,
+        });
+        return to.length;
+      },
+      { manage: true },
+    );
+    s.kickJobs?.();
+    return reply.status(201).send({ sent });
+  });
 
   app.get<{ Params: { slug: string } }>("/api/ws/:slug/automations", async (req) =>
     workspace(

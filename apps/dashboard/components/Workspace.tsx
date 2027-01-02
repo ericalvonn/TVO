@@ -6,7 +6,7 @@ import { SessionGate, useSession } from "@/lib/session";
 import { useOrg, type OrgInfo } from "@/lib/useOrg";
 import { Shell } from "./Shell";
 import { Alert } from "./ui";
-import { WorkspaceHeader, canManage } from "./WorkspaceNav";
+import { canManage } from "./WorkspaceNav";
 
 export interface Ws {
   slug: string;
@@ -31,7 +31,7 @@ function Frame({ slug, children }: { slug: string; children: ReactNode }) {
   const { info, error } = useOrg(slug);
   const l = info?.org.labels ?? {};
   return (
-    <Shell current={slug}>
+    <Shell current={slug} org={info}>
       {error && <Alert kind="error">{error}</Alert>}
       {info && (
         <WsContext.Provider
@@ -50,7 +50,16 @@ function Frame({ slug, children }: { slug: string; children: ReactNode }) {
             },
           }}
         >
-          <WorkspaceHeader info={info} isStudioAdmin={me.user.isStudioAdmin} />
+          {!info.myRole && me.user.isStudioAdmin && (
+            <div style={{ marginBottom: 20 }}>
+              <Alert kind="info">
+                You&apos;re viewing {info.org.name} as Proof &amp; Batter studio staff
+                {info.supportSessionId
+                  ? " with support access. Your actions are logged."
+                  : ". Open support access from the studio to see their records."}
+              </Alert>
+            </div>
+          )}
           {children}
         </WsContext.Provider>
       )}
@@ -58,7 +67,7 @@ function Frame({ slug, children }: { slug: string; children: ReactNode }) {
   );
 }
 
-/** A signed-in workspace page: header, navigation and the org's labels. */
+/** A signed-in workspace page: the frame, its menu and the org's labels. */
 export function WorkspacePage({ slug, children }: { slug: string; children: ReactNode }) {
   return (
     <SessionGate>

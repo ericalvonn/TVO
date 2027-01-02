@@ -14,6 +14,8 @@ import {
   formatMoney,
   useAction,
   useApi,
+  PageHead,
+  Stat,
 } from "@/components/ui";
 import { api } from "@/lib/api";
 import { toCents, today, type Donations } from "@/lib/money";
@@ -125,33 +127,23 @@ function DonationsPage() {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "https://API_HOST";
   return (
     <div className="pb-stack">
-      <h1>Gifts</h1>
+      <PageHead title="Donations">Gifts, receipts and the people who give.</PageHead>
       {r.error && <Alert kind="error">{r.error.message}</Alert>}
       {d && (
         <>
-          <div className="pb-grid">
-            <div className="pb-card">
-              <p className="pb-muted" style={{ margin: 0 }}>
-                This year
-              </p>
-              <p className="pb-stat">{formatMoney(d.totals.thisYearCents)}</p>
-              <p style={{ margin: 0 }}>
-                from {d.totals.donorsThisYear} {d.totals.donorsThisYear === 1 ? "donor" : "donors"}
-              </p>
-            </div>
-            <div className="pb-card">
-              <p className="pb-muted" style={{ margin: 0 }}>
-                This month
-              </p>
-              <p className="pb-stat">{formatMoney(d.totals.thisMonthCents)}</p>
-            </div>
-            <div className="pb-card">
-              <p className="pb-muted" style={{ margin: 0 }}>
-                Monthly givers
-              </p>
-              <p className="pb-stat">{formatMoney(d.totals.monthlyCents)}</p>
-              <p style={{ margin: 0 }}>a month</p>
-            </div>
+          <div className="d-stats">
+            <Stat
+              tone="teal"
+              label="This year"
+              value={formatMoney(d.totals.thisYearCents)}
+              note={`from ${d.totals.donorsThisYear} ${d.totals.donorsThisYear === 1 ? "donor" : "donors"}`}
+            />
+            <Stat tone="black" label="This month" value={formatMoney(d.totals.thisMonthCents)} />
+            <Stat
+              label="Monthly givers"
+              value={formatMoney(d.totals.monthlyCents)}
+              note="a month"
+            />
           </div>
 
           {!d.canTakeGiftsOnline ? (

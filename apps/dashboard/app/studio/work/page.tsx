@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { Shell } from "@/components/Shell";
 import type { WorkRequest } from "@/components/Studio";
 import { StudioQueue } from "@/components/StudioQueue";
-import { Alert, useApi } from "@/components/ui";
+import { Alert, useApi, PageHead } from "@/components/ui";
 import { SessionGate } from "@/lib/session";
 
 function Queue() {
@@ -13,22 +12,19 @@ function Queue() {
   const closed = data?.filter((r) => ["done", "declined", "cancelled"].includes(r.status)) ?? [];
   return (
     <Shell>
-      <p>
-        <Link href="/studio">← Organizations</Link>
-      </p>
-      <p className="pb-eyebrow">Studio</p>
-      <h1>Work queue</h1>
-      <p className="pb-muted">
+      <PageHead title="Work requests">
         Scope each request. If it fits the client&apos;s monthly time it&apos;s approved straight
         away; if not, they approve the extra time in writing first. Log time from the
         organization&apos;s page.
-      </p>
+      </PageHead>
       {error && <Alert kind="error">{error.message}</Alert>}
       {data && (
         <>
-          <h2>Open</h2>
-          <StudioQueue requests={open} showOrg onChanged={() => void reload()} />
-          <details style={{ marginTop: 24 }}>
+          <section className="pb-card" aria-labelledby="open-h">
+            <h2 id="open-h">Open</h2>
+            <StudioQueue requests={open} showOrg onChanged={() => void reload()} />
+          </section>
+          <details className="pb-card" style={{ marginTop: 20 }}>
             <summary
               className="pb-link-button"
               style={{ display: "inline-flex", alignItems: "center" }}

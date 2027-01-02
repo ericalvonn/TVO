@@ -4,7 +4,7 @@ import Link from "next/link";
 import { use } from "react";
 import { EvidenceList, TaskCard } from "@/components/Roadmap";
 import { WorkspacePage, useWs } from "@/components/Workspace";
-import { Alert, EmptyState, formatDay, useApi } from "@/components/ui";
+import { Alert, EmptyState, formatDay, useApi, PageHead } from "@/components/ui";
 import {
   STATUS_NAMES,
   type Knowledge,
@@ -33,12 +33,11 @@ function Roadmap() {
 
   return (
     <>
-      <h1>Your roadmap</h1>
-      <p className="pb-muted">
+      <PageHead title="Roadmap">
         A few clear steps, chosen from your diagnostic, your Operating Profile and how your
-        workspace is used. Every step was reviewed by a person at the studio, and each one shows
-        what it&apos;s based on.
-      </p>
+        workspace is used. A person at the studio reviewed every one, and each shows what it&apos;s
+        based on.
+      </PageHead>
       {error && <Alert kind="error">{error.message}</Alert>}
       {data && (
         <div className="pb-split" style={{ marginTop: 24 }}>
@@ -119,7 +118,7 @@ function Roadmap() {
               </details>
             )}
           </section>
-          <aside aria-labelledby="h-diag" className="pb-card">
+          <aside aria-labelledby="h-diag" className="pb-card d-teal">
             <h2 id="h-diag">Your diagnostic</h2>
             {data.diagnostic ? (
               <>

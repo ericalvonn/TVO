@@ -134,7 +134,7 @@ function OrgDetail({ slug }: { slug: string }) {
   return (
     <Shell>
       <p>
-        <Link href="/studio">← All organizations</Link>
+        <Link href="/studio/orgs">← All clients</Link>
       </p>
       <h1>{d.org.name}</h1>
       {message && <Alert kind={message.kind}>{message.text}</Alert>}

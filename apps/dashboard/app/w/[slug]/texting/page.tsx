@@ -1,11 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { use } from "react";
+import { use, useState } from "react";
 import { SavedTexts } from "@/components/SavedTexts";
 import { STAGE, clock, phone, type SmsStatus } from "@/components/Texting";
 import { WorkspacePage, useWs } from "@/components/Workspace";
-import { Alert, EmptyState, formatDay, formatMoney, useApi } from "@/components/ui";
+import {
+  Alert,
+  EmptyState,
+  PageHead,
+  Stat,
+  Toggle,
+  formatDay,
+  formatMoney,
+  useApi,
+} from "@/components/ui";
+import { TextGroup } from "@/components/TextGroup";
+import { WriteToOne } from "@/components/WriteToOne";
 
 interface Text {
   id: string;
@@ -66,17 +77,38 @@ function TextingPage() {
   const ws = useWs();
   const r = useApi<{ status: SmsStatus; log: Log }>(`/api/ws/${ws.slug}/texting`);
   const d = r.data;
+  const [to, setTo] = useState<"group" | "one">("group");
   return (
     <div className="pb-stack">
-      <h1>Texting</h1>
-      <p className="pb-muted" style={{ margin: 0, maxWidth: 680 }}>
-        Reminders and replies by text, only to people who said yes to texts. Anyone can text STOP to
-        stop or HELP for help. Texting is billed at cost plus 20% on your monthly invoice.
-      </p>
+      <PageHead title="Texting">
+        Text one person, or a group about something they signed up for. Texts only go to people who
+        said yes, and anyone can reply STOP.
+      </PageHead>
       {r.error && <Alert kind="error">{r.error.message}</Alert>}
       {d && (
         <>
-          <section className="pb-card pb-stack" aria-labelledby="status-h">
+          {d.status.ready && (
+            <>
+              <Toggle
+                label="Who to text"
+                value={to}
+                options={[
+                  ["group", "A group"],
+                  ["one", "One person"],
+                ]}
+                onChange={setTo}
+              />
+              {to === "group" ? (
+                <TextGroup status={d.status} onSent={() => void r.reload()} />
+              ) : (
+                <WriteToOne channel="sms" />
+              )}
+            </>
+          )}
+          <section
+            className={`pb-card pb-stack${d.status.ready ? "" : " d-teal"}`}
+            aria-labelledby="status-h"
+          >
             <div className="pb-row" style={{ justifyContent: "space-between" }}>
               <h2 id="status-h" style={{ margin: 0 }}>
                 {d.status.ready ? "Texting is on" : "Texting is being set up"}
@@ -104,6 +136,9 @@ function TextingPage() {
                 No texts from {clock(d.status.quietStart)} to {clock(d.status.quietEnd)}, your time
               </dd>
             </dl>
+            <p className="pb-muted" style={{ margin: 0 }}>
+              Texting is billed at cost plus 20% on your monthly invoice.
+            </p>
             <p style={{ margin: 0 }}>
               <Link href={`${ws.base}/automations`}>See what goes out automatically</Link>
             </p>
@@ -113,33 +148,15 @@ function TextingPage() {
             <h2 id="month-h" style={{ margin: 0 }}>
               This month
             </h2>
-            <div className="pb-grid">
-              <div className="pb-card">
-                <p className="pb-stat">{d.log.month.sent}</p>
-                <p className="pb-muted" style={{ margin: 0 }}>
-                  texts sent
-                </p>
-              </div>
-              <div className="pb-card">
-                <p className="pb-stat">{d.log.month.received}</p>
-                <p className="pb-muted" style={{ margin: 0 }}>
-                  texts received
-                </p>
-              </div>
-              <div className="pb-card">
-                <p className="pb-stat">{d.log.month.optOuts}</p>
-                <p className="pb-muted" style={{ margin: 0 }}>
-                  asked to stop
-                </p>
-              </div>
-              <div className="pb-card">
-                <p className="pb-stat">
-                  {formatMoney(Math.round(Number(d.log.month.costCents) * 1.2))}
-                </p>
-                <p className="pb-muted" style={{ margin: 0 }}>
-                  so far, with our 20%
-                </p>
-              </div>
+            <div className="d-stats">
+              <Stat tone="black" label="Texts sent" value={d.log.month.sent} />
+              <Stat label="Texts received" value={d.log.month.received} />
+              <Stat label="Asked to stop" value={d.log.month.optOuts} />
+              <Stat
+                label="Cost so far"
+                value={formatMoney(Math.round(Number(d.log.month.costCents) * 1.2))}
+                note="With our 20%"
+              />
             </div>
           </section>
 

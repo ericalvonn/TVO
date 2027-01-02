@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, use } from "react";
 import { ContactMessages } from "@/components/Messaging";
 import { WorkspacePage, useWs } from "@/components/Workspace";
-import { Alert, EmptyState, formatDate, useApi } from "@/components/ui";
+import { Alert, EmptyState, formatDate, useApi, PageHead } from "@/components/ui";
 
 interface ThreadRow {
   id: string;
@@ -34,12 +34,10 @@ function Inbox() {
   const current = data?.threads.find((t) => t.contactId === selected);
   return (
     <div className="pb-stack">
-      <h1 style={{ margin: 0 }}>Inbox</h1>
-      <p className="pb-muted" style={{ margin: 0 }}>
-        Conversations with the people you work with, by email and in their portal. You see the
-        people you&apos;re allowed to message.
-      </p>
-      <div className="pb-split">
+      <PageHead title="Inbox">
+        Messages with the people you work with, by email, by text and in their portal, in one place.
+      </PageHead>
+      <div className="pb-split d-side-list">
         <nav aria-label="Conversations" className="pb-card" style={{ padding: 0 }}>
           {data && !data.threads.length && (
             <EmptyState title="No conversations yet">
@@ -82,7 +80,7 @@ function Inbox() {
             ))}
           </ul>
         </nav>
-        <section aria-label="Conversation" className="pb-stack">
+        <section aria-label="Conversation" className="pb-card pb-stack">
           {selected ? (
             <>
               <h2 style={{ margin: 0 }}>

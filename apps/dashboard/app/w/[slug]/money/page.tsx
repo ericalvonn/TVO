@@ -3,9 +3,19 @@
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { WorkspacePage, useWs } from "@/components/Workspace";
-import { Alert, Messages, formatDate, useAction, useApi } from "@/components/ui";
+import {
+  Alert,
+  Messages,
+  PageHead,
+  Stat,
+  formatDate,
+  formatMoney,
+  useAction,
+  useApi,
+} from "@/components/ui";
+import { MoneyReceived } from "@/components/MoneyReceived";
 import { api } from "@/lib/api";
-import type { MoneyStatus } from "@/lib/money";
+import type { InvoiceList, MoneyStatus } from "@/lib/money";
 
 const WHY_OFF = {
   owner: "Payments were switched off here",
@@ -36,6 +46,11 @@ function MoneyPage() {
   const a = m?.account && m.account.status !== "disconnected" ? m.account : null;
   const off = m?.account?.status === "disconnected" ? m.account : null;
   const gifts = (n: number) => `${n} monthly ${n === 1 ? "gift" : "gifts"}`;
+  const has = (x: string) => ws.info.entitlements.modules.includes(x);
+  const invoices = useApi<InvoiceList>(
+    ws.manage && has("invoices") ? `/api/ws/${ws.slug}/invoices` : null,
+  );
+  const t = invoices.data?.totals;
   const connect = () =>
     void act.run(async () => {
       const { url } = await api<{ url: string }>(`/api/orgs/${ws.slug}/payments-account/connect`, {
@@ -44,16 +59,33 @@ function MoneyPage() {
       window.location.assign(url);
     });
   return (
-    <div className="pb-stack" style={{ maxWidth: 720 }}>
-      <h1>Payments</h1>
-      <p className="pb-muted" style={{ margin: 0 }}>
-        Invoices and gifts are paid into your own payment account. The money goes straight to you;
-        Proof &amp; Batter never holds it, and nobody here sees card or bank numbers.
-      </p>
+    <div className="pb-stack">
+      <PageHead title="Money">
+        What came in, what&apos;s still owed to you, and how you get paid.
+      </PageHead>
       {r.error && <Alert kind="error">{r.error.message}</Alert>}
       {back === "again" && (
         <Alert kind="info">The setup link expired. Pick up where you left off below.</Alert>
       )}
+      {t && (
+        <div className="d-stats">
+          <Stat
+            tone="teal"
+            label="Waiting to be paid"
+            value={formatMoney(t.openCents)}
+            note={t.overdue ? `${t.overdue} past due` : "None past due"}
+            href={`${ws.base}/invoices`}
+          />
+          <Stat
+            tone="black"
+            label="Paid this month"
+            value={formatMoney(t.paidThisMonthCents)}
+            note="From invoices"
+            href={`${ws.base}/invoices`}
+          />
+        </div>
+      )}
+      {ws.manage && (has("invoices") || has("donations")) && <MoneyReceived />}
       {m && (
         <section className="pb-card pb-stack" aria-labelledby="acct-h">
           <h2 id="acct-h" style={{ margin: 0 }}>
@@ -72,7 +104,7 @@ function MoneyPage() {
               online, and earlier payment links are closed.
               {off.monthlyGifts > 0 &&
                 ` ${gifts(off.monthlyGifts)} ${off.monthlyGifts === 1 ? "is" : "are"} still charged in your own Stripe account. Stop ${off.monthlyGifts === 1 ? "it" : "them"} ${
-                  off.disconnectReason === "processor" ? "" : "on the Gifts page or "
+                  off.disconnectReason === "processor" ? "" : "on the Donations page or "
                 }in your Stripe dashboard.`}
             </Alert>
           )}
@@ -94,6 +126,10 @@ function MoneyPage() {
               payouts.
             </p>
           )}
+          <p className="pb-muted" style={{ margin: 0 }}>
+            The money goes straight to you. Proof &amp; Batter never holds it, and nobody here sees
+            card or bank numbers.
+          </p>
           <Messages error={act.error} done={act.done} />
           {m.canConnect ? (
             <div className="pb-row">
@@ -116,7 +152,7 @@ function MoneyPage() {
                     window.confirm(
                       `Stop taking payments here? Customers and donors won't be able to pay, and payment pages they have open will close.${
                         a.monthlyGifts > 0
-                          ? ` ${gifts(a.monthlyGifts)} will keep being charged in your own Stripe account until you stop them on the Gifts page.`
+                          ? ` ${gifts(a.monthlyGifts)} will keep being charged in your own Stripe account until you stop them on the Donations page.`
                           : ""
                       } You can set it up again later.`,
                     ) &&

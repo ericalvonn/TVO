@@ -91,7 +91,7 @@ function Templates() {
   return (
     <div className="pb-stack">
       <p style={{ margin: 0 }}>
-        <Link href={`${ws.base}/campaigns`}>Back to email campaigns</Link>
+        <Link href={`${ws.base}/campaigns`}>← Back to Email</Link>
       </p>
       <h1 style={{ margin: 0 }}>Email templates</h1>
       <p className="pb-muted" style={{ margin: 0 }}>

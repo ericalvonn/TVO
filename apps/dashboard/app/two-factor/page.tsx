@@ -1,5 +1,6 @@
 "use client";
 
+import { LegalFooter } from "@/components/LegalFooter";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { QrCode } from "@/components/QrCode";
@@ -172,10 +173,13 @@ function TwoFactor() {
 
 export default function Page() {
   return (
-    <main id="main" className="pb-container" style={{ maxWidth: 520, paddingTop: 56 }}>
-      <SessionGate allowUnverified>
-        <TwoFactor />
-      </SessionGate>
-    </main>
+    <>
+      <main id="main" className="pb-container" style={{ maxWidth: 520, paddingTop: 56 }}>
+        <SessionGate allowUnverified>
+          <TwoFactor />
+        </SessionGate>
+      </main>
+      <LegalFooter />
+    </>
   );
 }

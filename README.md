@@ -86,7 +86,7 @@ The diagnostic goes on the studio's own site. It needs no organization, and runs
 <script src="https://API_HOST/widgets/diagnostic.js" async></script>
 ```
 
-The dashboard shows each organization's ready-to-paste code under Booking setup and on each published event.
+The dashboard shows each organization's ready-to-paste code on the Booking page and on each published event.
 
 ## Email
 
@@ -98,7 +98,7 @@ Bookings appear on each person's connected Google or Microsoft calendar, and bus
 
 ## Diagnostic and roadmap
 
-Twelve questions across five areas, kept as data. The studio edits the wording under Studio → Diagnostic leads → Edit the questions. A public diagnostic scores instantly, emails the results, and creates a lead with a personal roadmap promised within seven business days. Owners and managers can take the same diagnostic in the app.
+Twelve questions across five areas, kept as data. The studio edits the wording under Studio → Diagnostics. A public diagnostic scores instantly, emails the results, and creates a lead with a personal roadmap promised within seven business days. Owners and managers can take the same diagnostic in the app.
 
 Roadmap steps are drafted from the answers, the Operating Profile and activity counts, never names, notes or files. Nothing reaches a client until the studio approves it, and every step shows what it is based on. Drafts are written by Claude when `ANTHROPIC_API_KEY` is set (`ROADMAP_MODEL` to change the model, `ROADMAP_DAILY_LIMIT` to cap drafts a day). Without a key, development uses a built-in test drafter and production turns drafting off, so the studio writes steps by hand. The studio converts a lead into an organization, which invites the lead as owner and carries the approved roadmap over.
 
@@ -128,7 +128,15 @@ Set `SMS_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `API_PU
 
 **Automations.** Four built-in recipes, switched on by the studio per organization: follow up on new inquiries (email, Managed plan), appointment reminders by text, event registration confirmation (a note in the email and a text), and a feedback request when a request is resolved (email, Managed plan). Owners see what each one does and how often it ran under Automations.
 
-**Monthly report.** On the first of each month the worker builds last month's report for each organization and emails owners a plain-language summary with a link. Owners see this month so far and past months under Reports. **Studio dashboard** (Studio → Dashboard): monthly recurring revenue, clients by plan, studio hours, texting status, and clients who may leave (past-due invoice, cancelling, no activity in 30 days, term ending within 60 days, over hours).
+**Orders from Proof & Batter.** Owners and managers ask for a one-time upgrade (everything in the next plan for a month, or single pieces from the price list) or merchandise, with artwork, under Order from us. The studio is emailed and sends a price under Studio → Orders; the owner approves it, which issues a one-time invoice; work starts once it's paid. For a full upgrade, the studio switches the extra modules on and off by hand on the client's page.
+
+**Calendar.** One month view of appointments, published events, work that's due, and what the team adds itself (`calendar_entries`: bills and anything else).
+
+**Group texts.** The yes people give covers texts about what they booked, so a group is everyone signed up for one coming event or booked on one day, and only those who said yes. News and offers go by email.
+
+**The dashboard's look** lives in `apps/dashboard/app/dashboard.css`, on top of the shared `--pb-*` variables in `packages/ui`. Light and dark are remembered in the browser. Portals and widgets keep each organization's own colors.
+
+**Monthly report.** On the first of each month the worker builds last month's report for each organization and emails owners a plain-language summary with a link. Owners see this month so far and past months under Reports. **Studio home**: what is waiting on the studio (orders, requests, leads), then monthly recurring revenue, clients by plan, studio hours, texting status, and clients who may leave (past-due invoice, cancelling, no activity in 30 days, term ending within 60 days, over hours).
 
 ## Launch readiness
 

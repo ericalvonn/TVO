@@ -199,3 +199,13 @@ Phases 14 and 18 can run alongside 12–13 if Erica can review two pull requests
 - The accessibility audit and the performance check pass and are recorded.
 - The provider readiness list and the launch blockers list are complete.
 - One pull request into `main` lists what changed and the results. It isn't merged without Erica's approval.
+
+## Dashboard redesign (2027-01-02)
+
+Approved by Erica in three steps, each with its own pull request and approval:
+
+| Step | What                                                                                                                                | Status             |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| 1    | New look, menu, light and dark; home, month calendar, money by month or year; group and one-person messages; orders (0020 and 0021) | Built, for staging |
+| 2    | Custom newsletters, expenses and receipts, tax estimates, the tax folder                                                            | Not approved yet   |
+| 3    | Editing a website's words and photos from the dashboard                                                                             | Not approved yet   |

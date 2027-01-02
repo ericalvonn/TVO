@@ -26,7 +26,7 @@ function OrgRoadmap({ slug }: { slug: string }) {
       <h1>Roadmap review{data ? `: ${data.org.name}` : ""}</h1>
       <p className="pb-muted">
         Drafts use the latest diagnostic, the Operating Profile and activity counts. Approve a step
-        to put it on their briefing with Guide me, Assist me and Handle it for me.
+        to put it on their home page with Guide me, Assist me and Handle it for me.
       </p>
       {error && <Alert kind="error">{error.message}</Alert>}
       {data && (

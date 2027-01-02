@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHead } from "@/components/ui";
 import { useEffect, useState } from "react";
 import { AuditList, type AuditEntry } from "@/components/AuditList";
 import { Shell } from "@/components/Shell";
@@ -13,12 +14,10 @@ function Audit() {
   }, []);
   return (
     <Shell>
-      <p className="pb-eyebrow">Studio</p>
-      <h1>Audit log</h1>
-      <p className="pb-muted">
+      <PageHead title="Activity log">
         Every sign-in, role change, support access and settings change, across all organizations.
         Entries can&apos;t be edited or deleted.
-      </p>
+      </PageHead>
       {entries ? <AuditList entries={entries} showOrg /> : <p role="status">Loading…</p>}
     </Shell>
   );

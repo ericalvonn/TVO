@@ -18,6 +18,8 @@ import { FORBIDDEN_NUMBER_MESSAGE, looksLikeForbiddenNumber } from "./lib/least-
 import { meRoutes } from "./routes/me.js";
 import { orgRoutes } from "./routes/orgs.js";
 import { publicRoutes } from "./routes/public.js";
+import { calendarRoutes } from "./routes/calendar.js";
+import { orderRoutes } from "./routes/orders.js";
 import { portalDomainRoutes } from "./routes/portal-domains.js";
 import { studioRoutes } from "./routes/studio.js";
 import { contactRoutes } from "./routes/contacts.js";
@@ -260,6 +262,8 @@ export function buildApp(deps: AppDeps): App {
   roadmapRoutes(server, services);
   proofRoutes(server, services);
   moneyRoutes(server, services);
+  orderRoutes(server, services);
+  calendarRoutes(server, services);
   textingRoutes(server, services);
   const startedAt = Date.now();
   systemRoutes(server, { ...services, expectWorker: !!deps.runWorker, startedAt });

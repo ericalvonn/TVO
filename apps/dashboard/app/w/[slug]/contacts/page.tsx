@@ -4,7 +4,16 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, use, useState } from "react";
 import { WorkspacePage, useWs } from "@/components/Workspace";
-import { Checkbox, EmptyState, Field, Messages, Select, useAction, useApi } from "@/components/ui";
+import {
+  Checkbox,
+  EmptyState,
+  Field,
+  Messages,
+  Select,
+  useAction,
+  useApi,
+  PageHead,
+} from "@/components/ui";
 import { api } from "@/lib/api";
 import type { Assignee, ContactRow } from "@/lib/types";
 
@@ -144,24 +153,29 @@ function Contacts() {
 
   return (
     <>
-      <div className="pb-row" style={{ justifyContent: "space-between" }}>
-        <h1 style={{ margin: 0 }}>{ws.labels.contacts}</h1>
-        <div className="pb-row">
-          {ws.manage && (
-            <Link className="pb-button pb-button--quiet" href={`${ws.base}/contacts/duplicates`}>
-              Possible duplicates
-            </Link>
-          )}
-          {ws.role !== "volunteer" && (
-            <NewContact onCreated={(id) => router.push(`${ws.base}/contacts/${id}`)} />
-          )}
-        </div>
-      </div>
-      {!ws.manage && <p className="pb-muted">You see the people assigned to you.</p>}
+      <PageHead
+        title={ws.labels.contacts}
+        actions={
+          <>
+            {ws.manage && (
+              <Link className="pb-button pb-button--quiet" href={`${ws.base}/contacts/duplicates`}>
+                Possible duplicates
+              </Link>
+            )}
+            {ws.role !== "volunteer" && (
+              <NewContact onCreated={(id) => router.push(`${ws.base}/contacts/${id}`)} />
+            )}
+          </>
+        }
+      >
+        {ws.manage
+          ? "Everyone you serve, and what you know about them."
+          : "The people assigned to you."}
+      </PageHead>
       <form
         role="search"
-        className="pb-grid"
-        style={{ alignItems: "end", marginTop: 16 }}
+        className="pb-grid pb-card d-teal"
+        style={{ alignItems: "end" }}
         onSubmit={(e) => {
           e.preventDefault();
           go({ q: search.trim(), segment: "" });

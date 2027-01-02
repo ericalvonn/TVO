@@ -4,7 +4,7 @@ import Link from "next/link";
 import { use } from "react";
 import { ProofFrame, useProof } from "@/components/Proof";
 import { WorkspacePage } from "@/components/Workspace";
-import { EmptyState, formatDay } from "@/components/ui";
+import { EmptyState, formatDay, PageHead } from "@/components/ui";
 import { APPLICATION_STATUS } from "@/lib/proof";
 
 function Overview() {
@@ -12,12 +12,10 @@ function Overview() {
   const open = data?.applications.filter((a) => a.status === "open") ?? [];
   return (
     <ProofFrame overview={data} error={error} allowed={allowed}>
-      <h1>The Proof Room</h1>
-      <p className="pb-muted" style={{ maxWidth: 680 }}>
-        Your results, documents and stories in one place, ready for grants, bids and lenders.
-        Figures counted from your workspace show how they were counted, and every answer you send
-        cites where it came from.
-      </p>
+      <PageHead title="The Proof Room">
+        Your results, documents and stories in one place, ready for grants, bids and lenders. Every
+        answer you send says where it came from.
+      </PageHead>
       {data && (
         <div className="pb-split" style={{ marginTop: 24 }}>
           <div className="pb-stack">
@@ -81,7 +79,7 @@ function Overview() {
           </div>
           <aside className="pb-stack">
             {data.modules.vault && (
-              <section className="pb-card" aria-labelledby="h-vault">
+              <section className="pb-card d-teal" aria-labelledby="h-vault">
                 <h2 id="h-vault">Your vault</h2>
                 <p style={{ margin: "0 0 4px" }}>
                   <strong>{data.counts.evidence}</strong> pieces of evidence
@@ -96,7 +94,7 @@ function Overview() {
               </section>
             )}
             {data.expiring.length > 0 && (
-              <section className="pb-card pb-card--cream" aria-labelledby="h-exp">
+              <section className="pb-card d-orange" aria-labelledby="h-exp">
                 <h2 id="h-exp">Renew soon</h2>
                 <ul className="pb-list">
                   {data.expiring.map((e) => (

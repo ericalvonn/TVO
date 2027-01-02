@@ -4,7 +4,16 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, use, useState } from "react";
 import { WorkspacePage, useWs } from "@/components/Workspace";
-import { EmptyState, Field, Messages, Select, formatDay, useAction, useApi } from "@/components/ui";
+import {
+  EmptyState,
+  Field,
+  Messages,
+  Select,
+  formatDay,
+  useAction,
+  useApi,
+  PageHead,
+} from "@/components/ui";
 import { api } from "@/lib/api";
 import type { Item, Pipeline } from "@/lib/types";
 
@@ -100,22 +109,26 @@ function Items() {
 
   return (
     <>
-      <div className="pb-row" style={{ justifyContent: "space-between" }}>
-        <h1 style={{ margin: 0 }}>{ws.labels.items}</h1>
-        {pipeline && ws.role !== "volunteer" && (
-          <NewItem
-            pipeline={pipeline}
-            onCreated={(ref) => router.push(`${ws.base}/items/${ref}`)}
-          />
-        )}
-      </div>
-      {!ws.manage && (
-        <p className="pb-muted">You see the {ws.labels.items.toLowerCase()} assigned to you.</p>
-      )}
+      <PageHead
+        title={ws.labels.items}
+        actions={
+          pipeline &&
+          ws.role !== "volunteer" && (
+            <NewItem
+              pipeline={pipeline}
+              onCreated={(ref) => router.push(`${ws.base}/items/${ref}`)}
+            />
+          )
+        }
+      >
+        {ws.manage
+          ? `Every ${ws.labels.item.toLowerCase()}, from the first ask to done.`
+          : `The ${ws.labels.items.toLowerCase()} assigned to you.`}
+      </PageHead>
       <form
         role="search"
-        className="pb-grid"
-        style={{ alignItems: "end", marginTop: 16 }}
+        className="pb-grid pb-card d-teal"
+        style={{ alignItems: "end" }}
         onSubmit={(e) => {
           e.preventDefault();
           go({ q: search.trim() });

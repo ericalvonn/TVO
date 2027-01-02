@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { Shell } from "@/components/Shell";
-import { Alert, formatDate, useApi } from "@/components/ui";
+import { Alert, formatDate, useApi, PageHead } from "@/components/ui";
 import { SessionGate } from "@/lib/session";
 
 interface System {
@@ -50,14 +49,10 @@ function SystemHealth() {
   const d = r.data;
   return (
     <Shell>
-      <p className="pb-eyebrow">
-        <Link href="/studio">Studio</Link>
-      </p>
-      <h1>System health</h1>
-      <p className="pb-muted">
+      <PageHead title="System health">
         Alerts go by email to {d ? d.alertTo.join(", ") || "nobody yet" : "studio admins"}, at most
         once an hour for each problem.
-      </p>
+      </PageHead>
       {r.error && <Alert kind="error">{r.error.message}</Alert>}
       {d && (
         <div className="pb-stack">

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { use } from "react";
 import { ReportView, type Report } from "@/components/Report";
 import { WorkspacePage, useWs } from "@/components/Workspace";
-import { Alert, formatDay, useApi } from "@/components/ui";
+import { Alert, formatDay, useApi, PageHead } from "@/components/ui";
 
 interface Reports {
   current: Report;
@@ -16,10 +16,9 @@ function ReportsPage() {
   const r = useApi<Reports>(`/api/ws/${ws.slug}/reports`);
   return (
     <div className="pb-stack">
-      <h1>Monthly report</h1>
-      <p className="pb-muted" style={{ margin: 0, maxWidth: 680 }}>
-        How the month went, in plain words. Owners get it by email at the start of each month.
-      </p>
+      <PageHead title="Reports">
+        How each month went, in plain words. Owners get it by email at the start of each month.
+      </PageHead>
       {r.error && <Alert kind="error">{r.error.message}</Alert>}
       {r.data && (
         <>

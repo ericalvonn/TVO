@@ -294,6 +294,7 @@ export const EXPORT_TABLES = [
   "service_staff",
   "availability_rules",
   "blackout_dates",
+  "calendar_entries",
   "appointments",
   "calendar_connections",
   "events",
@@ -334,6 +335,7 @@ export const EXPORT_TABLES = [
   "donations",
   "recurring_donations",
   "organization_products",
+  "studio_orders",
   // Access history
   "support_sessions",
   "audit_log",

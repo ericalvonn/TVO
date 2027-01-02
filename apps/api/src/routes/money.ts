@@ -1001,6 +1001,34 @@ export function moneyRoutes(app: FastifyInstance, s: Deps) {
   // Invoices, estimates and deposits
   // ===========================================================================
 
+  /** Money received from customers and donors, by month (six) or year (four). */
+  app.get<{ Params: { slug: string }; Querystring: { by?: string } }>(
+    "/api/orgs/:slug/received",
+    async (req) => {
+      const by = z.enum(["month", "year"]).default("month").parse(req.query.by);
+      return workspace(
+        s,
+        req,
+        req.params.slug,
+        async ({ tx, org }) => {
+          const on = (
+            await sql<{ on: boolean }>`
+              SELECT app.has_module(${org.id}::uuid, 'invoices') OR app.has_module(${org.id}::uuid, 'donations') AS on`.execute(
+              tx,
+            )
+          ).rows[0]!.on;
+          if (!on) throw new ApiError(403, "module_off");
+          const rows = await sql<{ d: string; cents: string }>`
+            SELECT to_char(starts_on, 'YYYY-MM-DD') AS d, cents FROM app.money_received(${org.id}::uuid, ${by})`.execute(
+            tx,
+          );
+          return { periods: rows.rows.map((r) => ({ startsOn: r.d, cents: Number(r.cents) })) };
+        },
+        { manage: true },
+      );
+    },
+  );
+
   app.get<{ Params: { slug: string }; Querystring: { status?: string; kind?: string } }>(
     "/api/ws/:slug/invoices",
     async (req) =>

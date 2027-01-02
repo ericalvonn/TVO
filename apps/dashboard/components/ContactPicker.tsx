@@ -10,8 +10,11 @@ export function ContactPicker({
   label,
   value,
   onChange,
+  minorNote = "invoice their guardian",
 }: {
   label: string;
+  /** Why a child can't be picked. */
+  minorNote?: string;
   value: ContactRow | null;
   onChange: (c: ContactRow | null) => void;
 }) {
@@ -59,7 +62,7 @@ export function ContactPicker({
               >
                 {c.name}
                 {c.email ? ` (${c.email})` : ""}
-                {c.isMinor ? " (a minor: invoice their guardian)" : ""}
+                {c.isMinor ? ` (a minor: ${minorNote})` : ""}
               </button>
             </li>
           ))}

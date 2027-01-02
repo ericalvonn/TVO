@@ -122,6 +122,20 @@ const MESSAGES: Record<string, string> = {
   invalid_settings: "Some settings need fixing.",
   invalid_delay: "Pick a wait from 1 hour to 14 days.",
   note_too_long: "Keep the note to 500 characters.",
+  too_many_orders:
+    "You have 20 requests waiting for a price. Cancel one you don't need, or wait for us to answer.",
+  no_bigger_plan: "You already have our biggest plan. Ask the studio for what you need.",
+  unknown_product: "One of those pieces isn't on our price list any more. Please pick again.",
+  invalid_quantity: "Tell us what you'd like and how many.",
+  order_closed: "This order has already moved on, so that can't be changed.",
+  order_not_paid: "Their invoice isn't paid yet. Work starts once it is.",
+  price_required: "Enter a price.",
+  price_changed: "The price changed since you opened this. Please look again before you approve.",
+  already_answered: "This has already been answered.",
+  group_changed: "Who's in this group just changed. Please check the number and send again.",
+  group_too_big: "That's more than 500 people. Ask the studio to help you send it.",
+  group_already_texted: "Everyone in this group just got that same text.",
+  say_why: "Please say why, so they know what to do next.",
   invalid_registration: "Some registration details need fixing.",
 };
 

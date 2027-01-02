@@ -17,6 +17,7 @@ import {
   formatMoney,
   useAction,
   useApi,
+  PageHead,
 } from "@/components/ui";
 import { api } from "@/lib/api";
 import {
@@ -671,7 +672,7 @@ function Booking() {
   const r = () => void reload();
   return (
     <div className="pb-stack">
-      <h1 style={{ margin: 0 }}>Booking setup</h1>
+      <PageHead title="Booking page">What people can book, and when you&apos;re open.</PageHead>
       <Suspense>
         <CalendarNotice />
       </Suspense>
@@ -693,7 +694,7 @@ function Booking() {
               ))}
             </Select>
           )}
-          <section className="pb-card" aria-labelledby="cal-h">
+          <section className="pb-card d-teal" aria-labelledby="cal-h">
             <h2 id="cal-h">
               {person.id === data.me ? "Your calendar" : `${person.name}'s calendar`}
             </h2>

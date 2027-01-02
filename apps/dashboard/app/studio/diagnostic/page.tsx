@@ -1,9 +1,17 @@
 "use client";
 
-import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Shell } from "@/components/Shell";
-import { Alert, Field, Messages, Select, TextArea, useAction, useApi } from "@/components/ui";
+import {
+  Alert,
+  Field,
+  Messages,
+  Select,
+  TextArea,
+  useAction,
+  useApi,
+  PageHead,
+} from "@/components/ui";
 import { api } from "@/lib/api";
 import { AREA_NAMES, BARRIER_NAMES } from "@/lib/roadmap";
 import { SessionGate } from "@/lib/session";
@@ -121,15 +129,10 @@ function Questions() {
   const { data, error, reload } = useApi<{ questions: Q[] }>("/api/studio/diagnostic/questions");
   return (
     <Shell>
-      <p>
-        <Link href="/studio/leads">← Diagnostic leads</Link>
-      </p>
-      <p className="pb-eyebrow">Studio</p>
-      <h1>Diagnostic questions</h1>
-      <p className="pb-muted">
+      <PageHead title="Diagnostics">
         Twelve questions across five areas. Change the wording any time; each change makes a new
         version, and past results keep the words people actually answered.
-      </p>
+      </PageHead>
       {error && <Alert kind="error">{error.message}</Alert>}
       {data?.questions.map((q) => (
         <details key={q.id} className="pb-card" style={{ marginBottom: 12 }}>

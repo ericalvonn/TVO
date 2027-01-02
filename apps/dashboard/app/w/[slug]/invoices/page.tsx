@@ -14,6 +14,8 @@ import {
   formatMoney,
   useAction,
   useApi,
+  PageHead,
+  Stat,
 } from "@/components/ui";
 import { api } from "@/lib/api";
 import {
@@ -94,7 +96,9 @@ function InvoicesPage() {
   const d = r.data;
   return (
     <div className="pb-stack">
-      <h1>Invoices and estimates</h1>
+      <PageHead title="Invoices and estimates">
+        Who owes you, who has paid, and what to send next.
+      </PageHead>
       {r.error && <Alert kind="error">{r.error.message}</Alert>}
       {d && (
         <>
@@ -105,20 +109,18 @@ function InvoicesPage() {
               invoice.
             </Alert>
           )}
-          <div className="pb-grid">
-            <div className="pb-card">
-              <p className="pb-muted" style={{ margin: 0 }}>
-                Waiting to be paid
-              </p>
-              <p className="pb-stat">{formatMoney(d.totals.openCents)}</p>
-              {d.totals.overdue > 0 && <p style={{ margin: 0 }}>{d.totals.overdue} past due</p>}
-            </div>
-            <div className="pb-card">
-              <p className="pb-muted" style={{ margin: 0 }}>
-                Paid this month
-              </p>
-              <p className="pb-stat">{formatMoney(d.totals.paidThisMonthCents)}</p>
-            </div>
+          <div className="d-stats">
+            <Stat
+              tone="teal"
+              label="Waiting to be paid"
+              value={formatMoney(d.totals.openCents)}
+              note={d.totals.overdue ? `${d.totals.overdue} past due` : "None past due"}
+            />
+            <Stat
+              tone="black"
+              label="Paid this month"
+              value={formatMoney(d.totals.paidThisMonthCents)}
+            />
           </div>
           {adding ? (
             <NewForm onClose={() => setAdding(false)} />

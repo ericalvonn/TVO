@@ -100,6 +100,35 @@ export function workspaceRoutes(app: FastifyInstance, s: Deps) {
     },
   );
 
+  /** Numbers beside the menu, and how much is open. Row security decides what each person counts. */
+  app.get<{ Params: { slug: string } }>("/api/orgs/:slug/counts", async (req) =>
+    workspace(s, req, req.params.slug, async ({ tx, org, role }) => {
+      const r = (
+        await sql<{ items: number; due: number; inbox: number; invoices: number; orders: number }>`
+          SELECT
+            (SELECT count(*) FROM items i JOIN stages st ON st.id = i.stage_id
+             WHERE i.org_id = ${org.id}::uuid AND st.category = 'open' AND i.archived_at IS NULL)::int AS items,
+            (SELECT count(*) FROM items i JOIN stages st ON st.id = i.stage_id
+             WHERE i.org_id = ${org.id}::uuid AND st.category = 'open' AND i.archived_at IS NULL
+               AND i.due_on <= (now() AT TIME ZONE ${org.timezone})::date + 6)::int AS due,
+            (SELECT count(DISTINCT m.thread_id) FROM messages m
+             WHERE m.org_id = ${org.id}::uuid AND m.direction = 'inbound' AND m.read_at IS NULL)::int AS inbox,
+            (SELECT count(*) FROM invoices v
+             WHERE v.org_id = ${org.id}::uuid AND v.status = 'sent' AND v.kind <> 'estimate')::int AS invoices,
+            (SELECT count(*) FROM studio_orders o
+             WHERE o.org_id = ${org.id}::uuid AND o.status = 'priced')::int AS orders`.execute(tx)
+      ).rows[0]!;
+      return {
+        openItems: r.items,
+        dueItems: r.due,
+        inbox: r.inbox,
+        invoices: r.invoices,
+        // Only the owner can answer a price.
+        orders: role === "owner" ? r.orders : 0,
+      };
+    }),
+  );
+
   /** The workspace home: what was handled, what needs a decision, and the next best step. */
   app.get<{ Params: { slug: string } }>("/api/orgs/:slug/briefing", async (req) =>
     workspace(s, req, req.params.slug, async ({ tx, org, id, manage, role, support }) => {
@@ -208,6 +237,20 @@ export function workspaceRoutes(app: FastifyInstance, s: Deps) {
               title: `Approve ${o.name}`,
               detail: "Proposed by Proof & Batter. Nothing is charged until you approve.",
               href: "billing",
+            });
+          const priced = await tx
+            .selectFrom("studio_orders")
+            .select(["title", "price_cents"])
+            .where("org_id", "=", org.id)
+            .where("status", "=", "priced")
+            .orderBy("priced_at")
+            .execute();
+          for (const o of priced)
+            decisions.push({
+              kind: "approve_order",
+              title: `Your price is ready: ${money(o.price_cents ?? 0)}`,
+              detail: `${o.title}. Nothing is charged until you approve.`,
+              href: "orders",
             });
           const pending = await tx
             .selectFrom("campaigns")
