@@ -1,3 +1,4 @@
+import { forbiddenNumberPaths } from "../src/app.js";
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { Encryptor } from "../src/lib/crypto.js";
@@ -138,5 +139,14 @@ describe("campaign email rendering", () => {
     );
     expect(stripQuoted("Thanks\n> quoted\nmore")).toBe("Thanks\nmore");
     expect(stripQuoted("> only quoted")).toBe("> only quoted");
+  });
+});
+
+describe("numbers we never keep", () => {
+  it("doesn't mistake our own record ids for a card number", () => {
+    const id = "41111111-1111-4111-8111-111111111111";
+    expect(forbiddenNumberPaths({ ids: [id], page: id })).toEqual([]);
+    expect(forbiddenNumberPaths({ note: `card 4111 1111 1111 1111` })).toEqual(["note"]);
+    expect(forbiddenNumberPaths({ note: `${id} 123-45-6789` })).toEqual(["note"]);
   });
 });
