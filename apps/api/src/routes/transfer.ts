@@ -303,6 +303,12 @@ export const EXPORT_TABLES = [
   // Communication
   "consents",
   "templates",
+  // Website
+  "sites",
+  "site_pages",
+  "site_fields",
+  "site_changes",
+  "site_photos",
   "newsletters",
   "newsletter_files",
   "campaigns",

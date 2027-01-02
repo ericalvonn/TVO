@@ -14,6 +14,8 @@ export interface OrgInfo {
   };
   plan: { name: string } | null;
   entitlements: { modules: string[] };
+  /** Whether the studio connected their website for changes from here. */
+  website: boolean;
   myRole: string | null;
   supportSessionId: string | null;
 }

@@ -45,6 +45,7 @@ const env = {
   ENCRYPTION_KEYS: `k1:${crypto.randomBytes(32).toString("base64")}`,
   DASHBOARD_URL: "http://localhost:3000",
   PORTAL_URL: "http://localhost:3001",
+  API_PUBLIC_URL: "http://localhost:4000",
   EMAIL_PROVIDER: "console",
   STORAGE_PROVIDER: "local-disk",
   STORAGE_DIR: path.join(out, "storage"),

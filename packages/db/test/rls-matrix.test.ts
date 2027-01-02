@@ -91,6 +91,11 @@ const B_READS: Record<string, string> = {
   org_domains: "SELECT * FROM org_domains WHERE org_id = $1",
   studio_orders: "SELECT * FROM studio_orders WHERE org_id = $1",
   calendar_entries: "SELECT * FROM calendar_entries WHERE org_id = $1",
+  sites: "SELECT * FROM sites WHERE org_id = $1",
+  site_pages: "SELECT * FROM site_pages WHERE org_id = $1",
+  site_fields: "SELECT * FROM site_fields WHERE org_id = $1",
+  site_changes: "SELECT * FROM site_changes WHERE org_id = $1",
+  site_photos: "SELECT * FROM site_photos WHERE org_id = $1",
   newsletters: "SELECT * FROM newsletters WHERE org_id = $1",
   newsletter_files: "SELECT * FROM newsletter_files WHERE org_id = $1",
   money_entries: "SELECT * FROM money_entries WHERE org_id = $1",
@@ -293,6 +298,14 @@ const B_WRITES: Record<string, string> = {
     "SELECT app.price_order(o.id, 100, '') FROM studio_orders o WHERE o.org_id = $1",
   "approve B's order":
     "SELECT app.answer_order(o.id, true, 100, '') FROM studio_orders o WHERE o.org_id = $1",
+  "set up B's website":
+    "INSERT INTO sites (org_id, url, is_on) VALUES ($1, 'https://x.example', true) RETURNING org_id",
+  "add a page to B's website":
+    "INSERT INTO site_pages (org_id, path, title) VALUES ($1, '/x', 'x') RETURNING id",
+  "change B's website":
+    'SELECT app.save_site_change(NULL, \'[{"to": {"text": "x"}}]\') WHERE $1::uuid IS NOT NULL',
+  "add a photo to B's website":
+    "INSERT INTO site_photos (org_id, name, content_type, bytes, storage_key, created_by) VALUES ($1, 'x', 'image/png', 1, 'orgs/' || $1 || '/x', app.current_user_id()) RETURNING id",
   "start B's newsletter": "INSERT INTO newsletters (org_id, issue) VALUES ($1, 'x') RETURNING id",
   "upload B's newsletter":
     "SELECT app.save_newsletter_design($1, NULL, 'x', 'x', '', '<p>x</p>', 'x', '[]', '[]')",
@@ -423,6 +436,11 @@ describe("no identity or no organization means no rows", () => {
     "org_domains",
     "studio_orders",
     "calendar_entries",
+    "sites",
+    "site_pages",
+    "site_fields",
+    "site_changes",
+    "site_photos",
     "newsletters",
     "newsletter_files",
     "money_entries",

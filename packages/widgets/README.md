@@ -21,3 +21,11 @@ organization → Website widgets), or the browser will refuse the request.
 Accessibility: every input has a visible label, errors are listed at the top
 and linked to their fields, focus moves to the result, 44px targets, visible
 focus, and no motion.
+
+## Website editing (`site.js`)
+
+```html
+<script src="https://API/widgets/site.js" data-org="ORG" async></script>
+```
+
+Shows the words and photos an organization published from its dashboard (Website), in the spots marked with `data-pb-edit="KEY"` or the class `pb-edit-KEY`. The studio sets up the spots on the client's page (Studio → client → Their website). It sets text, links and pictures only, never HTML.

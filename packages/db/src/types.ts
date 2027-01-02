@@ -439,6 +439,68 @@ export interface AvailabilityRulesTable {
   created_at: Timestamp;
 }
 
+export interface SitesTable {
+  org_id: string;
+  url: string;
+  is_on: G<boolean>;
+  staff_can_suggest: ReadOnly<boolean>;
+  notice: ReadOnly<Record<string, unknown> | null>;
+  created_by: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface SitePagesTable {
+  id: G<string>;
+  org_id: string;
+  path: string;
+  title: string;
+  source: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface SiteFieldsTable {
+  id: G<string>;
+  org_id: string;
+  page_id: string;
+  key: string;
+  kind: "words" | "button" | "photo" | "gallery";
+  label: string;
+  spot: number | null;
+  position: G<number>;
+  original: ColumnType<Record<string, unknown>, string, string>;
+  live: ReadOnly<Record<string, unknown> | null>;
+  created_at: Timestamp;
+}
+
+export interface SiteChangesTable {
+  id: ReadOnly<string>;
+  org_id: ReadOnly<string>;
+  page_id: ReadOnly<string | null>;
+  what: ReadOnly<string>;
+  status: ReadOnly<"waiting" | "published" | "declined">;
+  edits: ReadOnly<unknown[]>;
+  note: ReadOnly<string>;
+  undid: ReadOnly<string | null>;
+  created_by: ReadOnly<string | null>;
+  created_at: ReadOnly<Date>;
+  decided_by: ReadOnly<string | null>;
+  decided_at: ReadOnly<Date | null>;
+}
+
+export interface SitePhotosTable {
+  id: G<string>;
+  org_id: string;
+  name: string;
+  content_type: string;
+  bytes: number;
+  storage_key: string;
+  is_public: ReadOnly<boolean>;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+
 export interface NewslettersTable {
   id: G<string>;
   org_id: string;
@@ -1626,6 +1688,11 @@ export interface Database {
   availability_rules: AvailabilityRulesTable;
   blackout_dates: BlackoutDatesTable;
   calendar_entries: CalendarEntriesTable;
+  sites: SitesTable;
+  site_pages: SitePagesTable;
+  site_fields: SiteFieldsTable;
+  site_changes: SiteChangesTable;
+  site_photos: SitePhotosTable;
   newsletters: NewslettersTable;
   newsletter_files: NewsletterFilesTable;
   money_entries: MoneyEntriesTable;

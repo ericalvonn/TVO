@@ -20,6 +20,7 @@ import { meRoutes } from "./routes/me.js";
 import { orgRoutes } from "./routes/orgs.js";
 import { publicRoutes } from "./routes/public.js";
 import { calendarRoutes } from "./routes/calendar.js";
+import { websiteRoutes } from "./routes/website.js";
 import { newsletterRoutes } from "./routes/newsletters.js";
 import { expenseRoutes } from "./routes/expenses.js";
 import { orderRoutes } from "./routes/orders.js";
@@ -292,6 +293,7 @@ export function buildApp(deps: AppDeps): App {
   orderRoutes(server, services);
   calendarRoutes(server, services);
   newsletterRoutes(server, services);
+  websiteRoutes(server, services);
   expenseRoutes(server, services);
   textingRoutes(server, services);
   const startedAt = Date.now();

@@ -569,3 +569,14 @@ Step 2 of the redesign.
 - **Reading receipts automatically costs money, so it's off in production** until Erica turns it on with `RECEIPT_READER=claude`. It then sends the receipt's image to Anthropic. Until then people type the details in.
 - **Estimated taxes are for planning only**, and the page says so. They are money received minus expenses, times rates the owner sets. They don't know about deductions, credits, self-employment tax or filing status. Only businesses see them. Federal due dates move past weekends and holidays; state and sales tax dates aren't guessed.
 - **The year's folder** is made when it's downloaded and isn't kept: income, expenses, receipts, paid invoices and tax payments. A nonprofit's has gifts by donor and a year-end letter for each, to check and send by hand.
+
+### 2027-01-02 — Changing a website from the dashboard
+
+Step 3 of the redesign.
+
+- **The website stays where it is hosted.** A small script on it asks for what's published here and puts it in the spots the studio marked. This works on any host, including WordPress, without us holding anyone's hosting password. The cost: the page's file keeps its first words underneath, and a first-time visitor on a slow connection may see them for a moment. Downloading the page again writes today's words into the file.
+- **The studio picks the spots.** It uploads a page's HTML, ticks the words, buttons and photos a client may change, and puts the marked page back. In page builders, a class marks the spot instead.
+- **Only words, links and pictures, never HTML.** Links must be web, email, phone or same-site. A change can't break the page or add code to it.
+- **Owners and managers publish. What staff change waits for one of them.** A photo can't be seen by anyone outside until it's published. Every change can be undone, and undoing leaves alone anything changed since.
+- **No preview,** at Erica's request: each website is custom, and the form says what each spot is.
+- **It's off for every client** until the studio connects their website. It isn't tied to a plan, because the price isn't decided.
