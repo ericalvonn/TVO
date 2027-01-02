@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
 import { BlockEditor, EmailPreview } from "@/components/Messaging";
 import { WorkspacePage, useWs } from "@/components/Workspace";
 import {
@@ -177,6 +177,17 @@ function CampaignForm({
   }
 
   const status = data.campaign.status;
+  const news = data.campaign.newsletter;
+  // While the studio works on a change there's nothing to show.
+  const working = news && status === "draft";
+  const look = news && !working;
+  useEffect(() => {
+    if (!look) return setPreview(null);
+    api<{ html: string; subject: string; from: string }>(
+      `/api/ws/${ws.slug}/campaigns/${id}/preview`,
+      { body: {} },
+    ).then(setPreview, () => setPreview(null));
+  }, [look, ws.slug, id]);
   const editable = ["draft", "pending_approval", "scheduled"].includes(status);
   const up = (p: Partial<Campaign>) => {
     setC({ ...c, ...p });
@@ -214,7 +225,7 @@ function CampaignForm({
   return (
     <div className="pb-stack">
       <p style={{ margin: 0 }}>
-        <Link href={`${ws.base}/campaigns`}>← All campaigns</Link>
+        <Link href={`${ws.base}/campaigns`}>← Email</Link>
       </p>
       <div className="pb-row" style={{ justifyContent: "space-between" }}>
         <h1 style={{ margin: 0 }}>{data.campaign.name}</h1>
@@ -222,7 +233,14 @@ function CampaignForm({
           {STATUS_LABEL[status]}
         </span>
       </div>
-      {data.campaign.reviewNote && status === "draft" && (
+      {working && (
+        <Alert kind="info">
+          We&apos;re making the change you asked for
+          {data.campaign.reviewNote && `: “${data.campaign.reviewNote}”`}. We&apos;ll email you when
+          it&apos;s ready to read again.
+        </Alert>
+      )}
+      {data.campaign.reviewNote && status === "draft" && !news && (
         <Alert kind="info">Note from the owner: {data.campaign.reviewNote}</Alert>
       )}
       {!data.settingsReady && editable && (
@@ -253,9 +271,13 @@ function CampaignForm({
             void act.run(save);
           }}
         >
+          {news && preview && (
+            <EmailPreview html={preview.html} subject={preview.subject} from={preview.from} />
+          )}
           <fieldset
             className="pb-stack"
             disabled={!editable}
+            hidden={news}
             style={{ border: 0, padding: 0, margin: 0 }}
           >
             <Field
@@ -320,7 +342,13 @@ function CampaignForm({
               />
             )}
           </fieldset>
-          <BlockEditor blocks={c.blocks} onChange={(b) => up({ blocks: b })} disabled={!editable} />
+          {!news && (
+            <BlockEditor
+              blocks={c.blocks}
+              onChange={(b) => up({ blocks: b })}
+              disabled={!editable}
+            />
+          )}
           {editable && (
             <div className="pb-row">
               <button type="submit" className="pb-button" disabled={act.busy || !dirty}>
@@ -330,6 +358,7 @@ function CampaignForm({
                 type="button"
                 className="pb-button pb-button--quiet"
                 disabled={act.busy}
+                hidden={news}
                 onClick={() =>
                   void act.run(async () => {
                     if (dirty) await save();
@@ -345,6 +374,7 @@ function CampaignForm({
                 type="button"
                 className="pb-button pb-button--quiet"
                 disabled={act.busy}
+                hidden={working}
                 onClick={() =>
                   void act.run(async () => {
                     if (dirty) await save();
@@ -370,7 +400,7 @@ function CampaignForm({
             <p className="pb-muted" style={{ margin: 0 }}>
               {quotaText(data.quota)}.
             </p>
-            {status === "draft" && (
+            {status === "draft" && !news && (
               <>
                 <p style={{ margin: 0 }}>
                   When it reads right, send it to the owner. Nothing goes out until they approve.
@@ -394,7 +424,9 @@ function CampaignForm({
             )}
             {status === "pending_approval" && (
               <p style={{ margin: 0 }}>
-                {data.campaign.submittedBy ?? "Someone"} asked for approval{" "}
+                {news
+                  ? "Proof & Batter sent this"
+                  : `${data.campaign.submittedBy ?? "Someone"} asked for approval`}{" "}
                 {data.campaign.submittedAt && formatDate(data.campaign.submittedAt)}.
               </p>
             )}
@@ -409,7 +441,7 @@ function CampaignForm({
                   {data.campaign.scheduledFor
                     ? ` on ${formatDate(data.campaign.scheduledFor)}.`
                     : " as soon as you approve."}{" "}
-                  Read the preview first.
+                  {news ? "Read it first." : "Read the preview first."}
                 </p>
                 <div className="pb-row">
                   <button
@@ -429,7 +461,8 @@ function CampaignForm({
                   </button>
                 </div>
                 <TextArea
-                  label="Or send it back with a note"
+                  label={news ? "Or ask for a change" : "Or send it back with a note"}
+                  hint={news ? "Say what to change. We'll fix it and bring it back." : undefined}
                   rows={2}
                   maxLength={1000}
                   value={note}
@@ -440,9 +473,15 @@ function CampaignForm({
                     type="button"
                     className="pb-button pb-button--quiet"
                     disabled={act.busy}
-                    onClick={() => void step("return", "Sent back with your note.", { note })}
+                    onClick={() =>
+                      void step(
+                        "return",
+                        news ? "Sent. We'll make the change." : "Sent back with your note.",
+                        { note },
+                      )
+                    }
                   >
-                    Send it back
+                    {news ? "Ask for the change" : "Send it back"}
                   </button>
                 </div>
               </div>
@@ -464,12 +503,12 @@ function CampaignForm({
                       void step("cancel", "Cancelled. It won't be sent.");
                   }}
                 >
-                  Cancel this campaign
+                  {news ? "Don't send this newsletter" : "Cancel this campaign"}
                 </button>
               </div>
             )}
           </section>
-          {preview && (
+          {preview && !news && (
             <section className="pb-card" aria-labelledby="h-preview">
               <h2 id="h-preview">Preview</h2>
               <p className="pb-muted">Shown with sample values, as Sam Sample would see it.</p>

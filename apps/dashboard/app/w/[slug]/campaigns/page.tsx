@@ -16,6 +16,7 @@ import {
   useAction,
   useApi,
 } from "@/components/ui";
+import { Newsletters } from "@/components/Newsletters";
 import { WriteToOne } from "@/components/WriteToOne";
 import { api } from "@/lib/api";
 import { STATUS_LABEL, quotaText, type Campaign, type Quota } from "@/lib/campaigns";
@@ -47,7 +48,9 @@ function Campaigns() {
           : error.message}
       </Alert>
     );
-  const waiting = (data?.campaigns ?? []).filter((c) => c.status === "pending_approval");
+  const waiting = (data?.campaigns ?? []).filter(
+    (c) => c.status === "pending_approval" && !c.newsletter,
+  );
   return (
     <div className="pb-stack">
       <PageHead
@@ -63,8 +66,10 @@ function Campaigns() {
           </>
         }
       >
-        Write to a whole group, or to one person.
+        Your custom newsletter, and messages to a whole group or one person.
       </PageHead>
+      <Newsletters />
+      <h2 style={{ marginBottom: 0 }}>Write an email yourself</h2>
       <Toggle
         label="Who to write to"
         value={to}

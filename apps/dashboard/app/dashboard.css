@@ -114,6 +114,10 @@
   color: var(--pb-ink);
 }
 
+[hidden] {
+  display: none !important;
+}
+
 /* ---- Words */
 body {
   font-size: 0.9875rem;
@@ -1167,4 +1171,96 @@ input[type="range"] {
   .a-tip--left {
     transform: rotate(-9deg);
   }
+}
+
+/* ---- Dropping files, money rows, steps */
+.d-drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 18px;
+  border: 2px dashed var(--pb-field-line);
+}
+.d-drop[data-over] {
+  border-color: #e8671f;
+  background: var(--pb-cream);
+}
+.d-drop label {
+  position: relative;
+  overflow: hidden;
+}
+.d-drop input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.d-drop label:focus-within {
+  box-shadow: var(--pb-focus);
+}
+.d-drop p {
+  flex: 1 1 200px;
+  margin: 0;
+  color: var(--pb-muted);
+}
+.d-rows {
+  margin: 0;
+}
+.d-rows > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--pb-line);
+}
+.d-rows > div:first-child {
+  border-top: 0;
+}
+.d-rows dd {
+  margin: 0;
+  font-weight: 600;
+}
+.d-rows .d-sum {
+  border-top-width: 2px;
+}
+.d-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.d-step button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--pb-line);
+  background: none;
+  color: inherit;
+  font: 600 1.25rem/1 var(--pb-font-body);
+  cursor: pointer;
+}
+.d-step output {
+  min-width: 4.5rem;
+  text-align: center;
+  font-weight: 600;
+}
+.d-how {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+.d-how li + li {
+  margin-top: 8px;
+}
+.d-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.d-group > legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-weight: 700;
 }

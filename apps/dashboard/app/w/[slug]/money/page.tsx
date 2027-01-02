@@ -13,8 +13,11 @@ import {
   useAction,
   useApi,
 } from "@/components/ui";
+import { ExpensesCard } from "@/components/Expenses";
 import { MoneyReceived } from "@/components/MoneyReceived";
+import { TaxDates, TaxFolderCard, TaxesCard } from "@/components/Taxes";
 import { api } from "@/lib/api";
+import type { Expenses, Taxes } from "@/lib/expenses";
 import type { InvoiceList, MoneyStatus } from "@/lib/money";
 
 const WHY_OFF = {
@@ -23,11 +26,51 @@ const WHY_OFF = {
   offboarded: "Payments were switched off when this workspace was closed",
 };
 
+/** Money out, planning for taxes, and the year's folder. */
+function BooksAndTaxes({ onChange }: { onChange: () => void }) {
+  const ws = useWs();
+  const business = ws.info.org.type !== "nonprofit";
+  const [year, setYear] = useState<number | null>(null);
+  const [period, setPeriod] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
+  const x = useApi<Expenses>(`/api/orgs/${ws.slug}/expenses${year ? `?year=${year}` : ""}`);
+  const t = useApi<Taxes>(
+    business ? `/api/orgs/${ws.slug}/taxes${period ? `?period=${period}` : ""}` : null,
+  );
+  const changed = () => {
+    setVersion((v) => v + 1);
+    if (business) void t.reload();
+    onChange();
+  };
+  return (
+    <div className="d-cols">
+      <div className="d-wide pb-stack">
+        <ExpensesCard x={x} changed={changed} />
+        {x.data && (
+          <TaxFolderCard
+            years={x.data.years}
+            year={x.data.year}
+            setYear={setYear}
+            version={version}
+          />
+        )}
+      </div>
+      {business && (
+        <div className="d-narrow pb-stack">
+          {x.data && <TaxesCard t={t} today={x.data.today} period={period} setPeriod={setPeriod} />}
+          {t.data && <TaxDates t={t.data} />}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** The organization's own payment account: where its customers' and donors' money goes. */
 function MoneyPage() {
   const ws = useWs();
   const r = useApi<MoneyStatus>(`/api/orgs/${ws.slug}/money`);
   const act = useAction();
+  const [received, setReceived] = useState(0);
   const [back, setBack] = useState<string | null>(null);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -60,9 +103,7 @@ function MoneyPage() {
     });
   return (
     <div className="pb-stack">
-      <PageHead title="Money">
-        What came in, what&apos;s still owed to you, and how you get paid.
-      </PageHead>
+      <PageHead title="Money">What came in, what you spent, and everything for tax time.</PageHead>
       {r.error && <Alert kind="error">{r.error.message}</Alert>}
       {back === "again" && (
         <Alert kind="info">The setup link expired. Pick up where you left off below.</Alert>
@@ -85,7 +126,12 @@ function MoneyPage() {
           />
         </div>
       )}
-      {ws.manage && (has("invoices") || has("donations")) && <MoneyReceived />}
+      {ws.manage && (has("invoices") || has("donations")) && (
+        <>
+          <MoneyReceived key={received} />
+          <BooksAndTaxes onChange={() => setReceived((n) => n + 1)} />
+        </>
+      )}
       {m && (
         <section className="pb-card pb-stack" aria-labelledby="acct-h">
           <h2 id="acct-h" style={{ margin: 0 }}>

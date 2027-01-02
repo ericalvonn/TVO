@@ -106,7 +106,12 @@ export function workspaceMenu(
       label: nonprofit ? "Reach supporters" : "Reach customers",
       links: [
         has("email_campaigns") &&
-          manage && { href: `${base}/campaigns`, label: "Email", icon: "send" },
+          manage && {
+            href: `${base}/campaigns`,
+            label: "Email",
+            icon: "send",
+            also: [`${base}/newsletters`],
+          },
         has("sms") && manage && { href: `${base}/texting`, label: "Texting", icon: "chat" },
         manage && { href: `${base}/automations`, label: "Automatic messages", icon: "repeat" },
       ],
@@ -185,6 +190,7 @@ export const STUDIO_MENU: NavGroup[] = [
     links: [
       { href: "/studio/work", label: "Work requests", icon: "box", tab: true },
       { href: "/studio/orders", label: "Orders", icon: "bill", tab: true },
+      { href: "/studio/newsletters", label: "Newsletters", icon: "send" },
       { href: "/studio/diagnostic", label: "Diagnostics", icon: "shield" },
     ],
   },
