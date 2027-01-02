@@ -174,7 +174,7 @@ function Contacts() {
       </PageHead>
       <form
         role="search"
-        className="pb-grid pb-card d-teal"
+        className="pb-grid pb-card"
         style={{ alignItems: "end" }}
         onSubmit={(e) => {
           e.preventDefault();

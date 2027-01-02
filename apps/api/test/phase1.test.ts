@@ -358,6 +358,13 @@ describe("the member portal", () => {
     expect(r.status).toBe(201);
     const home = await member.get(`/api/portal/${SLUG}/home`);
     expect(home.json.requests[0]).toMatchObject({ ref: r.json.reference, status: "Received" });
+    // The portal's menu shows what the plan includes.
+    expect(Object.keys(home.json.areas).sort()).toEqual([
+      "booking",
+      "donations",
+      "events",
+      "invoices",
+    ]);
   });
 });
 

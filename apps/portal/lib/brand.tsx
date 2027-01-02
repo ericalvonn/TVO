@@ -1,7 +1,10 @@
 "use client";
 
+import { portalColors } from "@pb/ui/portal-theme";
 import { LegalFooter } from "@/components/LegalFooter";
+import Link from "next/link";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { ThemeSwitch, useTheme } from "./theme-switch";
 
 export interface PublicOrg {
   slug: string;
@@ -15,11 +18,15 @@ export interface PublicOrg {
 /** Loads the organization's public profile and paints the page in its brand. */
 export function BrandedPage({
   slug,
+  bar,
   children,
 }: {
   slug: string;
+  /** Menu and sign-out, beside the organization's name. */
+  bar?: ReactNode;
   children: (org: PublicOrg) => ReactNode;
 }) {
+  const theme = useTheme();
   const [org, setOrg] = useState<PublicOrg | null | "missing">(null);
   useEffect(() => {
     fetch(`/api/public/orgs/${encodeURIComponent(slug)}`).then(
@@ -45,25 +52,19 @@ export function BrandedPage({
   const v = org.cssVars;
   const style = {
     ...v,
-    "--pb-ink": v["--brand-ink"],
-    "--pb-paper": v["--brand-paper"],
-    "--pb-surface": v["--brand-surface"],
-    "--pb-cream": v["--brand-surface"],
-    "--pb-accent": v["--brand-accent"],
-    "--pb-accent-text": v["--brand-accent-text"],
-    "--pb-link": v["--brand-link"],
+    ...portalColors(v, theme),
     "--pb-font-display": v["--brand-font-display"],
     "--pb-font-body": v["--brand-font-body"],
     background: "var(--pb-paper)",
     color: "var(--pb-ink)",
     fontFamily: "var(--pb-font-body)",
-    minHeight: "100vh",
+    colorScheme: theme,
   } as CSSProperties;
   const families = [...new Set([org.brand.fontDisplay, org.brand.fontBody])].filter((f) =>
     /^[A-Za-z0-9 ]{1,40}$/.test(f ?? ""),
   );
   return (
-    <div style={style}>
+    <div className="p-page" style={style}>
       {families.length > 0 && (
         // Brand fonts come from Google Fonts; the CSS variables fall back to system fonts.
         <link
@@ -77,21 +78,14 @@ export function BrandedPage({
       <a className="pb-skip" href="#main">
         Skip to main content
       </a>
-      <header className="pb-container" style={{ paddingTop: 24 }}>
-        {org.brand.logoUrl ? (
-          <img src={org.brand.logoUrl} alt={org.name} style={{ maxHeight: 48 }} />
-        ) : (
-          <p
-            style={{
-              fontFamily: "var(--pb-font-display)",
-              fontSize: "1.25rem",
-              fontWeight: 600,
-              margin: 0,
-            }}
-          >
-            {org.name}
-          </p>
-        )}
+      <header className="p-bar">
+        <div>
+          <Link className="p-brand" href={`/${slug}`}>
+            {org.brand.logoUrl ? <img src={org.brand.logoUrl} alt={org.name} /> : org.name}
+          </Link>
+          {bar}
+          <ThemeSwitch />
+        </div>
       </header>
       {children(org)}
       <LegalFooter orgName={org.name} orgPrivacyUrl={org.brand.privacyUrl} />

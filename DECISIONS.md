@@ -580,3 +580,14 @@ Step 3 of the redesign.
 - **Owners and managers publish. What staff change waits for one of them.** A photo can't be seen by anyone outside until it's published. Every change can be undone, and undoing leaves alone anything changed since.
 - **No preview,** at Erica's request: each website is custom, and the form says what each spot is.
 - **It's off for every client** until the studio connects their website. It isn't tied to a plan, because the price isn't decided.
+
+### 2027-01-02 — The design follows Erica's prototype, for clients and their customers
+
+Replaces the straight-edged look from step 1. The words on the pages didn't change.
+
+- **Dashboard:** white rounded cards on cream, one plain font, a white menu, and a bar across the top with the page's name, a contact search, the inbox and the light and dark switch. Orange leads, teal helps, black is for buttons. In the dark, the main button is orange.
+- **Nothing invented.** The prototype shows tools we don't have (tasks, projects, documents, an assistant). Their places hold what's real: decisions, the next best step, money and the week.
+- **Tablets get a strip of icons,** as in the prototype, plus an "Everything" button that opens the menu with its words. Icons alone would lose people.
+- **Customer portal:** a menu of what the organization offers, a welcome in the brand's color, and cards. On phones the menu is at the bottom.
+- **Dark portals are worked out from each brand** (`packages/ui/src/portal-theme.ts`): the brand's color is mixed in and moved until it's readable, so clients don't choose a second set of colors.
+- **Booking, events and giving stay light in a dark portal.** They are the same pieces that sit on a client's website, in that website's colors.

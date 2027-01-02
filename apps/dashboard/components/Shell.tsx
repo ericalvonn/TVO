@@ -20,7 +20,9 @@ import {
 
 const Brand = () => (
   <Link href="/" className="d-brand">
-    Proof<span>&amp;</span>Batter
+    <span>Proof</span>
+    <i>&amp;</i>
+    <span>Batter</span>
   </Link>
 );
 
@@ -46,7 +48,9 @@ export function Shell({
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
+  // The phone's button and the tablet's: whichever shows takes the focus back.
   const openRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLButtonElement>(null);
   const [counts, setCounts] = useState<NavCounts | null>(
     (current && lastCounts.get(current)) || null,
   );
@@ -60,7 +64,18 @@ export function Shell({
   const tabs = groups
     .flatMap((g) => g.links)
     .filter((l) => l.tab)
-    .slice(0, 4);
+    .slice(0, 3);
+  const links = groups.flatMap((g) => g.links);
+  const here = links.find((l) => isCurrent(l, pathname));
+  const contacts = org && links.find((l) => l.href.endsWith("/contacts"));
+  const inbox = org && links.find((l) => l.href.endsWith("/inbox"));
+  const who = me.user.name || me.user.email;
+  const initials = who
+    .split(/[\s@.]+/)
+    .slice(0, 2)
+    .map((w) => w.charAt(0).toUpperCase())
+    .join("");
+  const place = org ? org.org.name : "Studio";
   const manage = org ? canManage(org, me.user.isStudioAdmin) : false;
   const slug = org?.org.slug;
 
@@ -84,19 +99,21 @@ export function Shell({
     if (!open) return;
     closeRef.current?.focus();
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpen(false);
-        openRef.current?.focus();
-      }
+      if (e.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("keydown", key);
+      menuRef.current?.focus();
+      openRef.current?.focus();
+    };
   }, [open]);
 
   const item = (l: NavLink) => (
     <Link
       href={l.href}
       className="d-link"
+      title={l.label}
       aria-current={isCurrent(l, pathname) ? "page" : undefined}
       onClick={() => setOpen(false)}
     >
@@ -118,14 +135,16 @@ export function Shell({
             type="button"
             ref={closeRef}
             className="pb-button pb-button--quiet d-close"
-            onClick={() => {
-              setOpen(false);
-              openRef.current?.focus();
-            }}
+            onClick={() => setOpen(false)}
           >
             Close menu
           </button>
-          {(org || inStudio) && <p className="d-place">{org ? org.org.name : "Studio"}</p>}
+          {(org || inStudio) && (
+            <p className="d-place">
+              <span aria-hidden="true">{place.charAt(0).toUpperCase()}</span>
+              {place}
+            </p>
+          )}
           {(workspaces.length > 1 ||
             (me.user.isStudioAdmin && current && workspaces.length > 0)) && (
             <label className="d-switch">
@@ -165,7 +184,7 @@ export function Shell({
             ))}
           </nav>
           {org && manage && (
-            <Link className="d-upgrade" href={`/w/${org.org.slug}/orders`}>
+            <Link className="d-upgrade" title="Upgrade" href={`/w/${org.org.slug}/orders`}>
               <strong>
                 <Icon name="up" />
                 Upgrade
@@ -176,11 +195,11 @@ export function Shell({
             </Link>
           )}
           <div className="d-person">
-            <span aria-hidden="true">
-              {(me.user.name || me.user.email).charAt(0).toUpperCase()}
+            <span className="d-avatar" aria-hidden="true">
+              {initials}
             </span>
             <div>
-              <p>{me.user.name || me.user.email}</p>
+              <p>{who}</p>
               <button type="button" onClick={() => void signOut()}>
                 Sign out
               </button>
@@ -189,15 +208,65 @@ export function Shell({
         </div>
         <div className="d-main" inert={open}>
           <header className="d-topbar">
-            <Brand />
+            {groups.length > 0 && (
+              <button
+                type="button"
+                ref={menuRef}
+                className="pb-button pb-button--quiet d-menu"
+                aria-expanded={open}
+                aria-controls="menu"
+                onClick={() => setOpen(true)}
+              >
+                <Icon name="menu" />
+                Everything
+              </button>
+            )}
+            {org || inStudio ? (
+              <p className="d-crumb">
+                {here ? <span>{place} / </span> : place}
+                {here && <b>{here.label}</b>}
+              </p>
+            ) : (
+              <div className="d-crumb">
+                <Brand />
+              </div>
+            )}
+            {contacts && (
+              <form
+                className="d-search"
+                role="search"
+                aria-label={contacts.label}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const q = String(new FormData(e.currentTarget).get("q") ?? "").trim();
+                  router.push(`${contacts.href}${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+                }}
+              >
+                <Icon name="search" />
+                <input
+                  type="search"
+                  name="q"
+                  aria-label={`Search ${contacts.label.toLowerCase()}`}
+                  placeholder={`Search ${contacts.label.toLowerCase()}…`}
+                />
+              </form>
+            )}
+            {inbox && (
+              <Link
+                className="d-bell"
+                href={inbox.href}
+                aria-label={inbox.count ? `Inbox, ${inbox.count} unread` : "Inbox"}
+              >
+                <Icon name="bell" />
+                {inbox.count ? <i /> : null}
+              </Link>
+            )}
             <ThemeSwitch />
+            <span className="d-avatar" aria-hidden="true">
+              {initials}
+            </span>
           </header>
-          <main id="main">
-            <div className="d-tools">
-              <ThemeSwitch />
-            </div>
-            {children}
-          </main>
+          <main id="main">{children}</main>
           <LegalFooter />
           {(tabs.length > 0 || !current) && (
             <nav className="d-tabs" aria-label="Quick menu">

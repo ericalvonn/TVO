@@ -111,14 +111,14 @@ function MoneyPage() {
       {t && (
         <div className="d-stats">
           <Stat
-            tone="teal"
+            icon="bill"
             label="Waiting to be paid"
             value={formatMoney(t.openCents)}
             note={t.overdue ? `${t.overdue} past due` : "None past due"}
             href={`${ws.base}/invoices`}
           />
           <Stat
-            tone="black"
+            icon="chart"
             label="Paid this month"
             value={formatMoney(t.paidThisMonthCents)}
             note="From invoices"

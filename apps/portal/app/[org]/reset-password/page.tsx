@@ -27,9 +27,9 @@ export default function ResetPassword({ params }: { params: Promise<{ org: strin
     setBusy(false);
   }
   return (
-    <BrandedPage slug={slug}>
+    <BrandedPage slug={slug} bar={<span className="p-gap" />}>
       {() => (
-        <main id="main" className="pb-container" style={{ maxWidth: 440, paddingTop: 40 }}>
+        <main id="main" className="pb-card p-auth">
           <h1>Create a new password</h1>
           <form onSubmit={submit} className="pb-stack" noValidate>
             <p>Choose the password you&apos;ll use from now on.</p>

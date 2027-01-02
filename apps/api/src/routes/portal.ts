@@ -62,9 +62,18 @@ export function portalRoutes(app: FastifyInstance, s: Deps) {
         sql<{
           messaging: boolean;
           email: boolean;
-        }>`SELECT app.has_module(${org.id}::uuid, 'messaging') AS messaging,
+          booking: boolean;
+          events: boolean;
+          invoices: boolean;
+          donations: boolean;
+        }>`SELECT app.has_module(${org.id}::uuid, 'booking') AS booking,
+                  app.has_module(${org.id}::uuid, 'events') AS events,
+                  app.has_module(${org.id}::uuid, 'invoices') AS invoices,
+                  app.has_module(${org.id}::uuid, 'donations') AS donations,
+                  app.has_module(${org.id}::uuid, 'messaging') AS messaging,
                   app.has_module(${org.id}::uuid, 'email_campaigns') AS email`.execute(tx),
       ]);
+      const on = modules.rows[0]!;
       return {
         people: people.map((p) => ({ id: p.id, name: displayName(p), isMinor: p.is_minor })),
         requests: items.map((i) => ({
@@ -78,7 +87,14 @@ export function portalRoutes(app: FastifyInstance, s: Deps) {
           updatedAt: i.stage_changed_at,
         })),
         forms: forms.rows[0]?.f ?? [],
-        messaging: modules.rows[0]!.messaging || modules.rows[0]!.email,
+        messaging: on.messaging || on.email,
+        /** What this organization's plan includes, for the portal's menu. */
+        areas: {
+          booking: on.booking,
+          events: on.events,
+          invoices: on.invoices,
+          donations: on.donations,
+        },
       };
     }),
   );

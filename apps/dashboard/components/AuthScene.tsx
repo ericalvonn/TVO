@@ -22,7 +22,9 @@ export function AuthScene({ children }: { children: ReactNode }) {
       <div className="a-side">
         <main id="main" className="a-main">
           <p className="d-brand" style={{ margin: 0 }}>
-            Proof<span>&amp;</span>Batter
+            <span>Proof</span>
+            <i>&amp;</i>
+            <span>Batter</span>
           </p>
           {children}
         </main>

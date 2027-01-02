@@ -78,9 +78,9 @@ export default function SignIn({ params }: { params: Promise<{ org: string }> })
   );
 
   return (
-    <BrandedPage slug={slug}>
+    <BrandedPage slug={slug} bar={<span className="p-gap" />}>
       {(org) => (
-        <main id="main" className="pb-container" style={{ maxWidth: 440, paddingTop: 40 }}>
+        <main id="main" className="pb-card p-auth">
           {step === "sign-in" && (
             <>
               <h1>Sign in to your {org.name} portal</h1>
