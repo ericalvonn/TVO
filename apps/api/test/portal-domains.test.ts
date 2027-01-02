@@ -6,7 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { signInLink } from "../src/lib/portal-domains.js";
 import freshDatabase from "./global-setup.js";
-import { Browser, PORTAL, harness, signedIn, type Harness } from "./harness.js";
+import { Browser, PORTAL, harness, signedIn, type Harness, PASSWORD } from "./harness.js";
 
 let h: Harness;
 let avery: Browser, olivia: Browser;
@@ -41,16 +41,16 @@ afterAll(async () => {
 
 const host = async (x: string) =>
   (await avery.get(`/api/public/portal-host?host=${encodeURIComponent(x)}`)).json;
-/** Asks for a sign-in link from an address and returns the link emailed. */
+/** Asks for a new password at an address and returns the link emailed. */
 const linkFor = async (email: string, origin: string, slug = NS) => {
   h.email.clear();
   const b = new Browser(h, origin);
-  const r = await b.post("/api/auth/sign-in/magic-link", {
+  const r = await b.post("/api/auth/request-password-reset", {
     email,
-    callbackURL: `${origin}/${slug}`,
+    redirectTo: `${origin}/${slug}/reset-password`,
   });
   const text = h.email.lastTo(email)?.text ?? "";
-  return { b, status: r.status, link: /https?:\/\/\S*magic-link\/verify\S*/.exec(text)?.[0] };
+  return { b, status: r.status, link: /https?:\/\/\S*#token=\S*/.exec(text)?.[0] };
 };
 
 describe("setting up an address", () => {
@@ -119,27 +119,29 @@ describe("setting up an address", () => {
 describe("signing in on a client's address", () => {
   let maria: Browser;
 
-  it("a customer gets a link there, and it signs them in there", async () => {
-    const { b, link } = await linkFor(MARIA, OWN);
-    const u = new URL(link!);
-    expect(u.origin).toBe(OWN);
-    const r = await b.get(u.pathname + u.search);
-    expect(r.status).toBe(302);
-    expect(r.headers.location).toBe(`${OWN}/${NS}`);
-    expect((await b.get(`/api/portal/${NS}/home`)).status).toBe(200);
-    maria = b;
+  it("a customer signs in there, and a new-password link opens there", async () => {
+    const { link } = await linkFor(MARIA, OWN);
+    expect(link).toMatch(new RegExp(`^${OWN}/${NS}/reset-password#token=`));
+    maria = new Browser(h, OWN);
+    await maria.signIn(MARIA);
+    expect((await maria.get(`/api/portal/${NS}/home`)).status).toBe(200);
   });
 
-  it("everyone with more than that gets a link to our address instead", async () => {
+  it("everyone with more than that signs in at our address instead", async () => {
     for (const email of [
       "avery.admin@proofandbatter.example",
       "olivia.owner@northside.example.org",
       "cam.customer@crumbandcopper.example.com",
     ]) {
+      await new Browser(h).signIn(email);
+      const r = await new Browser(h, OWN).post("/api/auth/sign-in/email", {
+        email,
+        password: PASSWORD,
+      });
+      expect(r.status, email).toBe(401);
+      expect(r.json.elsewhere).toBe(`${PORTAL}/${NS}/sign-in`);
       const { link } = await linkFor(email, OWN);
-      const u = new URL(link!);
-      expect(u.origin, email).toBe(new URL(PORTAL).origin);
-      expect(u.searchParams.get("callbackURL"), email).toBe(`${PORTAL}/${NS}`);
+      expect(link, email).toMatch(new RegExp(`^${PORTAL}/${NS}/reset-password#token=`));
     }
   });
 
@@ -149,6 +151,8 @@ describe("signing in on a client's address", () => {
     );
     const other = await maria.post(`/api/portal/${CC}/messages`, { body: "Hello" });
     expect(other.json.error).toBe("cross_site_request");
+    // Creating a first password there is fine.
+    expect((await maria.post("/api/password", { password: PASSWORD })).status).toBe(409);
     expect((await maria.patch(`/api/me`, {})).json.error).toBe("cross_site_request");
     // Nor can a studio session be used from it.
     const borrowed = new Browser(h, OWN);

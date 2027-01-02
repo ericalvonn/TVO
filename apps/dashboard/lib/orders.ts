@@ -1,4 +1,4 @@
-import { ApiFailure } from "./api";
+import { upload } from "./upload";
 
 export interface Order {
   id: string;
@@ -65,27 +65,9 @@ export function orderStatus(
   }
 }
 
-const TYPES = ["image/png", "image/jpeg", "application/pdf"];
 /** Adds or replaces an order's artwork. */
-export async function sendArtwork(slug: string, orderId: string, file: File) {
-  if (file.size > 10 * 1024 * 1024)
-    throw new ApiFailure(413, "too_large", "Files can be up to 10 MB.");
-  const res = await fetch(
+export const sendArtwork = (slug: string, orderId: string, file: File) =>
+  upload(
     `/api/orgs/${slug}/orders/${orderId}/artwork?${new URLSearchParams({ name: file.name })}`,
-    {
-      method: "POST",
-      headers: {
-        "content-type": TYPES.includes(file.type) ? file.type : "application/octet-stream",
-      },
-      body: file,
-    },
+    file,
   );
-  if (!res.ok) {
-    const d = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
-    throw new ApiFailure(
-      res.status,
-      d?.error ?? "error",
-      d?.message ?? "We couldn't upload that file.",
-    );
-  }
-}

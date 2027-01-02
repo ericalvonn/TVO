@@ -18,7 +18,7 @@ const schema = z.object({
   APP_DATABASE_URL: z.string().url(),
   AUTH_DATABASE_URL: z.string().url(),
   AUTH_SECRET: z.string().min(32, "AUTH_SECRET must be at least 32 characters."),
-  /** Where people sign in to the workspace. Magic links default to this origin. */
+  /** Where people sign in to the workspace. Links in emails to them open here. */
   DASHBOARD_URL: z.string().url(),
   PORTAL_URL: z.string().url(),
   /** Extra origins allowed to use sign-in (client portal subdomains). */

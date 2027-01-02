@@ -4,7 +4,7 @@ import { use, useEffect, useState, type FormEvent } from "react";
 import { PasswordField, authCall } from "@/components/Password";
 import { BrandedPage } from "@/lib/brand";
 
-type Step = "sign-in" | "forgot" | "link-sent" | "reset-sent";
+type Step = "sign-in" | "forgot" | "sent";
 
 export default function SignIn({ params }: { params: Promise<{ org: string }> }) {
   const { org: slug } = use(params);
@@ -19,7 +19,6 @@ export default function SignIn({ params }: { params: Promise<{ org: string }> })
     if (new URLSearchParams(window.location.search).has("saved")) setSaved(true);
   }, []);
 
-  const home = () => `${window.location.origin}/${slug}`;
   const valid = /^\S+@\S+\.\S+$/.test(email.trim());
   const go = (s: Step) => {
     setError(null);
@@ -42,16 +41,13 @@ export default function SignIn({ params }: { params: Promise<{ org: string }> })
       window.location.assign(`/${slug}`),
     );
   };
-  // Absolute, so the link returns people to this portal rather than the dashboard.
-  const emailLink = () =>
-    valid
-      ? void send("sign-in/magic-link", { callbackURL: home() }, () => go("link-sent"))
-      : needEmail();
   const forgot = (e: FormEvent) => {
     e.preventDefault();
     if (!valid) return needEmail();
-    void send("request-password-reset", { redirectTo: `${home()}/reset-password` }, () =>
-      go("reset-sent"),
+    void send(
+      "request-password-reset",
+      { redirectTo: `${window.location.origin}/${slug}/reset-password` },
+      () => go("sent"),
     );
   };
   const problem = error && (
@@ -120,11 +116,8 @@ export default function SignIn({ params }: { params: Promise<{ org: string }> })
                 </button>
               </form>
               <p className="pb-muted" style={{ marginTop: 20 }}>
-                First time here? Use the temporary password from your invitation email. Or{" "}
-                <button type="button" className="pb-textbutton" disabled={busy} onClick={emailLink}>
-                  email me a link instead
-                </button>
-                . Accounts are set up by {org.name}.
+                Accounts are set up by {org.name}. First time here? Use the temporary password from
+                your invitation email.
               </p>
             </>
           )}
@@ -142,13 +135,12 @@ export default function SignIn({ params }: { params: Promise<{ org: string }> })
               {back}
             </>
           )}
-          {(step === "link-sent" || step === "reset-sent") && (
+          {step === "sent" && (
             <>
               <h1>Check your email</h1>
               <div className="pb-alert pb-alert--success" role="status">
-                If {email} is on file with {org.name}, a link{" "}
-                {step === "link-sent" ? "to sign in" : "to create a new password"} is on its way. It
-                works once and expires in {step === "link-sent" ? "15 minutes" : "an hour"}.
+                If {email} is on file with {org.name}, a link to create a new password is on its
+                way. It works once and expires in an hour.
               </div>
               {back}
             </>

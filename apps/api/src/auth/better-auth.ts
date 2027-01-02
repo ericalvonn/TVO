@@ -1,11 +1,10 @@
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
-import { magicLink } from "better-auth/plugins/magic-link";
 import type pg from "pg";
 import type { EmailProvider } from "@pb/providers";
 import { trustedOrigins, type Config } from "../config.js";
 import { signInLink, type PortalDomains } from "../lib/portal-domains.js";
-import { magicLinkEmail, resetPasswordEmail } from "./emails.js";
+import { resetPasswordEmail } from "./emails.js";
 import { MAX_PASSWORD, MIN_PASSWORD, passwordProblem, type PasswordService } from "./passwords.js";
 
 export interface AuthDeps {
@@ -16,18 +15,18 @@ export interface AuthDeps {
   domains: PortalDomains;
   passwords: PasswordService;
   /** Sign-in request limits; tests lower them to prove they work. */
-  rateLimit?: { window: number; max: number; magicLinkMax: number };
+  rateLimit?: { window: number; max: number; tries: number };
 }
 
 /**
- * Better Auth handles passwords, magic links, sessions and sign-in rate limits.
+ * Better Auth handles passwords, sessions and sign-in rate limits.
  * Sign-up is off: people get accounts only by invitation, with a temporary
  * password (see passwords.ts). Two-factor step-up is ours (see two-factor.ts)
  * because Better Auth's plugin only challenges password sign-ins.
  */
 export function createAuth({ config, authPool, email, domains, passwords, rateLimit }: AuthDeps) {
   const origins = trustedOrigins(config);
-  const limits = rateLimit ?? { window: 60, max: 100, magicLinkMax: 5 };
+  const limits = rateLimit ?? { window: 60, max: 100, tries: 10 };
 
   const ownAllowed = async (slug: string | null, to: string) =>
     !!slug &&
@@ -170,10 +169,9 @@ export function createAuth({ config, authPool, email, domains, passwords, rateLi
       window: limits.window,
       max: limits.max,
       customRules: {
-        "/sign-in/magic-link": { window: 60, max: limits.magicLinkMax },
-        "/request-password-reset": { window: 60, max: limits.magicLinkMax },
-        "/sign-in/email": { window: 60, max: limits.magicLinkMax * 2 },
-        "/reset-password": { window: 60, max: limits.magicLinkMax * 2 },
+        "/request-password-reset": { window: 60, max: Math.ceil(limits.tries / 2) },
+        "/sign-in/email": { window: 60, max: limits.tries },
+        "/reset-password": { window: 60, max: limits.tries },
       },
     },
     advanced: {
@@ -186,25 +184,6 @@ export function createAuth({ config, authPool, email, domains, passwords, rateLi
       database: { generateId: "uuid" },
       ipAddress: { ipAddressHeaders: config.TRUST_PROXY ? ["x-forwarded-for"] : [] },
     },
-    plugins: [
-      magicLink({
-        disableSignUp: true,
-        expiresIn: 15 * 60,
-        storeToken: "hashed",
-        async sendMagicLink({ email: to, url }, ctx) {
-          // Send only to active accounts. The response is the same either
-          // way, so the form never reveals who has an account.
-          const who = await active(to);
-          if (!who) return;
-          // Send people back to the app they asked from (dashboard or portal).
-          const link = await moved(url, ctx?.request?.headers.get("origin") ?? null, to);
-          await email.send({
-            ...magicLinkEmail({ to, name: who.name, url: link }),
-            from: config.EMAIL_FROM,
-          });
-        },
-      }),
-    ],
     databaseHooks: {
       session: {
         create: {

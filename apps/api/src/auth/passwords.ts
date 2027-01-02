@@ -29,7 +29,6 @@ export function passwordProblem(password: string, email = ""): string | null {
 }
 
 // A temporary password or a reset link only ever arrives in their inbox, so the address is theirs.
-// Without this, Better Auth drops an unproven account's password on its first emailed sign-in link.
 const PROVEN = "UPDATE users SET email_verified = true, updated_at = now() WHERE id = $1";
 
 /** Temporary passwords, first passwords, and the limit on guesses. */
@@ -77,6 +76,8 @@ export class PasswordService {
   async settled(userId: string) {
     await this.pool.query("DELETE FROM auth.temp_passwords WHERE user_id = $1", [userId]);
     await this.pool.query(PROVEN, [userId]);
+    // Too many wrong guesses never keep out someone who can open their own email.
+    await this.signedIn(userId);
   }
 
   /** Before each try: counts it, and takes back a temporary password that has run out. */

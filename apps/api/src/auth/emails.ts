@@ -1,24 +1,5 @@
 /** Plain-language emails. Outcomes, not mechanics. */
 
-export function magicLinkEmail({ to, name, url }: { to: string; name: string; url: string }) {
-  const hello = name ? `Hi ${name.split(" ")[0]},` : "Hi,";
-  const text = [
-    hello,
-    "",
-    "Here is your sign-in link:",
-    url,
-    "",
-    "It works once and expires in 15 minutes. If you didn't ask for it, you can ignore this email.",
-  ].join("\n");
-  return {
-    to,
-    subject: "Your sign-in link",
-    text,
-    html: `<p>${escapeHtml(hello)}</p><p><a href="${escapeHtml(url)}">Sign me in</a></p><p>It works once and expires in 15 minutes. If you didn't ask for it, you can ignore this email.</p>`,
-    tags: { kind: "magic_link" },
-  };
-}
-
 export function resetPasswordEmail({ to, name, url }: { to: string; name: string; url: string }) {
   const hello = name ? `Hi ${name.split(" ")[0]},` : "Hi,";
   const end =

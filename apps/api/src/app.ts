@@ -135,7 +135,10 @@ export function buildApp(deps: AppDeps): App {
       if (!origin) throw new ApiError(403, "cross_site_request");
       // A client's own portal address may act only on that client's portal.
       const own = domains.slugOf(origin);
-      if (!allowedOrigins.has(origin) && !(own && path.startsWith(`/api/portal/${own}/`)))
+      if (
+        !allowedOrigins.has(origin) &&
+        !(own && (path.startsWith(`/api/portal/${own}/`) || path === "/api/password"))
+      )
         throw new ApiError(403, "cross_site_request");
     }
   });
@@ -252,6 +255,14 @@ export function buildApp(deps: AppDeps): App {
       if (cookies.length) reply.header("set-cookie", cookies);
       // The session travels in its cookie only, never where a page's scripts could read it.
       if (url.pathname === "/api/auth/sign-in/email" && res.ok) return reply.send({ ok: true });
+      // On a client's own address, people who also belong elsewhere sign in on ours. Said to
+      // everyone it refuses, so it gives nothing away.
+      const own = domains.slugOf(req.headers.origin ?? "");
+      if (url.pathname === "/api/auth/sign-in/email" && res.status === 401 && own)
+        return reply.send({
+          code: "INVALID_EMAIL_OR_PASSWORD",
+          elsewhere: `${config.PORTAL_URL.replace(/\/$/, "")}/${own}/sign-in`,
+        });
       return reply.send(res.body ? Buffer.from(await res.arrayBuffer()) : null);
     },
   });

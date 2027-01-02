@@ -56,7 +56,7 @@ export async function authCall(path: string, body: object): Promise<string | nul
   if (r?.ok) return null;
   const d = (await r?.json().catch(() => null)) as { code?: string; message?: string } | null;
   if (d?.code === "TOO_MANY_TRIES")
-    return "Too many tries. Wait 15 minutes, or have us email you a link instead.";
+    return "Too many tries. Wait 15 minutes, or choose “Forgot password?” to create a new one.";
   if (r?.status === 429) return "Too many tries. Please wait a minute.";
   if (d?.code === "WEAK_PASSWORD" && d.message) return d.message;
   if (d?.code === "INVALID_TOKEN")

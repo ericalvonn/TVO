@@ -122,11 +122,10 @@ describe("accounts and their passwords", () => {
       );
     expect((await enter(new Browser(h), "quinn@example.org", temp!)).status).toBe(429);
     const b = new Browser(h);
-    await b.signIn("quinn@example.org");
-    // The link lets them in, but they still have to create a password, which then stays theirs.
-    expect((await b.get("/api/me")).json.mustCreatePassword).toBe(true);
-    expect((await b.post("/api/password", { password: OWN })).status).toBe(200);
-    await new Browser(h).signIn("quinn@example.org");
+    h.email.clear();
+    await b.post("/api/auth/request-password-reset", { email: "quinn@example.org" });
+    const token = h.email.lastTo("quinn@example.org")!.text.split("token=")[1]!.split("\n")[0]!;
+    await b.post("/api/auth/reset-password", { newPassword: OWN, token });
     expect((await enter(new Browser(h), "quinn@example.org", OWN)).status).toBe(200);
   });
 
@@ -155,7 +154,13 @@ describe("accounts and their passwords", () => {
 
   it("gives nobody a way to make an account", async () => {
     const b = new Browser(h);
-    for (const p of ["sign-up/email", "change-password", "set-password", "verify-password"])
+    for (const p of [
+      "sign-up/email",
+      "sign-in/magic-link",
+      "change-password",
+      "set-password",
+      "verify-password",
+    ])
       expect(
         (
           await b.post(`/api/auth/${p}`, {
@@ -168,7 +173,6 @@ describe("accounts and their passwords", () => {
         ).status,
         p,
       ).toBeGreaterThanOrEqual(400);
-    await b.post("/api/auth/sign-in/magic-link", { email: "walk-in@example.org" });
     const found = await h.admin.query("SELECT 1 FROM users WHERE email = 'walk-in@example.org'");
     expect(found.rows).toHaveLength(0);
   });

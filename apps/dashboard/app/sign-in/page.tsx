@@ -5,7 +5,7 @@ import { AuthScene } from "@/components/AuthScene";
 import { PasswordField, authCall } from "@/components/Password";
 import { Alert, Checkbox, Field } from "@/components/ui";
 
-type Step = "sign-in" | "forgot" | "link-sent" | "reset-sent";
+type Step = "sign-in" | "forgot" | "sent";
 
 export default function SignIn() {
   const [step, setStep] = useState<Step>("sign-in");
@@ -42,19 +42,13 @@ export default function SignIn() {
       window.location.assign("/"),
     );
   };
-  const emailLink = () =>
-    valid
-      ? void send("sign-in/magic-link", { email: email.trim(), callbackURL: "/" }, () =>
-          go("link-sent"),
-        )
-      : needEmail();
   const forgot = (e: FormEvent) => {
     e.preventDefault();
     if (!valid) return needEmail();
     void send(
       "request-password-reset",
       { email: email.trim(), redirectTo: `${window.location.origin}/reset-password` },
-      () => go("reset-sent"),
+      () => go("sent"),
     );
   };
   const address = (
@@ -107,11 +101,8 @@ export default function SignIn() {
             </button>
           </form>
           <p className="a-note">
-            First time here? Use the temporary password from your invitation email. Or{" "}
-            <button type="button" className="a-text" disabled={busy} onClick={emailLink}>
-              email me a link instead
-            </button>
-            .
+            Accounts are by invitation. First time here? Use the temporary password from your
+            invitation email.
           </p>
         </>
       )}
@@ -131,15 +122,14 @@ export default function SignIn() {
           <p className="a-note">{back}</p>
         </>
       )}
-      {(step === "link-sent" || step === "reset-sent") && (
+      {step === "sent" && (
         <>
           <h1>
             Check your email<i>.</i>
           </h1>
           <Alert kind="success">
-            If {email} has an account, a link{" "}
-            {step === "link-sent" ? "to sign in" : "to create a new password"} is on its way. It
-            works once and expires in {step === "link-sent" ? "15 minutes" : "an hour"}.
+            If {email} has an account, a link to create a new password is on its way. It works once
+            and expires in an hour.
           </Alert>
           <p className="a-note">{back}</p>
         </>
