@@ -91,6 +91,11 @@ const B_READS: Record<string, string> = {
   org_domains: "SELECT * FROM org_domains WHERE org_id = $1",
   studio_orders: "SELECT * FROM studio_orders WHERE org_id = $1",
   calendar_entries: "SELECT * FROM calendar_entries WHERE org_id = $1",
+  newsletters: "SELECT * FROM newsletters WHERE org_id = $1",
+  newsletter_files: "SELECT * FROM newsletter_files WHERE org_id = $1",
+  money_entries: "SELECT * FROM money_entries WHERE org_id = $1",
+  tax_settings: "SELECT * FROM tax_settings WHERE org_id = $1",
+  tax_entries: "SELECT * FROM tax_entries WHERE org_id = $1",
   "B's money received": "SELECT * FROM app.money_received($1, 'month')",
   "B's next plan": "SELECT app.next_plan($1) AS p WHERE app.next_plan($1) IS NOT NULL",
   organization_products: "SELECT * FROM organization_products WHERE org_id = $1",
@@ -288,6 +293,14 @@ const B_WRITES: Record<string, string> = {
     "SELECT app.price_order(o.id, 100, '') FROM studio_orders o WHERE o.org_id = $1",
   "approve B's order":
     "SELECT app.answer_order(o.id, true, 100, '') FROM studio_orders o WHERE o.org_id = $1",
+  "start B's newsletter": "INSERT INTO newsletters (org_id, issue) VALUES ($1, 'x') RETURNING id",
+  "upload B's newsletter":
+    "SELECT app.save_newsletter_design($1, NULL, 'x', 'x', '', '<p>x</p>', 'x', '[]', '[]')",
+  "add B's expense":
+    "INSERT INTO money_entries (org_id, kind, what, amount_cents, on_date) VALUES ($1, 'expense', 'x', 100, '2027-01-04') RETURNING id",
+  "set B's tax rates": "INSERT INTO tax_settings (org_id) VALUES ($1) RETURNING org_id",
+  "add B's tax payment":
+    "INSERT INTO tax_entries (org_id, kind, period, amount_cents, on_date) VALUES ($1, 'paid', '2027-1', 100, '2027-01-04') RETURNING id",
   "add to B's calendar":
     "INSERT INTO calendar_entries (org_id, kind, title, on_date) VALUES ($1, 'other', 'x', '2027-01-04') RETURNING id",
   "insert an order for B":
@@ -410,6 +423,11 @@ describe("no identity or no organization means no rows", () => {
     "org_domains",
     "studio_orders",
     "calendar_entries",
+    "newsletters",
+    "newsletter_files",
+    "money_entries",
+    "tax_settings",
+    "tax_entries",
   ];
   for (const table of ALL) {
     it(`anonymous sees nothing in ${table}`, async () => {

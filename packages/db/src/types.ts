@@ -439,6 +439,81 @@ export interface AvailabilityRulesTable {
   created_at: Timestamp;
 }
 
+export interface NewslettersTable {
+  id: G<string>;
+  org_id: string;
+  issue: string;
+  brief: ColumnType<Record<string, unknown>, string, string>;
+  status: ReadOnly<"writing" | "requested" | "ready">;
+  sent_in_by: ReadOnly<string | null>;
+  sent_in_at: ReadOnly<Date | null>;
+  subject: ReadOnly<string>;
+  preheader: ReadOnly<string>;
+  html: ReadOnly<string | null>;
+  plain: ReadOnly<string>;
+  checks: ReadOnly<unknown[]>;
+  uploaded_by: ReadOnly<string | null>;
+  uploaded_at: ReadOnly<Date | null>;
+  delivered_at: ReadOnly<Date | null>;
+  created_by: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface NewsletterFilesTable {
+  id: G<string>;
+  org_id: string;
+  newsletter_id: string;
+  role: "brief" | "picture";
+  name: string;
+  content_type: string;
+  bytes: number;
+  storage_key: string;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+
+export interface MoneyEntriesTable {
+  id: G<string>;
+  org_id: string;
+  kind: "expense" | "income";
+  status: G<"draft" | "saved">;
+  what: G<string>;
+  amount_cents: number | null;
+  on_date: ColumnType<string | null, string | null | undefined, string | null>;
+  category: G<string>;
+  note: G<string>;
+  receipt_key: string | null;
+  receipt_name: string | null;
+  receipt_type: string | null;
+  reading: G<"off" | "waiting" | "read" | "failed">;
+  created_by: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface TaxSettingsTable {
+  org_id: string;
+  federal_rate: ColumnType<string, number | undefined, number>;
+  state_rate: ColumnType<string, number | undefined, number>;
+  sales_rate: ColumnType<string, number | undefined, number>;
+  taxable_share: G<number>;
+  updated_at: Timestamp;
+}
+
+export interface TaxEntriesTable {
+  id: G<string>;
+  org_id: string;
+  kind: "set_aside" | "paid";
+  tax: G<"federal" | "state" | "sales">;
+  period: string;
+  amount_cents: number;
+  on_date: ColumnType<string, string, string>;
+  note: G<string>;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+
 export interface CalendarEntriesTable {
   id: G<string>;
   org_id: string;
@@ -652,6 +727,7 @@ export interface TemplatesTable {
 }
 
 export interface CampaignsTable {
+  newsletter_id: ReadOnly<string | null>;
   id: G<string>;
   org_id: string;
   name: string;
@@ -1550,6 +1626,11 @@ export interface Database {
   availability_rules: AvailabilityRulesTable;
   blackout_dates: BlackoutDatesTable;
   calendar_entries: CalendarEntriesTable;
+  newsletters: NewslettersTable;
+  newsletter_files: NewsletterFilesTable;
+  money_entries: MoneyEntriesTable;
+  tax_settings: TaxSettingsTable;
+  tax_entries: TaxEntriesTable;
   calendar_connections: CalendarConnectionsTable;
   calendar_busy_blocks: CalendarBusyBlocksTable;
   appointments: AppointmentsTable;

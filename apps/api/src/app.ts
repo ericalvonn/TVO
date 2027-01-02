@@ -3,6 +3,7 @@ import type pg from "pg";
 import { createDb, sql, withContext, type Db } from "@pb/db";
 import type { Providers } from "@pb/providers";
 import { createAuth, type Auth, type AuthDeps } from "./auth/better-auth.js";
+import { PasswordService } from "./auth/passwords.js";
 import { TwoFactorService } from "./auth/two-factor.js";
 import { trustedOrigins, type Config } from "./config.js";
 import { Encryptor } from "./lib/crypto.js";
@@ -19,6 +20,8 @@ import { meRoutes } from "./routes/me.js";
 import { orgRoutes } from "./routes/orgs.js";
 import { publicRoutes } from "./routes/public.js";
 import { calendarRoutes } from "./routes/calendar.js";
+import { newsletterRoutes } from "./routes/newsletters.js";
+import { expenseRoutes } from "./routes/expenses.js";
 import { orderRoutes } from "./routes/orders.js";
 import { portalDomainRoutes } from "./routes/portal-domains.js";
 import { studioRoutes } from "./routes/studio.js";
@@ -150,7 +153,9 @@ export function buildApp(deps: AppDeps): App {
           .map((p) => ({ path: p.replace(/^answers\./, ""), message: FORBIDDEN_NUMBER_MESSAGE })),
       });
   });
+  const passwords = new PasswordService(deps.authPool);
   const auth = createAuth({
+    passwords,
     domains,
     config,
     authPool: deps.authPool,
@@ -171,6 +176,8 @@ export function buildApp(deps: AppDeps): App {
     config,
     roadmap: deps.providers.roadmap,
     responses: deps.providers.responses,
+    storage: deps.providers.storage,
+    receipts: deps.providers.receipts,
     log: (msg, extra) => server.log.warn(extra ?? {}, msg),
     report: deps.report,
   });
@@ -181,6 +188,7 @@ export function buildApp(deps: AppDeps): App {
     checkDomain: (d: Parameters<typeof checkDomain>[2]) => checkDomain(db, lookup, d),
     auth,
     twoFactor,
+    passwords,
     email: deps.providers.email,
     payments: deps.providers.payments,
     sms: deps.providers.sms,
@@ -190,6 +198,7 @@ export function buildApp(deps: AppDeps): App {
     calendars: deps.providers.calendars,
     roadmap: deps.providers.roadmap,
     responses: deps.providers.responses,
+    receipts: deps.providers.receipts,
     // Run the worker shortly after a change queues work, without waiting for its next tick.
     kickJobs: deps.kickJobs
       ? deps.kickJobs
@@ -214,7 +223,8 @@ export function buildApp(deps: AppDeps): App {
   });
 
   server.addHook("onSend", async (_req, reply) => {
-    reply.header("cache-control", "no-store");
+    // Nothing is kept in between, except a picture that says it may be.
+    if (!reply.hasHeader("cache-control")) reply.header("cache-control", "no-store");
     reply.header("x-content-type-options", "nosniff");
     reply.header("referrer-policy", "same-origin");
     if (config.NODE_ENV === "production")
@@ -240,6 +250,8 @@ export function buildApp(deps: AppDeps): App {
       });
       const cookies = res.headers.getSetCookie();
       if (cookies.length) reply.header("set-cookie", cookies);
+      // The session travels in its cookie only, never where a page's scripts could read it.
+      if (url.pathname === "/api/auth/sign-in/email" && res.ok) return reply.send({ ok: true });
       return reply.send(res.body ? Buffer.from(await res.arrayBuffer()) : null);
     },
   });
@@ -264,6 +276,8 @@ export function buildApp(deps: AppDeps): App {
   moneyRoutes(server, services);
   orderRoutes(server, services);
   calendarRoutes(server, services);
+  newsletterRoutes(server, services);
+  expenseRoutes(server, services);
   textingRoutes(server, services);
   const startedAt = Date.now();
   systemRoutes(server, { ...services, expectWorker: !!deps.runWorker, startedAt });

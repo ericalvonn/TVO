@@ -50,6 +50,8 @@ const schema = z.object({
   TERMS_URL: z.string().url().optional(),
   /** Most roadmap drafts a day; past it the studio drafts by hand. Caps the AI bill. */
   ROADMAP_DAILY_LIMIT: z.coerce.number().int().min(0).max(10_000).default(50),
+  /** Most receipts read automatically for one organization in a day; past it, people type them in. */
+  RECEIPT_DAILY_LIMIT: z.coerce.number().int().min(0).max(10_000).default(100),
   /** Trust X-Forwarded-For from Railway's proxy. */
   TRUST_PROXY: z
     .string()

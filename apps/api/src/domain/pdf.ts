@@ -286,3 +286,102 @@ export async function answersPdf(p: {
   });
   return finish(doc, `${p.org.name} · ${p.title}`);
 }
+
+const dollars = (cents: number) =>
+  (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+
+/** A paid invoice, for the tax folder. */
+export async function invoicePdf(p: {
+  org: PdfOrg;
+  number: string;
+  title: string;
+  to: string;
+  issuedOn: string | null;
+  paidOn: string | null;
+  lines: { description: string; quantity: number; unitCents: number; amountCents: number }[];
+  subtotalCents: number;
+  discountCents: number;
+  totalCents: number;
+  paidCents: number;
+  returnedCents: number;
+}): Promise<Buffer> {
+  const doc = newDoc(`${p.number} from ${p.org.name}`, p.org);
+  header(doc, p.org, "Invoice", p.title ? `${p.number}: ${p.title}` : p.number, [
+    `For ${p.to}`,
+    ...(p.issuedOn ? [`Sent ${longDate(p.issuedOn)}`] : []),
+    ...(p.paidOn ? [`Paid ${longDate(p.paidOn)}`] : []),
+  ]);
+  const left = doc.page.margins.left;
+  const width = doc.page.width - left * 2;
+  const row = (a: string, b: string, bold = false) => {
+    doc.font(bold ? "bold" : "body").fontSize(10.5);
+    const h = doc.heightOfString(a, { width: width - 120 });
+    room(doc, h + 8);
+    const y = doc.y;
+    doc.fillColor(INK).text(a, left, y, { width: width - 120 });
+    doc.text(b, left + width - 110, y, { width: 110, align: "right" });
+    doc.y = y + h + 8;
+    doc.x = left;
+  };
+  for (const l of p.lines)
+    row(
+      l.quantity === 1
+        ? l.description
+        : `${l.description} (${l.quantity} at ${dollars(l.unitCents)})`,
+      dollars(l.amountCents),
+    );
+  rule(doc);
+  if (p.discountCents) {
+    row("Subtotal", dollars(p.subtotalCents));
+    row("Discount", `-${dollars(p.discountCents)}`);
+  }
+  row("Total", dollars(p.totalCents), true);
+  row("Paid", dollars(p.paidCents));
+  if (p.returnedCents) row("Given back", `-${dollars(p.returnedCents)}`);
+  return finish(doc, p.org.name);
+}
+
+/** A donor's gifts for the year, for the organization to check and send. */
+export async function donorLetterPdf(p: {
+  org: PdfOrg;
+  year: number;
+  donor: string;
+  gifts: { on: string; cents: number; receipt: string; fund: string }[];
+  totalCents: number;
+  /** The organization's own wording, such as its EIN. */
+  note: string;
+  today: string;
+}): Promise<Buffer> {
+  const doc = newDoc(`${p.year} gifts from ${p.donor}`, p.org);
+  header(doc, p.org, `${p.year} gifts`, `Thank you, ${p.donor}`, [longDate(p.today)]);
+  const body = (t: string) => {
+    doc.font("body").fontSize(11).fillColor(INK).text(t, { lineGap: 3 });
+    doc.moveDown(0.8);
+  };
+  body(
+    `In ${p.year} you gave ${dollars(p.totalCents)} to ${p.org.name}. Here is every gift we received from you.`,
+  );
+  for (const g of p.gifts) {
+    room(doc, 20);
+    doc
+      .font("body")
+      .fontSize(10.5)
+      .fillColor(INK)
+      .text(
+        [
+          longDate(g.on),
+          dollars(g.cents),
+          ...(g.fund ? [g.fund] : []),
+          ...(g.receipt ? [`receipt ${g.receipt}`] : []),
+        ].join("  ·  "),
+      );
+    doc.moveDown(0.3);
+  }
+  doc.moveDown(0.8);
+  rule(doc);
+  body("No goods or services were provided in exchange for these gifts.");
+  if (p.note) body(p.note);
+  body("Please keep this letter for your tax records.");
+  body(p.org.name);
+  return finish(doc, `${p.org.name}, ${p.year} gifts`);
+}

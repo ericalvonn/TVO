@@ -3,6 +3,7 @@ import { z } from "zod";
 import { sql, withContext, type Audience, type EmailBlock, type Tx } from "@pb/db";
 import { parseResendEvent, verifyResendWebhook, type EmailEvent } from "@pb/providers";
 import { inOrgContext, requestMeta, requireVerified } from "../context.js";
+import { renderNewsletter } from "../domain/newsletter.js";
 import {
   bareAddress,
   blocksSchema,
@@ -73,6 +74,7 @@ type CampaignRow = {
   submitted_at: Date | null;
   approved_at: Date | null;
   review_note: string | null;
+  newsletter_id: string | null;
   send_at: Date | null;
   started_at: Date | null;
   finished_at: Date | null;
@@ -97,6 +99,8 @@ const campaignJson = (c: CampaignRow) => ({
   approvedAt: c.approved_at,
   approvedBy: c.approved_by_name ?? null,
   reviewNote: c.review_note,
+  /** Designed by the studio: its words live in the design, not in blocks. */
+  newsletter: c.newsletter_id !== null,
   sendAt: c.send_at,
   startedAt: c.started_at,
   finishedAt: c.finished_at,
@@ -187,6 +191,19 @@ export function stripQuoted(text: string): string {
     out.push(line);
   }
   return out.join("\n").trim() || text.trim();
+}
+
+/** A newsletter's design, once the studio has delivered it. Null for an ordinary group email. */
+async function newsletterDesign(tx: Tx, c: CampaignRow) {
+  if (!c.newsletter_id) return null;
+  const n = await tx
+    .selectFrom("newsletters")
+    .select(["html", "plain", "delivered_at"])
+    .where("id", "=", c.newsletter_id)
+    .executeTakeFirst();
+  // A design the studio is still changing isn't theirs to read yet.
+  if (!n?.html || !n.delivered_at) throw new ApiError(409, "newsletter_not_ready");
+  return { html: n.html, plain: n.plain };
 }
 
 export function communicationRoutes(app: FastifyInstance, s: Deps) {
@@ -512,16 +529,22 @@ export function communicationRoutes(app: FastifyInstance, s: Deps) {
           if (!ct) throw new ApiError(404, "not_found");
           vars = ct;
         }
-        const out = renderEmail({
+        const common = {
           subject: c.subject,
           preheader: c.preheader,
-          blocks: c.blocks,
           vars,
           orgName: w.org.name,
           mailingAddress: settings.mailing_address || "Your mailing address goes here",
           unsubscribeUrl: `${s.domains.base(w.org.slug)}/${w.org.slug}/unsubscribe`,
-          reason: `You're getting this because you joined the ${w.org.name} email list.`,
-        });
+        };
+        const design = await newsletterDesign(w.tx, c);
+        const out = design
+          ? renderNewsletter({ ...common, ...design })
+          : renderEmail({
+              ...common,
+              blocks: c.blocks,
+              reason: `You're getting this because you joined the ${w.org.name} email list.`,
+            });
         return {
           ...out,
           from: fromFor(s.config.EMAIL_FROM, settings.from_name || w.org.name),
@@ -538,18 +561,29 @@ export function communicationRoutes(app: FastifyInstance, s: Deps) {
       const msg = await campaigns(req, req.params.slug, async (w) => {
         await throttle(w.tx, s, requestMeta(req).ip, `campaign-test:${w.id.userId}`, 10);
         const c = await loadCampaign(w, req.params.id);
-        if (!c.subject || !c.blocks.length) throw new ApiError(422, "missing_required:content");
+        const design = await newsletterDesign(w.tx, c);
+        if (!c.subject || (!design && !c.blocks.length))
+          throw new ApiError(422, "missing_required:content");
         const settings = await emailSettings(w.tx, w.org.id);
-        const out = renderEmail({
+        const common = {
           subject: c.subject,
           preheader: c.preheader,
-          blocks: c.blocks,
           vars: { first_name: w.id.name.split(" ")[0] ?? "" },
           orgName: w.org.name,
-          mailingAddress: settings.mailing_address,
           unsubscribeUrl: `${s.domains.base(w.org.slug)}/${w.org.slug}/unsubscribe`,
-          reason: "This is a test. Unsubscribe links in tests do nothing.",
-        });
+        };
+        const out = design
+          ? renderNewsletter({
+              ...common,
+              ...design,
+              mailingAddress: settings.mailing_address ?? "",
+            })
+          : renderEmail({
+              ...common,
+              blocks: c.blocks,
+              mailingAddress: settings.mailing_address,
+              reason: "This is a test. Unsubscribe links in tests do nothing.",
+            });
         return {
           to: w.id.email,
           from: fromFor(s.config.EMAIL_FROM, settings.from_name || w.org.name),
@@ -604,6 +638,8 @@ export function communicationRoutes(app: FastifyInstance, s: Deps) {
         .parse(req.body ?? {});
       return campaigns(req, req.params.slug, async (w) => {
         const c = await loadCampaign(w, req.params.id);
+        // The studio changes it by hand, so they need to know what.
+        if (c.newsletter_id && note.length < 3) throw new ApiError(422, "say_what");
         await sql`SELECT app.return_campaign(${c.id}::uuid, ${note})`.execute(w.tx);
         return { campaign: campaignJson(await loadCampaign(w, c.id)) };
       });

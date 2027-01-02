@@ -79,7 +79,7 @@ export function totp(secret: string) {
 const keyFile = (email: string) => path.join(import.meta.dirname, ".out", "auth", `${email}.key`);
 
 /**
- * Signs in by magic link, the only way in. People who must use two-factor sign-in
+ * Signs in by emailed link, which works for everyone with an account. People who must use two-factor sign-in
  * set it up on first sign-in, as a real person would, and enter a code after that.
  * Ends when the browser reaches `home`.
  */
@@ -87,7 +87,7 @@ export async function signIn(page: Page, url: string, email: string, home: RegEx
   const before = emailsTo(email).length;
   await page.goto(url);
   await page.getByLabel(/email/i).first().fill(email);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.getByRole("button", { name: "email me a link instead" }).click();
   await expect(page.getByText(/check your email/i)).toBeVisible();
   const mail = await nextEmail(email, before);
   await page.goto(firstLink(mail.body));

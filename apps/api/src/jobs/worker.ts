@@ -10,11 +10,15 @@ import {
   type CalendarTokens,
   type EmailProvider,
   type PaymentsProvider,
+  type ReceiptFacts,
+  type ReceiptReader,
   type ResponseDraftInput,
   type ResponseDrafter,
   type RoadmapDrafter,
   type SmsProvider,
+  type StorageProvider,
 } from "@pb/providers";
+import { renderNewsletter } from "../domain/newsletter.js";
 import { registrationText, reminderText, reportEmail, type ReportData } from "../domain/texting.js";
 import { buildDraftInput, type RoadmapInputs } from "../domain/roadmap.js";
 import type { EmailBlock } from "@pb/db";
@@ -32,6 +36,8 @@ import {
   disputeEmail,
   donationReceipt,
   hoursAlertEmail,
+  newsletterEmail,
+  type NewsletterDetails,
   orderEmail,
   type OrderDetails,
   invoicePaidReceipt,
@@ -70,6 +76,9 @@ export interface WorkerDeps {
   roadmap?: RoadmapDrafter | null;
   /** Null: drafting is off and people write grant answers by hand. */
   responses?: ResponseDrafter | null;
+  /** Null: people type their receipts in. */
+  receipts?: ReceiptReader | null;
+  storage?: StorageProvider;
   log?: (msg: string, extra?: Record<string, unknown>) => void;
   report?: Report;
 }
@@ -251,6 +260,12 @@ export class JobWorker {
         return this.report(String(job.payload.orgId), String(job.payload.month));
       case "billing.issued":
         return this.billingIssued(String(job.payload.invoiceId));
+      case "newsletter.sent_in":
+      case "newsletter.ready":
+      case "newsletter.changes":
+        return this.newsletter(job);
+      case "receipt.read":
+        return this.readReceipt(String(job.payload.entryId));
       case "order.requested":
       case "order.priced":
         return this.order(job);
@@ -296,6 +311,66 @@ export class JobWorker {
         ...billingEmail("issued", { ...b, to }, link, this.d.config.EMAIL_FROM),
         idempotencyKey: `billing-issued:${invoiceId}:${to}`,
       });
+  }
+
+  /** A newsletter: sent in or sent back (to the studio), or ready to read (to the owners). */
+  private async newsletter(job: Job) {
+    const id = String(job.payload.newsletterId);
+    const n = await this.tx(
+      async (tx) =>
+        (
+          await sql<{
+            r: NewsletterDetails | null;
+          }>`SELECT app.newsletter_details(${id}::uuid) AS r`.execute(tx)
+        ).rows[0]!.r,
+    );
+    const stage = job.kind.split(".")[1] as "sent_in" | "ready" | "changes";
+    // Moved on since: that email isn't true any more.
+    const still =
+      n &&
+      (stage === "sent_in"
+        ? n.status === "requested"
+        : stage === "ready"
+          ? n.delivered && n.campaignStatus === "pending_approval"
+          : n.campaignStatus === "draft" && Boolean(n.note));
+    if (!n || !still) throw new Skip();
+    const { DASHBOARD_URL, ALERT_EMAILS, EMAIL_FROM } = this.d.config;
+    const link =
+      stage === "ready"
+        ? `${DASHBOARD_URL}/w/${n.orgSlug}/campaigns/${n.campaignId}`
+        : `${DASHBOARD_URL}/studio/newsletters`;
+    for (const to of stage === "ready" ? n.owners : ALERT_EMAILS.length ? ALERT_EMAILS : n.studio)
+      await this.d.email.send({
+        ...newsletterEmail(stage, n, to, link, EMAIL_FROM),
+        idempotencyKey: `newsletter:${job.id}:${to}`,
+      });
+  }
+
+  /** Fills in a draft expense from its receipt. Whatever happens, a person checks it. */
+  private async readReceipt(id: string) {
+    const r = await this.tx(
+      async (tx) =>
+        (
+          await sql<{
+            r: { key: string; type: string } | null;
+          }>`SELECT app.receipt_for_job(${id}::uuid) AS r`.execute(tx)
+        ).rows[0]!.r,
+    );
+    if (!r) throw new Skip();
+    let facts: ReceiptFacts | null = null;
+    try {
+      const file = await this.d.storage?.getObject(r.key);
+      if (file && this.d.receipts)
+        facts = await this.d.receipts.read({ body: file.body, contentType: r.type });
+    } catch (e) {
+      // Not worth holding anyone up: they type it in, as they would without this.
+      this.d.log?.("receipt reading failed", { error: e instanceof Error ? e.message : String(e) });
+    }
+    await this.tx((tx) =>
+      sql`SELECT app.record_receipt(${id}::uuid, ${facts ? JSON.stringify(facts) : null}::jsonb)`.execute(
+        tx,
+      ),
+    );
   }
 
   /** An order: the studio hears it was asked for; the owners hear it has a price. */
@@ -885,6 +960,7 @@ export class JobWorker {
               preheader: string;
               blocks: EmailBlock[];
               email: EmailSettings;
+              newsletter: { html: string; plain: string } | null;
             };
           }>`SELECT app.campaign_for_job(${id}::uuid) AS r`.execute(tx)
         ).rows[0]!.r,
@@ -910,16 +986,25 @@ export class JobWorker {
           c.orgSlug,
           r.unsubscribe_token,
         );
-        const out = renderEmail({
+        const common = {
           subject: c.subject,
           preheader: c.preheader,
-          blocks: c.blocks,
           vars: { first_name: r.first_name, last_name: r.last_name },
           orgName: c.orgName,
-          mailingAddress: c.email.mailing_address,
           unsubscribeUrl: links.page,
-          reason: `You're getting this because you joined the ${c.orgName} email list.`,
-        });
+        };
+        const out = c.newsletter
+          ? renderNewsletter({
+              ...common,
+              ...c.newsletter,
+              mailingAddress: c.email.mailing_address ?? "",
+            })
+          : renderEmail({
+              ...common,
+              blocks: c.blocks,
+              mailingAddress: c.email.mailing_address,
+              reason: `You're getting this because you joined the ${c.orgName} email list.`,
+            });
         let providerId: string | null = null;
         let error: string | null = null;
         try {

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { inUserContext, requestMeta, requireUser, type Services } from "../context.js";
+import { passwordProblem } from "../auth/passwords.js";
 import { ApiError } from "../lib/http.js";
 
 export function meRoutes(app: FastifyInstance, s: Services) {
@@ -19,8 +20,26 @@ export function meRoutes(app: FastifyInstance, s: Services) {
     return {
       user: { id: id.userId, email: id.email, name: id.name, isStudioAdmin: id.isStudioAdmin },
       twoFactor: id.twoFactor,
+      mustCreatePassword: id.mustCreatePassword,
       memberships,
     };
+  });
+
+  /** The first password of their own, after signing in with a temporary one. */
+  app.post("/api/password", async (req) => {
+    const id = await requireUser(s, req);
+    const { password } = z
+      .object({ password: z.string().max(1000) })
+      .strict()
+      .parse(req.body);
+    const problem = passwordProblem(password, id.email);
+    if (problem)
+      throw Object.assign(new ApiError(422, "invalid_input"), {
+        issues: [{ path: "password", message: problem }],
+      });
+    if (!(await s.passwords.create(id.userId, id.sessionId, password)))
+      throw new ApiError(409, "password_exists");
+    return { saved: true };
   });
 
   app.post("/api/two-factor/setup", async (req) => {

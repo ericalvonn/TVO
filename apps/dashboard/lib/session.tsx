@@ -11,7 +11,7 @@ const SessionContext = createContext<{ me: Me; refresh: () => Promise<void> } | 
 let last: Me | null = null;
 
 /**
- * Loads the signed-in person. Sends them to sign in, or to two-factor, before
+ * Loads the signed-in person. Sends them to sign in, to create their password, or to two-factor, before
  * rendering anything that needs either.
  */
 export function SessionGate({
@@ -27,12 +27,17 @@ export function SessionGate({
   const refresh = useCallback(async () => {
     try {
       const m = await api<Me>("/api/me");
+      if (!allowUnverified && m.mustCreatePassword) {
+        last = null;
+        router.replace("/create-password");
+        return;
+      }
       if (!allowUnverified && m.twoFactor.required && !m.twoFactor.verified) {
         last = null;
         router.replace("/two-factor");
         return;
       }
-      last = !m.twoFactor.required || m.twoFactor.verified ? m : null;
+      last = !m.mustCreatePassword && (!m.twoFactor.required || m.twoFactor.verified) ? m : null;
       setMe(m);
     } catch (e) {
       if (e instanceof ApiFailure && e.status === 401) {
